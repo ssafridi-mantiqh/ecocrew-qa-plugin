@@ -1,0 +1,48 @@
+# Pickup App: out for pickup, arrived, start collection with the customer's code.
+# Params: PHONE (executive mobile), PASSWORD, PICKUP_CODE, EDGE_CASES (true|false).
+# Ends on the "Complete Pickup" screen; pickup-collect.yaml continues from there WITHOUT relaunching.
+appId: com.ecocrew.pickup.sit
+---
+- launchApp:
+    permissions:
+      all: allow
+- runFlow:
+    when:
+      visible: "Enter Mobile Number"
+    commands:
+      - tapOn: "Enter Mobile Number"
+      - inputText: ${PHONE}
+      - tapOn: "Password"
+      - inputText: ${PASSWORD}
+      - hideKeyboard
+      - tapOn: "Sign in"
+- runFlow: dismiss-battery.yaml
+- extendedWaitUntil:
+    visible: "Out for pickup"
+    timeout: 30000
+- tapOn: "Out for pickup"
+- extendedWaitUntil:
+    visible: "Arrived at location"
+    timeout: 20000
+- tapOn: "Arrived at location"
+- extendedWaitUntil:
+    visible: "Start collection"
+    timeout: 20000
+- takeScreenshot: p2-before-start
+- tapOn: "Start collection"
+- assertVisible: "Enter Security code"
+- tapOn: "Enter security code"
+- runFlow:
+    when:
+      true: ${EDGE_CASES == 'true'}
+    commands:
+      - inputText: "9999"
+      - tapOn: "Submit"
+      - assertVisible: "Invalid code"
+      - eraseText: 4
+- inputText: ${PICKUP_CODE}
+- tapOn: "Submit"
+- extendedWaitUntil:
+    visible: "Complete Pickup"
+    timeout: 20000
+- takeScreenshot: p2-complete-pickup

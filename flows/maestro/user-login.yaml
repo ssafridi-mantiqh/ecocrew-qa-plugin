@@ -1,0 +1,21 @@
+# User App: log in if the login screen is showing, then wait for a stable home element.
+# Params: PHONE (customer mobile), OTP (customer login code, from the environment).
+appId: com.ecocrew.app.sit
+---
+- launchApp:
+    permissions:
+      all: allow
+- runFlow:
+    when:
+      visible: "WELCOME TO ECOCREW"
+    commands:
+      - tapOn: "Server Switch"
+      - tapOn: "SIT Server"
+      - tapOn: "Enter Mobile Number"
+      - inputText: ${PHONE}
+      - tapOn: "Continue"
+      - assertVisible: "Enter verification code"
+      - inputText: ${OTP}
+- extendedWaitUntil:
+    visible: "Refer and Earn"
+    timeout: 30000

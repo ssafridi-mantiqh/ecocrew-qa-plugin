@@ -1,0 +1,52 @@
+# Pickup App: add the material, choose order and residential type and payment, close the pickup.
+# Params: PHONE, PASSWORD, MATERIAL, WEIGHT_KG, EXEC_PAYMENT (Cash|UPI|Donation), EDGE_CASES.
+# Starts on the "Complete Pickup" screen left by pickup-trip.yaml (no relaunch).
+# Only Cash was run on the phone; UPI and Donation are UNVERIFIED.
+appId: com.ecocrew.pickup.sit
+---
+- runFlow:
+    when:
+      visible: "Enter Mobile Number"
+    commands:
+      - tapOn: "Enter Mobile Number"
+      - inputText: ${PHONE}
+      - tapOn: "Password"
+      - inputText: ${PASSWORD}
+      - hideKeyboard
+      - tapOn: "Sign in"
+- assertVisible: "Complete Pickup"
+- tapOn: ${MATERIAL}
+- inputText: ${WEIGHT_KG}
+- tapOn: "Add Material"
+- tapOn: "Continue"
+- assertVisible: "Item Summary"
+- assertVisible: ${MATERIAL}
+- takeScreenshot: p3-summary
+- runFlow:
+    when:
+      true: ${EDGE_CASES == 'true'}
+    commands:
+      - tapOn: "Close Pickup"
+      - assertVisible: "Please select an order type!"
+# Option labels carry hidden characters (tab, emoji): always use wildcards, and only open a list that is closed.
+- runFlow:
+    when:
+      notVisible: "Normal order.*"
+    commands:
+      - tapOn: "Order type"
+- tapOn: "Normal order.*"
+- runFlow:
+    when:
+      notVisible: "Independent house.*"
+    commands:
+      - tapOn: "Residential type"
+- tapOn: "Independent house.*"
+- scrollUntilVisible:
+    element: "Payment details"
+- tapOn: ${EXEC_PAYMENT}
+- takeScreenshot: p3-payment
+- tapOn: "Close Pickup"
+- extendedWaitUntil:
+    visible: "Pickup completed.*"
+    timeout: 20000
+- takeScreenshot: p3-closed

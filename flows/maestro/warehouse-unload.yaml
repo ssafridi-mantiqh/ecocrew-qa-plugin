@@ -1,0 +1,62 @@
+# Warehouse App: verify the quantity and unload with the executive's OTP.
+# Params: PHONE (manager mobile), PASSWORD, WEIGHT_KG (unloaded kg), UNLOAD_OTP, EDGE_CASES.
+appId: com.ecocrew.warehouse.sit
+---
+- launchApp:
+    permissions:
+      all: allow
+- runFlow:
+    when:
+      visible: "Enter Mobile Number"
+    commands:
+      - tapOn: "Enter Mobile Number"
+      - inputText: ${PHONE}
+      - tapOn: "Password"
+      - inputText: ${PASSWORD}
+      - hideKeyboard
+      - tapOn:
+          id: "ecocrew.loginSubmitBtn"
+- runFlow:
+    when:
+      visible: "Skip"
+    commands:
+      - tapOn: "Skip"
+- extendedWaitUntil:
+    visible:
+      id: "ecocrew.orderCardItem_0"
+    timeout: 30000
+- takeScreenshot: w1-orders
+- tapOn:
+    id: "ecocrew.orderCardItem_0"
+- assertVisible: "Summary"
+- tapOn:
+    id: "ecocrew.inwardDetailsItem_0"
+- tapOn: "0"
+- inputText: ${WEIGHT_KG}
+- tapOn:
+    id: "ecocrew.verifyMaterialAddWeight"
+- tapOn:
+    id: "ecocrew.verifyMaterialSubmit"
+- assertVisible: "Quantity Matched"
+- takeScreenshot: w2-matched
+- tapOn:
+    id: "ecocrew.inwardDetailsSubmitButton"
+- assertVisible: "Enter Security code"
+- tapOn:
+    id: "ecocrew.inwardSecurityCodeHiddenInput"
+- runFlow:
+    when:
+      true: ${EDGE_CASES == 'true'}
+    commands:
+      - inputText: "1111"
+      - tapOn:
+          id: "ecocrew.inwardSecurityCodeSubmitButton"
+      - assertVisible: "Invalid security code, please try again"
+      - eraseText: 4
+- inputText: ${UNLOAD_OTP}
+- tapOn:
+    id: "ecocrew.inwardSecurityCodeSubmitButton"
+- extendedWaitUntil:
+    visible: "Unloaded to warehouse.*"
+    timeout: 20000
+- takeScreenshot: w3-unloaded
