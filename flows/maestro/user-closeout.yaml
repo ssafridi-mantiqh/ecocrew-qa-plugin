@@ -35,7 +35,12 @@ appId: com.ecocrew.app.sit
     visible: "Pickup Details"
     timeout: 20000
 - assertVisible: "Total payment for your pickup"
-- tapOn: ".*No tip"
+# OBSERVED 2026-12-01: a ₹16 Cash order (4 kg Black Plastic) showed no tip choice at all, only Submit.
+- runFlow:
+    when:
+      visible: ".*No tip"
+    commands:
+      - tapOn: ".*No tip"
 - takeScreenshot: c2-details
 - tapOn: "Submit"
 - extendedWaitUntil:

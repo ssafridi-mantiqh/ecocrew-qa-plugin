@@ -134,3 +134,8 @@ test('pickup-collect scrolls to the chosen material before tapping it (items bel
   const text = readFileSync(new URL('pickup-collect.yaml', FLOW_DIR), 'utf8')
   assert.match(text, /scrollUntilVisible:\s*\n\s+element: \$\{MATERIAL\}\s*\n- tapOn: \$\{MATERIAL\}/)
 })
+
+test('user-closeout only taps "No tip" when the tip choice is on screen (small orders show no tip option)', () => {
+  const text = readFileSync(new URL('user-closeout.yaml', FLOW_DIR), 'utf8')
+  assert.match(text, /- runFlow:\s*\n\s+when:\s*\n\s+visible: "\.\*No tip"\s*\n\s+commands:\s*\n\s+- tapOn: "\.\*No tip"/)
+})
