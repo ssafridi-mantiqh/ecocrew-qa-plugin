@@ -1,0 +1,29 @@
+Running on 00045342P004086
+ > Flow warehouse-unload
+Launch app "com.ecocrew.warehouse.sit"... COMPLETED
+Run flow when "Enter Mobile Number" is visible...
+Run flow when "Enter Mobile Number" is visible... SKIPPED
+Run flow when "Skip" is visible...
+Run flow when "Skip" is visible... SKIPPED
+Assert that id: ecocrew.orderCardItem_0 is visible... COMPLETED
+Take screenshot w1-orders... COMPLETED
+Tap on id: ecocrew.orderCardItem_0... COMPLETED
+Assert that "Summary" is visible... COMPLETED
+Tap on id: ecocrew.inwardDetailsItem_0... COMPLETED
+Tap on "0"... COMPLETED
+Input text 5... COMPLETED
+Tap on id: ecocrew.verifyMaterialAddWeight... COMPLETED
+Tap on id: ecocrew.verifyMaterialSubmit... COMPLETED
+Assert that "Quantity Matched" is visible... COMPLETED
+Take screenshot w2-matched... COMPLETED
+Tap on id: ecocrew.inwardDetailsSubmitButton... COMPLETED
+Assert that "Enter Security code" is visible... COMPLETED
+Tap on id: ecocrew.inwardSecurityCodeHiddenInput... COMPLETED
+Input text 1111... COMPLETED
+Tap on id: ecocrew.inwardSecurityCodeSubmitButton... COMPLETED
+Assert that "Invalid security code, please try again" is visible... COMPLETED
+Erase 4 characters... COMPLETED
+Input text ${OTP}... COMPLETED
+Tap on id: ecocrew.inwardSecurityCodeSubmitButton... COMPLETED
+Assert that "Unloaded to warehouse.*" is visible... COMPLETED
+Take screenshot w3-unloaded... COMPLETED

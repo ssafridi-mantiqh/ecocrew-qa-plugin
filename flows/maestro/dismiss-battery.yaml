@@ -1,0 +1,8 @@
+# Sub-flow: the Pickup App asks "Let app always run in background?" on every launch.
+appId: com.ecocrew.pickup.sit
+---
+- runFlow:
+    when:
+      visible: "Let app always run in background?"
+    commands:
+      - tapOn: "Deny"
