@@ -66,6 +66,7 @@ export function chainToSteps(chain, vocabulary) {
     mutates,
     usesAdmin: step.admin !== undefined && !vocabulary[step.do]?.hq,
     always,
+    how: always ? step.how : undefined,
     async run(ctx) {
       if (step.expect) return { label: 'VERIFIED', detail: compare(step, vars) }
       const handler = vocabulary[step.do]
@@ -86,6 +87,15 @@ export function chainToSteps(chain, vocabulary) {
 export async function runChains(ctx, chains, vocabulary) {
   let answer
   const confirm = async (message) => (answer ??= await ctx.confirm(message))
-  for (const chain of chains) await executeSteps(chainToSteps(chain, vocabulary), { ...ctx, confirm })
+  for (const chain of chains) {
+    const steps = chainToSteps(chain, vocabulary)
+    const before = ctx.state.steps.length
+    await executeSteps(steps, { ...ctx, confirm })
+    // a cleanup step that did not pass means something may be left behind: say how a person removes it
+    for (const r of ctx.state.steps.slice(before)) {
+      const cleanup = steps.find((s) => s.id === r.id && s.always)
+      if (cleanup && r.status === 'fail') (ctx.state.leftovers ??= []).push({ chain: chain.id, step: r.id, how: cleanup.how })
+    }
+  }
   return ctx.state
 }

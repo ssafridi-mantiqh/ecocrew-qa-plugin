@@ -36,7 +36,7 @@ test('an unknown module in connects is reported by name', () => {
 test('a chain that changes data must have a cleanup', () => {
   const c = good(); c.needs.mutates = true
   assert.ok(validateChain(c, VOCAB).some((m) => /cleanup/.test(m)))
-  c.cleanup = [{ admin: 'superAdmin', do: 'read-ratecard' }]
+  c.cleanup = [{ admin: 'superAdmin', do: 'read-ratecard', how: 'Undo by hand' }]
   assert.deepEqual(validateChain(c, VOCAB), [])
 })
 
