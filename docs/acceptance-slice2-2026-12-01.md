@@ -1,0 +1,44 @@
+# Slice 2 (connected-module chains + network watch) acceptance, 2026-12-01
+
+Environment: Ecocrew sandbox, city Kadapa, super admin and Rayachoti-admin sub-admin, one Android phone. 277 unit tests pass (`npm test`).
+Labels: VERIFIED (seen in a live run), UNIT-TESTED (only with fakes), NOT RUN.
+
+## Chains
+
+| Chain | Result | Evidence |
+|---|---|---|
+| ratecard-to-pickup-app | VERIFIED pass | 72 visible rate-card items match the Pickup App picker; the hidden Papers category is correctly not offered |
+| role-to-visible-modules | VERIFIED pass | Rayachoti-admin role predicts exactly the 29 sidebar entries; /admin-users and /eco-feeds/feeds-category show "You have not been granted access" and call no data API |
+| payment-modes-to-user-app | VERIFIED pass | active modes Donation + UPI equal the User App payout options; the NGO shown is a visible NGO |
+| ratecard-price-to-order-amount | VERIFIED pass | value ₹40 = 5 kg × ₹8 |
+| stock-summary-adds-up | VERIFIED pass | stock total ₹1432 = sum of categories |
+| role-edit-takes-effect | UNIT-TESTED only | live run edits the real sub-admin role: held for approval |
+| New executive to login; group slot to User App | NOT BUILT | deferred (create/edit forms not explored) |
+| Dashboard numbers after an order | NOT BUILT | deferred |
+
+## Design success criteria
+
+1. Rate-card chain reports a mismatch: **revised.** The expected paper-item mismatch was not a bug (category hidden). The chain passes live; its failure message is UNIT-TESTED.
+2. Chains pass or fail with a named link as super admin and sub-admin: PARTIAL. The role chain ran as both personas; the others ran as super admin (plus the phone).
+3. A new read-only chain with one YAML file and no code: PARTIAL. True when the verbs exist; chains 2 and 5 each needed new verbs.
+4. A deliberately broken chain fails with its explain text: UNIT-TESTED (tests/chains-run.test.mjs), not shown live.
+5. A data-changing chain leaves no QA- records after a pass and a forced failure: UNIT-TESTED (cleanup after failure, leftovers report); NOT RUN live.
+6. Antigravity trials: NOT RUN (to be run by the tester).
+
+## Network watch (VERIFIED on live runs)
+
+- No 5xx and no failed admin API calls in preflight, role, payment, order or stock runs.
+- **Slow dashboard analytics:** `/analysis/top-material-analysis` median about 5.5 s (max 7.8 s), `/analysis/profit-reports-and-stock` max 7.4 s, `/pickup-executive/monthly-report` max 7.3 s, `/analysis/weekly-pickup-analysis` max 7.0 s, `/analysis/get-cancelled-orders` max 6.7 s, `/analysis/slot-analysis` max 6.2 s, `/admin-auth` max 6.6 s. They repeat on every dashboard load.
+- Noise handled: a blocked Cloudflare analytics beacon (host listed as known noise), `POST /session/refresh` 401 (expected), requests aborted by navigation.
+- Safety: no password, code, token, cookie or authorization value appears in any report, state or network file (scan of every run folder, raw Maestro logs excluded).
+
+## Other things found while testing (OBSERVED)
+
+- Small cash orders show a negative amount received (4 kg Black Plastic: value ₹16, charge ₹-30, received ₹-14; 4 kg Mix plastic: ₹8, ₹-30, ₹-22) and the User App then shows no tip choice.
+- NGO list says "Bengaluru" yet a Kadapa customer is offered Project Smile Trust.
+- A Pickup Details screen that was already open kept offering Cancel Pickup after assignment (until the app was restarted).
+- The sandbox sign-in page timed out once on load (30 s).
+
+## Tool defects found and fixed by live runs
+
+Network recorder durations read 0; the rate-card reader missed table page 2 and expected empty categories; the picker reader read from a scrolled list; the session could not open pages without a city selector; the role tree needs the "+ N more" chip opened; a correct block was misread as a leak; `network.json` was written before its folder existed.
