@@ -1,0 +1,58 @@
+{
+  "head": [
+    "Sl No.",
+    "Name",
+    "Mobile number",
+    "Email Id",
+    "Area of service",
+    "Visibility",
+    "Actions"
+  ],
+  "rows": [
+    [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    [
+      "1",
+      "Project Smile Trust",
+      "9844594469",
+      "people@smilecareforall.org",
+      "Bengaluru",
+      "ON",
+      "View"
+    ],
+    [
+      "2",
+      "GrassRoots Research Foundation",
+      "9880253915",
+      "chinmayee@7treesforlife.org",
+      "Bengaluru",
+      "ON",
+      "View"
+    ],
+    [
+      "3",
+      "Bharavase",
+      "8553322611",
+      "teambharavase.org@gmail.com",
+      "Bengaluru",
+      "ON",
+      "View"
+    ],
+    [
+      "4",
+      "Aarogya Seva - Global Health Volunteer Alliance",
+      "8082188589",
+      "drdaya@aarogyaseva.org",
+      "Bengaluru",
+      "ON",
+      "View"
+    ]
+  ]
+}
