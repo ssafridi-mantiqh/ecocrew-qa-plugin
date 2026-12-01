@@ -185,3 +185,11 @@ test('if the city check still fails after signing in again, the step fails with 
   assert.match(ctx.state.steps[0].detail, /Timeout/)
   assert.ok(!calls.includes('run:a'))
 })
+
+test('every step tags the network recorders of all sessions with its id before it runs', async () => {
+  const { ctx } = makeCtx()
+  const seen = []
+  for (const [name, s] of Object.entries(ctx.sessions)) s.net = { setStep: (id) => seen.push(`${name}:${id}`) }
+  await executeSteps([{ id: 'a', title: 'A', mutates: false, usesAdmin: false, run: async () => ({ label: 'VERIFIED' }) }], ctx)
+  assert.deepEqual(seen, ['superAdmin:a', 'subAdmin:a'])
+})

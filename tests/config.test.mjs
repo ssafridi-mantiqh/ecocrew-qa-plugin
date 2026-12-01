@@ -70,3 +70,10 @@ test('loadConfig never returns a password field', () => {
 test('loadConfig shows the browser window by default so testers can watch the admin panel', () => {
   assert.equal(loadConfig(undefined, {}).run.showBrowser, true)
 })
+
+test('loadConfig turns network recording on by default with a 3 s slow threshold', () => {
+  const n = loadConfig(undefined, {}).run.network
+  assert.equal(n.enabled, true)
+  assert.equal(n.slowMs, 3000)
+  assert.ok(Array.isArray(n.knownSlow))
+})
