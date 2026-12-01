@@ -1,6 +1,8 @@
 /** The closed set of step verbs a chain file may use. Each verb is async (ctx, args, {session, app, persona}) => value. */
 import { readRateCard } from '../admin/ratecard.mjs'
 import { readItemPicker } from './picker.mjs'
+import { orderValueFromRatecard, stockSum } from './orders.mjs'
+import { findOrderIds, readOcc, readStock, discoverWarehouse } from '../admin/checks.mjs'
 import { readPaymentModes, readNgos } from '../admin/payments.mjs'
 import { parsePayoutOptions } from './payout.mjs'
 import { runMaestroFlow } from '../maestro.mjs'
@@ -60,5 +62,25 @@ export const VOCABULARY = {
     return parsed.options
   },
   /** The NGO the donation option names (run after read-payout-options). */
-  'read-payout-ngo': async (ctx) => (ctx.state.values.payoutNgo ? [ctx.state.values.payoutNgo] : [])
+  'read-payout-ngo': async (ctx) => (ctx.state.values.payoutNgo ? [ctx.state.values.payoutNgo] : []),
+  /** Visible rate-card prices as {item: price}. */
+  'read-ratecard-prices': async (ctx, args, { session }) => (await readRateCard(session, { city: ctx.config.city.name })).prices,
+  /** The configured customer's latest order (ongoing for the slot, else completed) as the order page shows it. */
+  'read-order': async (ctx, args, { session }) => {
+    const ids = await findOrderIds(session, { mobile: ctx.config.customer.mobile, slot: ctx.config.run.slot })
+    return readOcc(session, ids)
+  },
+  /** Pure: what the rate card says vars[args.order] is worth, using the prices in vars[args.prices]. */
+  'order-value-from-ratecard': async (ctx, args, { vars }) => orderValueFromRatecard(vars[args.order], vars[args.prices]),
+  /** The order's pickup value as the order page shows it. */
+  'order-pickup-value': async (ctx, args, { vars }) => vars[args.order]?.pickupValue,
+  /** The city's warehouse stock summary ({total, categories}). */
+  'read-stock': async (ctx, args, { session }) => {
+    const wh = await discoverWarehouse(session)
+    return readStock(session, wh.id)
+  },
+  /** Pure: sum of the category values of vars[args.stock]. */
+  'stock-sum': async (ctx, args, { vars }) => stockSum(vars[args.stock]),
+  /** Pure: the total shown on the stock summary of vars[args.stock]. */
+  'stock-total': async (ctx, args, { vars }) => vars[args.stock]?.total
 }

@@ -54,7 +54,7 @@ function compare(step, vars) {
   return visibility(step.expect, left, step)
 }
 
-const summary = (v) => (Array.isArray(v) ? `${v.length} items` : v === undefined ? 'nothing' : JSON.stringify(v))
+const summary = (v) => (Array.isArray(v) ? `${v.length} items` : v === undefined ? 'nothing' : JSON.stringify(v).slice(0, 160))
 
 /** One orchestrator step per chain step (and per cleanup step, which always runs). */
 export function chainToSteps(chain, vocabulary) {
@@ -71,7 +71,7 @@ export function chainToSteps(chain, vocabulary) {
       const handler = vocabulary[step.do]
       const session = step.admin !== undefined ? ctx.sessions?.[step.admin] : undefined
       if (step.admin !== undefined && !session) throw new Error(`Persona ${step.admin} is not configured in this run`)
-      const value = await handler(ctx, step.args ?? {}, { session, app: step.app, persona: step.admin })
+      const value = await handler(ctx, step.args ?? {}, { session, app: step.app, persona: step.admin, vars })
       if (step.save) vars[step.save] = value
       return { label: 'VERIFIED', detail: `${step.do}: ${summary(value)}` }
     }

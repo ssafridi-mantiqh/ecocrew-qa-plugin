@@ -42,14 +42,15 @@ export async function readRateCard(s, { city }) {
   await s.page.waitForTimeout(2000)
   const categories = parseCategoryRows(await s.page.evaluate(CATEGORY_ROWS))
   const items = []
+  const prices = {}
   for (const c of categories.filter((x) => x.visible && x.active > 0 && x.href)) {
     await s.goto(c.href)
     await s.page.waitForTimeout(3000)
     for (let pages = 0; pages < 20; pages++) {
-      for (const m of parseMaterialRows(await s.page.evaluate(MATERIAL_ROWS))) if (m.visible) items.push(m.name)
+      for (const m of parseMaterialRows(await s.page.evaluate(MATERIAL_ROWS))) if (m.visible) { items.push(m.name); prices[m.name] = m.price }
       if (!(await s.page.evaluate(CLICK_NEXT))) break
       await s.page.waitForTimeout(1500)
     }
   }
-  return { items, categories: categories.filter((c) => c.visible && c.active > 0).map((c) => c.name) }
+  return { items, prices, categories: categories.filter((c) => c.visible && c.active > 0).map((c) => c.name) }
 }
