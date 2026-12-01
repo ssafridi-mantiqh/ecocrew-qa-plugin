@@ -13,25 +13,33 @@ import {
   readPickupCode, readRatingStars, readStock, assignExecutive
 } from '../admin/checks.mjs'
 
+import { resolveCollection } from '../randomize.mjs'
+
 const FLOW_DIR = fileURLToPath(new URL('../../flows/maestro/', import.meta.url))
 
+/** The material and weight this run collects: chosen once in preflight (so a resume keeps them), else as configured. */
+export function collection(ctx) {
+  const v = ctx.state.values
+  return { material: v.material ?? ctx.config.run.material, weightKg: v.weightKg ?? ctx.config.run.weightKg }
+}
+
 /** Parameters (-e) for a phone flow, by who is acting. Unknown values are left out, never "undefined". */
-export function flowEnv(ctx, who) {
+export function flowEnv(ctx, who, extra = {}) {
   const { config, env } = ctx
   const v = ctx.state.values
   const base = { EDGE_CASES: String(config.run.edgeCases) }
   const only = (o) => Object.fromEntries(Object.entries(o).filter(([, x]) => x !== undefined && x !== null && x !== ''))
   if (who === 'customer') {
-    return only({ PHONE: config.customer.mobile, OTP: env.ECOCREW_CUSTOMER_OTP, SLOT: config.run.slot, CUSTOMER_PAYOUT: config.run.customerPayout, ...base })
+    return only({ PHONE: config.customer.mobile, OTP: env.ECOCREW_CUSTOMER_OTP, SLOT: config.run.slot, CUSTOMER_PAYOUT: config.run.customerPayout, ...base, ...extra })
   }
   if (who === 'executive') {
     return only({
       PHONE: config.executive.mobile, PASSWORD: env.ECOCREW_EXECUTIVE_PASSWORD, PICKUP_CODE: v.pickupCode,
-      MATERIAL: config.run.material, WEIGHT_KG: String(config.run.weightKg), EXEC_PAYMENT: config.run.executivePayment,
+      MATERIAL: collection(ctx).material, WEIGHT_KG: String(collection(ctx).weightKg), EXEC_PAYMENT: config.run.executivePayment,
       WAREHOUSE: v.warehouseName, ...base
     })
   }
-  return only({ PHONE: config.manager.mobile, PASSWORD: env.ECOCREW_MANAGER_PASSWORD, UNLOAD_OTP: v.unloadOtp, WEIGHT_KG: String(config.run.weightKg), ...base })
+  return only({ PHONE: config.manager.mobile, PASSWORD: env.ECOCREW_MANAGER_PASSWORD, UNLOAD_OTP: v.unloadOtp, WEIGHT_KG: String(collection(ctx).weightKg), ...base })
 }
 
 /** "; <sentence>" when the run has edge cases switched on (the phone flows assert the error message), else nothing. */
@@ -53,13 +61,13 @@ export function checkCollected(occ, run) {
   return problems
 }
 
-async function phone(ctx, flow, who) {
+async function phone(ctx, flow, who, extra = {}) {
   const debugDir = join(ctx.runDir, 'maestro', flow)
   const r = await runMaestroFlow({
     maestroBin: ctx.maestro.bin,
     device: ctx.maestro.device,
     flow: join(FLOW_DIR, `${flow}.yaml`),
-    env: flowEnv(ctx, who),
+    env: flowEnv(ctx, who, extra),
     debugDir,
     exec: ctx.exec
   })
@@ -141,6 +149,9 @@ export const b2cSteps = [
     async run(ctx) {
       const r = await runPreflight({ config: ctx.config, sessions: ctx.sessions, maestro: ctx.maestro })
       setValue(ctx.state, 'userApp', r.userApp)
+      const chosen = resolveCollection(ctx.config.run)
+      setValue(ctx.state, 'material', chosen.material)
+      setValue(ctx.state, 'weightKg', chosen.weightKg)
       if (r.blocking.length) throw new Error(r.blocking.join('; '))
       const wh = await discoverWarehouse(ctx.sessions.superAdmin)
       setValue(ctx.state, 'warehouseName', wh.name)
@@ -177,11 +188,27 @@ export const b2cSteps = [
     }
   },
   {
+    id: 'rule-open-order', title: 'Rule: with an open order the customer cannot raise another, and can still cancel', mutates: false, usesAdmin: false,
+    async run(ctx) {
+      if (ctx.config.run.businessRules === false) return { label: 'OBSERVED', detail: 'Business-rule checks are switched off (run.businessRules is false)' }
+      const r = await phone(ctx, 'user-rules-check', 'customer', { EXPECT_CANCEL: 'true' })
+      return { label: 'VERIFIED', detail: 'No "Raise Request" while the order is open; "Cancel Pickup" is offered before an executive is assigned', evidence: [r.debugDir] }
+    }
+  },
+  {
     id: 'assign', title: 'Assign the pickup executive in admin', mutates: true, usesAdmin: true,
     async run(ctx) {
       await assignExecutive(ctx.sessions.superAdmin, { ...ids(ctx), name: ctx.state.values.executiveName })
       await expectStatusEverywhere(ctx, 'assign', STATUS.ASSIGNED, ongoing(ctx))
       return { label: 'VERIFIED', detail: `${ctx.state.values.executiveName} assigned; every admin view shows "${STATUS.ASSIGNED}"` }
+    }
+  },
+  {
+    id: 'rule-assigned-order', title: 'Rule: once an executive is assigned the customer can no longer cancel or change the slot', mutates: false, usesAdmin: false,
+    async run(ctx) {
+      if (ctx.config.run.businessRules === false) return { label: 'OBSERVED', detail: 'Business-rule checks are switched off (run.businessRules is false)' }
+      const r = await phone(ctx, 'user-rules-check', 'customer', { EXPECT_CANCEL: 'false' })
+      return { label: 'VERIFIED', detail: '"Cancel Pickup" and "CHANGE SLOT" are gone after the executive was assigned', evidence: [r.debugDir] }
     }
   },
   {
@@ -199,7 +226,7 @@ export const b2cSteps = [
       await expectStatusEverywhere(ctx, 'pickup-collect', STATUS.CLOSED, ongoing(ctx))
       const views = await readBoth(ctx, (s) => readOcc(s, ids(ctx)))
       for (const [persona, occ] of Object.entries(views)) {
-        const problems = checkCollected(occ, ctx.config.run)
+        const problems = checkCollected(occ, { ...ctx.config.run, ...collection(ctx) })
         if (problems.length) throw new Error(`${persona}: ${problems.join('; ')}`)
       }
       const summary = (o) => ({ materials: o.materials, paymentMode: o.paymentMode, pickupValue: o.pickupValue, pickupCharges: o.pickupCharges, amountReceived: o.amountReceived })
@@ -239,7 +266,7 @@ export const b2cSteps = [
       const occ = await readOcc(ctx.sessions.superAdmin, ids(ctx))
       const cat = occ.materials[0].category
       const got = delta.categories[cat]
-      if (!got || got.kg !== ctx.config.run.weightKg) throw new Error(`Stock for ${cat} changed by ${got ? got.kg : 0} kg but ${ctx.config.run.weightKg} kg was unloaded`)
+      if (!got || got.kg !== collection(ctx).weightKg) throw new Error(`Stock for ${cat} changed by ${got ? got.kg : 0} kg but ${collection(ctx).weightKg} kg was unloaded`)
       if (Math.abs(delta.total - occ.pickupValue) > 0.01) throw new Error(`Total stock value changed by ₹${delta.total} but the pickup value is ₹${occ.pickupValue}`)
       return {
         label: diffs.length ? 'OBSERVED' : 'VERIFIED',

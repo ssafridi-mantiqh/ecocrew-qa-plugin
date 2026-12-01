@@ -120,3 +120,27 @@ test('a resumed run says how many earlier steps it did not re-run', () => {
   assert.match(renderReport(st).split('\n')[0], /PASSED \(resumed: 1 earlier step not re-run\)/)
   assert.equal(runOutcome(st).exitCode, 0)
 })
+
+test('the report states which material and weight this run collected', () => {
+  const st = baseState()
+  recordStep(st, step('doctor'))
+  setValue(st, 'material', 'Cardboard')
+  setValue(st, 'weightKg', 7)
+  const text = renderReport(st)
+  assert.match(text, /- Material: Cardboard/)
+  assert.match(text, /- Weight kg: 7/)
+})
+
+test('a failed run lists what a person should do next, with the resume command', () => {
+  const st = baseState()
+  recordStep(st, step('assign', 'fail', 'OBSERVED', 'Timed out'))
+  const text = renderReport(st)
+  assert.match(text, /## What to do next/)
+  assert.match(text, new RegExp(`--resume ${st.runId}`))
+})
+
+test('a passed run has no "What to do next" section', () => {
+  const st = baseState()
+  recordStep(st, step('doctor'))
+  assert.doesNotMatch(renderReport(st), /What to do next/)
+})

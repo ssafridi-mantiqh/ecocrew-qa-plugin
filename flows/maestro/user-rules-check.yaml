@@ -1,0 +1,54 @@
+# User App business-rule check on the Track Pickup screen. Read-only: it taps nothing that changes the order.
+# Params: PHONE, OTP, EXPECT_CANCEL ("true": order is placed, not yet assigned; "false": executive already assigned).
+# Rules checked: while an order is open there is no "Raise Request" (one open order at a time);
+# "Cancel Pickup" is offered only until an executive is assigned.
+# The app caches this screen, so the flow always starts the app fresh (clearState).
+appId: com.ecocrew.app.sit
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- runFlow:
+    when:
+      visible: "WELCOME TO ECOCREW"
+    commands:
+      - tapOn: "Server Switch"
+      - tapOn: "SIT Server"
+      - tapOn: "Enter Mobile Number"
+      - inputText: ${PHONE}
+      - tapOn: "Continue"
+      - assertVisible: "Enter verification code"
+      - inputText: ${OTP}
+- extendedWaitUntil:
+    visible: "Explore Ecocrew"
+    timeout: 8000
+    optional: true
+- runFlow:
+    when:
+      visible: "Explore Ecocrew"
+    commands:
+      - tapOn: "Skip"
+- extendedWaitUntil:
+    visible: "Track Pickup"
+    timeout: 30000
+- assertNotVisible: "Raise Request"
+- takeScreenshot: r1-home-open-order
+- tapOn: "Track Pickup"
+- extendedWaitUntil:
+    visible: "Pickup Details"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "Explore Eco-store"
+- takeScreenshot: r2-details-bottom
+- runFlow:
+    when:
+      true: ${EXPECT_CANCEL == 'true'}
+    commands:
+      - assertVisible: "Cancel Pickup"
+- runFlow:
+    when:
+      true: ${EXPECT_CANCEL == 'false'}
+    commands:
+      - assertNotVisible: "Cancel Pickup"
+      - assertNotVisible: "CHANGE SLOT.*"

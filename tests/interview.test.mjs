@@ -104,3 +104,11 @@ test('saveConfig output contains no password or OTP value and loads back identic
   assert.ok(!/password|otp|token/i.test(text), text)
   assert.deepEqual(loadConfig(path, {}), existing())
 })
+
+test("the weight question accepts 'random' and the material question is not asked (random is the default)", async () => {
+  const answers = []
+  const ask = async (q, def) => { answers.push(q); return q.startsWith('Weight') ? 'random' : '' }
+  const c = await runInterview({ ask, existing: existing(), yes: false })
+  assert.equal(c.run.weightKg, 'random')
+  assert.ok(!answers.some((q) => /^Material/.test(q)))
+})

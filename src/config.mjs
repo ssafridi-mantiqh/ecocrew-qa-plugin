@@ -14,10 +14,12 @@ export const DEFAULTS = Object.freeze({
   device: { serial: null },
   run: {
     edgeCases: false,
+    showBrowser: true,
+    businessRules: true,
     customerPayout: 'Donation',
     executivePayment: 'Cash',
-    weightKg: 5,
-    material: 'Hard plastic',
+    weightKg: 'random',
+    material: 'random',
     slot: 'Evening'
   }
 })

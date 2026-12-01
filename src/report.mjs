@@ -2,6 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { redact } from './state.mjs'
+import { humanHelp } from './hints.mjs'
 
 const cell = (v) => String(v ?? '').replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ').trim()
 
@@ -48,6 +49,13 @@ export function renderReport(state, { secrets = [] } = {}) {
     lines.push(`| ${i + 1} | ${cell(s.title)} | ${s.status} | ${s.label} | ${cell(s.detail)} | ${cell((s.evidence ?? []).join(', '))} |`)
   })
   lines.push('')
+  const failedStep = state.steps.find((s) => s.status === 'fail')
+  if (failedStep) {
+    lines.push('## What to do next')
+    lines.push('')
+    for (const h of humanHelp(failedStep.id, state.runId)) lines.push(`- ${h}`)
+    lines.push('')
+  }
   lines.push('## Differences between admin views')
   lines.push('')
   if (!state.differences?.length) lines.push('None')
@@ -56,7 +64,7 @@ export function renderReport(state, { secrets = [] } = {}) {
   lines.push('## Values read')
   lines.push('')
   const v = state.values ?? {}
-  const show = [['Order id', 'orderId'], ['Slot id', 'slotId'], ['Pickup code', 'pickupCode'], ['Unload OTP', 'unloadOtp'], ['Stock before', 'stockBefore'], ['Stock after', 'stockAfter']]
+  const show = [['Material', 'material'], ['Weight kg', 'weightKg'], ['Order id', 'orderId'], ['Slot id', 'slotId'], ['Pickup code', 'pickupCode'], ['Unload OTP', 'unloadOtp'], ['Stock before', 'stockBefore'], ['Stock after', 'stockAfter']]
   for (const [label, key] of show) if (v[key] !== undefined) lines.push(`- ${label}: ${typeof v[key] === 'object' ? JSON.stringify(v[key]) : v[key]}`)
   lines.push('')
   lines.push('## Observations')
