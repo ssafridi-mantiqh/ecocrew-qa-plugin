@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { loadConfig } from '../src/config.mjs'
-import { createRunState, setValue, recordStep, recordDifferences, redact, saveState } from '../src/state.mjs'
+import { createRunState, setValue, recordStep, recordDifferences, redact, saveState, loadState } from '../src/state.mjs'
 
 const step = (id) => ({ id, title: id, status: 'pass', label: 'VERIFIED', detail: '', evidence: [], durationMs: 1 })
 
@@ -54,4 +54,16 @@ test('a new run state has no recorded differences, and recordDifferences keeps o
   assert.deepEqual(st.differences, [])
   recordDifferences(st, 'warehouse-unload', ['status: "A" vs "B"'])
   assert.deepEqual(st.differences, [{ step: 'warehouse-unload', messages: ['status: "A" vs "B"'] }])
+})
+
+test('loadState restores the run id and the values read so a run can be resumed', () => {
+  const st = createRunState(loadConfig(undefined, {}))
+  setValue(st, 'orderId', '812f334c')
+  setValue(st, 'pickupCode', '5442')
+  recordStep(st, step('assign'))
+  const dir = mkdtempSync(join(tmpdir(), 'qa-load-'))
+  const loaded = loadState(saveState(st, dir))
+  assert.equal(loaded.runId, st.runId)
+  assert.deepEqual(loaded.values, { orderId: '812f334c', pickupCode: '5442' })
+  assert.deepEqual(loaded.steps.map((s) => s.id), ['assign'])
 })

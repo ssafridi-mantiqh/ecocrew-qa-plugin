@@ -1,0 +1,79 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { loadConfig } from '../src/config.mjs'
+import { checkCollected, flowEnv, b2cSteps, waitForStars } from '../src/steps/b2c.mjs'
+
+const run = { material: 'Hard plastic', weightKg: 5, executivePayment: 'Cash' }
+const occ = {
+  materials: [{ category: 'Plastic', material: 'Hard plastic', qty: 5, total: 40 }],
+  paymentMode: 'Cash',
+  pickupValue: 40,
+  pickupCharges: -30,
+  amountReceived: 10
+}
+
+test('checkCollected accepts the verified Cash run (5 kg Hard plastic, ₹40, -₹30, ₹10)', () => {
+  assert.deepEqual(checkCollected(occ, run), [])
+})
+
+test('checkCollected names a wrong quantity, a wrong material and a wrong payment mode', () => {
+  assert.ok(checkCollected({ ...occ, materials: [{ ...occ.materials[0], qty: 4 }] }, run).some((m) => /quantity/i.test(m)))
+  assert.ok(checkCollected({ ...occ, materials: [{ ...occ.materials[0], material: 'Soft plastic' }] }, run).some((m) => /material/i.test(m)))
+  assert.ok(checkCollected({ ...occ, paymentMode: 'UPI' }, run).some((m) => /payment mode/i.test(m)))
+})
+
+test('checkCollected checks received = value + charges for Cash, and skips that check for other modes', () => {
+  assert.ok(checkCollected({ ...occ, amountReceived: 12 }, run).some((m) => /received/i.test(m)))
+  assert.deepEqual(checkCollected({ ...occ, paymentMode: 'UPI', amountReceived: 9 }, { ...run, executivePayment: 'UPI' }), [])
+})
+
+test('flowEnv builds the parameters for each app from the config and the environment', () => {
+  const config = loadConfig(undefined, {})
+  config.customer.mobile = '8190845416'
+  config.executive.mobile = '9876543210'
+  config.manager.mobile = '9898987676'
+  const env = { ECOCREW_CUSTOMER_OTP: '4321', ECOCREW_EXECUTIVE_PASSWORD: 'e-pw', ECOCREW_MANAGER_PASSWORD: 'm-pw' }
+  const ctx = { config, env, state: { values: { pickupCode: '5442', unloadOtp: '2961', warehouseName: 'Sanjeev Nagar' } } }
+  assert.deepEqual(flowEnv(ctx, 'customer'), {
+    PHONE: '8190845416', OTP: '4321', SLOT: 'Evening', CUSTOMER_PAYOUT: 'Donation', EDGE_CASES: 'false'
+  })
+  assert.deepEqual(flowEnv(ctx, 'executive'), {
+    PHONE: '9876543210', PASSWORD: 'e-pw', PICKUP_CODE: '5442', MATERIAL: 'Hard plastic', WEIGHT_KG: '5',
+    EXEC_PAYMENT: 'Cash', WAREHOUSE: 'Sanjeev Nagar', EDGE_CASES: 'false'
+  })
+  assert.deepEqual(flowEnv(ctx, 'manager'), {
+    PHONE: '9898987676', PASSWORD: 'm-pw', UNLOAD_OTP: '2961', WEIGHT_KG: '5', EDGE_CASES: 'false'
+  })
+})
+
+test('flowEnv leaves out values that are not known yet instead of passing "undefined"', () => {
+  const ctx = { config: loadConfig(undefined, {}), env: {}, state: { values: {} } }
+  const e = flowEnv(ctx, 'executive')
+  assert.ok(!('PICKUP_CODE' in e) && !('WAREHOUSE' in e))
+})
+
+test('b2cSteps has the eleven steps in the planned order, with the right mutating and admin flags', () => {
+  assert.deepEqual(b2cSteps.map((s) => s.id), [
+    'doctor', 'preflight', 'place-order', 'admin-sees-placed', 'assign', 'pickup-trip',
+    'pickup-collect', 'pickup-handover', 'warehouse-unload', 'customer-closeout', 'report'
+  ])
+  const mutating = b2cSteps.filter((s) => s.mutates).map((s) => s.id)
+  assert.deepEqual(mutating, ['place-order', 'assign', 'pickup-trip', 'pickup-collect', 'pickup-handover', 'warehouse-unload', 'customer-closeout'])
+  const admin = b2cSteps.filter((s) => s.usesAdmin).map((s) => s.id)
+  assert.deepEqual(admin, ['preflight', 'admin-sees-placed', 'assign', 'pickup-trip', 'pickup-collect', 'pickup-handover', 'warehouse-unload', 'customer-closeout'])
+  for (const s of b2cSteps) assert.equal(typeof s.run, 'function')
+})
+
+test('waitForStars keeps reading until the rating shows up', async () => {
+  const reads = [0, 0, 5]
+  let i = 0
+  const s = { persona: 'superAdmin' }
+  const n = await waitForStars(s, 5, async () => reads[i++], { timeoutMs: 1000, intervalMs: 1 })
+  assert.equal(n, 5)
+  assert.equal(i, 3)
+})
+
+test('waitForStars names who saw what when the rating never arrives', async () => {
+  const s = { persona: 'subAdmin' }
+  await assert.rejects(waitForStars(s, 5, async () => 2, { timeoutMs: 20, intervalMs: 1 }), /subAdmin sees 2 filled stars but 5 were expected/)
+})

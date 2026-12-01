@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 
@@ -60,4 +60,9 @@ export function saveState(state, dir, secrets = []) {
   const path = join(dir, 'run_state.json')
   writeFileSync(path, JSON.stringify(safe, null, 2))
   return path
+}
+
+/** Reads a saved run_state.json back (used to resume a run with the values already read). */
+export function loadState(path) {
+  return JSON.parse(readFileSync(path, 'utf8'))
 }
