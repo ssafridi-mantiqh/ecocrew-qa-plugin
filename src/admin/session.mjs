@@ -1,0 +1,100 @@
+/** One logged-in Web Admin browser context per persona (isolated cookies), with city control. */
+
+export const needsLogin = (url) => url.includes('/auth/sign-in')
+
+export const cityDrift = (current, target) => current !== target
+
+const readCity = (page) =>
+  page.evaluate(() => document.querySelector('.ant-select-selection-item')?.innerText?.trim() ?? null)
+
+/**
+ * Makes the header city selector show `name` and keep showing it, or throws. The app resets the city
+ * shortly after a page loads, so after selecting we wait and re-read, and select again if it flipped back.
+ * Works on any page-like object.
+ */
+export async function ensureCityOn(page, name, { attempts = 3, settleMs = 1500 } = {}) {
+  let last = null
+  for (let selections = 0; ; selections++) {
+    last = await readCity(page)
+    if (!cityDrift(last, name)) {
+      await page.waitForTimeout(settleMs)
+      last = await readCity(page)
+      if (!cityDrift(last, name)) return
+    }
+    if (selections >= attempts) break
+    await page.locator('.ant-select-selector').first().click()
+    await page.waitForTimeout(500)
+    // the dropdown option only: getByTitle also matches the selected item and Playwright rejects ambiguity
+    await page.locator(`.ant-select-item-option[title="${name}"]`).click()
+    await page.waitForTimeout(settleMs)
+  }
+  throw new Error(`Selected city is "${last}" but "${name}" was expected`)
+}
+
+const APP_SHELL = '.ant-select-selection-item'
+
+/**
+ * The app redirects to sign-in on the client a moment after the page loads, so the URL alone cannot say
+ * whether we are signed in. Wait for whichever shows first: the app shell or the sign-in form.
+ */
+async function settle(page) {
+  const app = page.waitForSelector(APP_SHELL, { timeout: 30000 }).then(() => 'app')
+  const signin = page.getByRole('textbox', { name: 'Please enter your email' }).waitFor({ timeout: 30000 }).then(() => 'signin')
+  app.catch(() => {})
+  signin.catch(() => {})
+  return Promise.race([app, signin])
+}
+
+const authError = (url) => Object.assign(new Error(`Signed out (landed on ${url})`), { code: 'AUTH' })
+
+const PASSWORD_VAR = { superAdmin: 'ECOCREW_SUPERADMIN_PASSWORD', subAdmin: 'ECOCREW_SUBADMIN_PASSWORD' }
+
+/**
+ * Opens a persona's session. `browser` is a Playwright Browser; each persona gets its own context.
+ * `goto` throws an AUTH error when the app redirects to sign-in, so callers can use withReauth.
+ */
+export async function openSession({ persona, config, env = process.env, browser }) {
+  const base = config.env.adminUrl.replace(/\/$/, '')
+  const email = config.personas?.[persona]?.email
+  const passwordVar = PASSWORD_VAR[persona]
+  const context = await browser.newContext()
+  const page = await context.newPage()
+
+  async function signIn() {
+    const password = env[passwordVar]
+    if (!email) throw new Error(`personas.${persona}.email is not set in the config`)
+    if (!password) throw new Error(`${passwordVar} is not set`)
+    await page.goto(`${base}/auth/sign-in`)
+    await page.getByRole('textbox', { name: 'Please enter your email' }).fill(email)
+    await page.getByRole('textbox', { name: 'Please enter your password' }).fill(password)
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await page.waitForURL((u) => !needsLogin(u.toString()), { timeout: 30000 })
+    // The URL changes before the session is stored; wait for the app shell (header city selector)
+    // so a following page load does not land back on sign-in.
+    await page.waitForSelector(APP_SHELL, { timeout: 30000 })
+  }
+
+  const session = {
+    persona,
+    page,
+    context,
+    async ensureLoggedIn() {
+      if (page.url() === 'about:blank') await page.goto(`${base}/dashboard`)
+      if (needsLogin(page.url()) || (await settle(page)) === 'signin') await signIn()
+    },
+    async goto(path) {
+      await page.goto(`${base}${path}`)
+      if (needsLogin(page.url()) || (await settle(page)) === 'signin') throw authError(page.url())
+    },
+    currentCity: () => readCity(page),
+    ensureCity: (name) => ensureCityOn(page, name),
+    async waitForResponse(urlPart, action) {
+      const response = page.waitForResponse((r) => r.url().includes(urlPart), { timeout: 60000 })
+      await action()
+      return response
+    },
+    close: () => context.close()
+  }
+  await session.ensureLoggedIn()
+  return session
+}

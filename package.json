@@ -4,11 +4,18 @@
   "description": "Interactive E2E QA runner for the Ecocrew ecosystem (web admin + user, pickup and warehouse apps)",
   "type": "module",
   "private": true,
-  "engines": { "node": ">=24" },
-  "bin": { "ecocrew-qa": "bin/ecocrew-qa.mjs" },
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "ecocrew-qa": "bin/ecocrew-qa.mjs"
+  },
   "scripts": {
     "test": "node --test",
     "doctor": "node bin/ecocrew-qa.mjs doctor",
     "run:b2c": "node bin/ecocrew-qa.mjs run b2c"
+  },
+  "dependencies": {
+    "playwright-core": "^1.65.1"
   }
 }
