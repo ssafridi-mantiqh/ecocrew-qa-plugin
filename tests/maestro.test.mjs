@@ -106,3 +106,10 @@ test('every flow that launches an app clears its state, so a stale saved login c
     assert.match(text, /- launchApp:\s*\n\s+clearState: true\s*\n\s+permissions:/, `${f}: launchApp must set clearState: true`)
   }
 })
+
+test('prompts that appear a moment after launch (onboarding tour, battery dialog) are waited for, optionally, before being dismissed', () => {
+  const tour = readFileSync(new URL('warehouse-unload.yaml', FLOW_DIR), 'utf8')
+  assert.match(tour, /extendedWaitUntil:\s*\n\s+visible: "Skip"\s*\n\s+timeout: \d+\s*\n\s+optional: true/)
+  const battery = readFileSync(new URL('dismiss-battery.yaml', FLOW_DIR), 'utf8')
+  assert.match(battery, /extendedWaitUntil:\s*\n\s+visible: "Let app always run in background\?"\s*\n\s+timeout: \d+\s*\n\s+optional: true/)
+})

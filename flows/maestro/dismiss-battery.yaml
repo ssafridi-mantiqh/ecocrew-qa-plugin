@@ -1,6 +1,11 @@
 # Sub-flow: the Pickup App asks "Let app always run in background?" on every launch.
 appId: com.ecocrew.pickup.sit
 ---
+# The dialog can take a moment to appear after sign-in: wait for it (it may not show), then deny it.
+- extendedWaitUntil:
+    visible: "Let app always run in background?"
+    timeout: 6000
+    optional: true
 - runFlow:
     when:
       visible: "Let app always run in background?"

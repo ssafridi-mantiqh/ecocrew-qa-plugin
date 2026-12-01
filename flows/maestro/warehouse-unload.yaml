@@ -17,6 +17,11 @@ appId: com.ecocrew.warehouse.sit
       - hideKeyboard
       - tapOn:
           id: "ecocrew.loginSubmitBtn"
+# The onboarding tour appears a moment after login on a clean start: wait for it (it may not show), then skip it.
+- extendedWaitUntil:
+    visible: "Skip"
+    timeout: 8000
+    optional: true
 - runFlow:
     when:
       visible: "Skip"
