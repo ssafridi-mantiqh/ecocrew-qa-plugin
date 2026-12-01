@@ -13,7 +13,8 @@ export const VOCABULARY = {
     const device = ctx.maestro.device
     return readItemPicker({
       hierarchy: () => ctx.maestro.hierarchy(),
-      swipe: () => ctx.exec('adb', ['-s', device, 'shell', 'input', 'swipe', '540', '1700', '540', '500', '400'])
+      swipe: () => ctx.exec('adb', ['-s', device, 'shell', 'input', 'swipe', '540', '1700', '540', '500', '400']),
+      swipeBack: () => ctx.exec('adb', ['-s', device, 'shell', 'input', 'swipe', '540', '500', '540', '1700', '400'])
     })
   }
 }
