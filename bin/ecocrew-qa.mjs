@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import { createRunState, saveState, loadState } from '../src/state.mjs'
 import { executeSteps, firstUnfinished } from '../src/orchestrator.mjs'
 import { b2cSteps } from '../src/steps/b2c.mjs'
-import { writeReport } from '../src/report.mjs'
+import { writeReport, runOutcome } from '../src/report.mjs'
 import { makeConfirm } from '../src/confirm.mjs'
 
 const CONFIG_PATH = process.env.ECOCREW_QA_CONFIG || 'ecocrew.qa.config.json'
@@ -61,7 +61,7 @@ async function main(argv) {
       saveState(state, runDir, secrets)
       const path = writeReport(state, runDir, { secrets })
       console.log(`\nReport: ${path}`)
-      return state.steps.every((s) => s.status === 'pass' || s.status === 'skip') && !state.steps.some((s) => s.status === 'fail') ? 0 : 1
+      return runOutcome(state).exitCode
     } finally {
       rl.close()
       await rt.close()

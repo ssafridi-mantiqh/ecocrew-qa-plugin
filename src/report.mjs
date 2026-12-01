@@ -11,11 +11,26 @@ function scrubText(text, secrets) {
   return out
 }
 
+const RESUMED = /^Skipped \(resumed from/
+
+/**
+ * One verdict for the run: FAILED (a step failed), NOT COMPLETED (steps skipped for a reason other than resuming,
+ * e.g. the tester declined), PASSED (all ran), or PASSED with a note when earlier steps were not re-run.
+ */
+export function runOutcome(state) {
+  const failed = state.steps.find((s) => s.status === 'fail')
+  if (failed) return { title: `FAILED at ${failed.id}`, exitCode: 1 }
+  const skipped = state.steps.filter((s) => s.status === 'skip')
+  const resumed = skipped.filter((s) => RESUMED.test(s.detail ?? ''))
+  if (skipped.length > resumed.length) return { title: 'NOT COMPLETED (steps did not run)', exitCode: 1 }
+  if (resumed.length) return { title: `PASSED (resumed: ${resumed.length} earlier step${resumed.length === 1 ? '' : 's'} not re-run)`, exitCode: 0 }
+  return { title: 'PASSED', exitCode: 0 }
+}
+
 /** Renders the run as Markdown. `secrets` are exact values that must never appear. */
 export function renderReport(state, { secrets = [] } = {}) {
-  const failed = state.steps.find((s) => s.status === 'fail')
   const lines = []
-  lines.push(`# QA run report: ${failed ? `FAILED at ${failed.id}` : 'PASSED'}`)
+  lines.push(`# QA run report: ${runOutcome(state).title}`)
   lines.push('')
   const personas = ['super admin']
   if (state.config.personas?.subAdmin) personas.push(`sub-admin (${state.config.personas.subAdmin.role})`)
