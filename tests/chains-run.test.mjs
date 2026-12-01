@@ -113,3 +113,24 @@ test('chainToSteps gives each step a stable id and marks cleanup steps as always
   assert.deepEqual(steps.map((s) => !!s.always), [false, false, false, true])
   assert.ok(steps.every((s) => s.mutates === true))
 })
+
+test('a verb marked hq runs without selecting the city (HQ pages have no city selector)', () => {
+  const hq = Object.assign(async () => [], { hq: true })
+  const steps = chainToSteps(chain({ steps: [{ admin: 'superAdmin', do: 'hqverb' }] }), { hqverb: hq })
+  assert.equal(steps[0].usesAdmin, false)
+  const normal = chainToSteps(chain({ steps: [{ admin: 'superAdmin', do: 'left' }] }), vocab([], []))
+  assert.equal(normal[0].usesAdmin, true)
+})
+
+test('empty passes on an empty list and fails naming what was found; a list that did not load also fails', async () => {
+  const c = (leak) => chain({ steps: [{ admin: 'superAdmin', do: 'left', save: 'a' }, { expect: 'empty', left: 'a', explain: 'Hidden pages still load' }] })
+  const { ctx } = makeCtx()
+  await runChains(ctx, [c()], vocab([], []))
+  assert.equal(statuses(ctx).at(-1), 'pass')
+  const { ctx: ctx2 } = makeCtx()
+  await runChains(ctx2, [c()], vocab(['/admin-users'], []))
+  assert.match(ctx2.state.steps.at(-1).detail, /Hidden pages still load.*\/admin-users/)
+  const { ctx: ctx3 } = makeCtx()
+  await runChains(ctx3, [c()], vocab(undefined, []))
+  assert.equal(statuses(ctx3).at(-1), 'fail')
+})
