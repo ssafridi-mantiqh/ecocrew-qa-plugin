@@ -13,7 +13,15 @@ import {
   readPickupCode, readRatingStars, readStock, assignExecutive
 } from '../admin/checks.mjs'
 
+import { resolveCollection } from '../randomize.mjs'
+
 const FLOW_DIR = fileURLToPath(new URL('../../flows/maestro/', import.meta.url))
+
+/** The material and weight this run collects: chosen once in preflight (so a resume keeps them), else as configured. */
+export function collection(ctx) {
+  const v = ctx.state.values
+  return { material: v.material ?? ctx.config.run.material, weightKg: v.weightKg ?? ctx.config.run.weightKg }
+}
 
 /** Parameters (-e) for a phone flow, by who is acting. Unknown values are left out, never "undefined". */
 export function flowEnv(ctx, who) {
@@ -27,11 +35,11 @@ export function flowEnv(ctx, who) {
   if (who === 'executive') {
     return only({
       PHONE: config.executive.mobile, PASSWORD: env.ECOCREW_EXECUTIVE_PASSWORD, PICKUP_CODE: v.pickupCode,
-      MATERIAL: config.run.material, WEIGHT_KG: String(config.run.weightKg), EXEC_PAYMENT: config.run.executivePayment,
+      MATERIAL: collection(ctx).material, WEIGHT_KG: String(collection(ctx).weightKg), EXEC_PAYMENT: config.run.executivePayment,
       WAREHOUSE: v.warehouseName, ...base
     })
   }
-  return only({ PHONE: config.manager.mobile, PASSWORD: env.ECOCREW_MANAGER_PASSWORD, UNLOAD_OTP: v.unloadOtp, WEIGHT_KG: String(config.run.weightKg), ...base })
+  return only({ PHONE: config.manager.mobile, PASSWORD: env.ECOCREW_MANAGER_PASSWORD, UNLOAD_OTP: v.unloadOtp, WEIGHT_KG: String(collection(ctx).weightKg), ...base })
 }
 
 /** "; <sentence>" when the run has edge cases switched on (the phone flows assert the error message), else nothing. */
@@ -141,6 +149,9 @@ export const b2cSteps = [
     async run(ctx) {
       const r = await runPreflight({ config: ctx.config, sessions: ctx.sessions, maestro: ctx.maestro })
       setValue(ctx.state, 'userApp', r.userApp)
+      const chosen = resolveCollection(ctx.config.run)
+      setValue(ctx.state, 'material', chosen.material)
+      setValue(ctx.state, 'weightKg', chosen.weightKg)
       if (r.blocking.length) throw new Error(r.blocking.join('; '))
       const wh = await discoverWarehouse(ctx.sessions.superAdmin)
       setValue(ctx.state, 'warehouseName', wh.name)
@@ -199,7 +210,7 @@ export const b2cSteps = [
       await expectStatusEverywhere(ctx, 'pickup-collect', STATUS.CLOSED, ongoing(ctx))
       const views = await readBoth(ctx, (s) => readOcc(s, ids(ctx)))
       for (const [persona, occ] of Object.entries(views)) {
-        const problems = checkCollected(occ, ctx.config.run)
+        const problems = checkCollected(occ, { ...ctx.config.run, ...collection(ctx) })
         if (problems.length) throw new Error(`${persona}: ${problems.join('; ')}`)
       }
       const summary = (o) => ({ materials: o.materials, paymentMode: o.paymentMode, pickupValue: o.pickupValue, pickupCharges: o.pickupCharges, amountReceived: o.amountReceived })
@@ -239,7 +250,7 @@ export const b2cSteps = [
       const occ = await readOcc(ctx.sessions.superAdmin, ids(ctx))
       const cat = occ.materials[0].category
       const got = delta.categories[cat]
-      if (!got || got.kg !== ctx.config.run.weightKg) throw new Error(`Stock for ${cat} changed by ${got ? got.kg : 0} kg but ${ctx.config.run.weightKg} kg was unloaded`)
+      if (!got || got.kg !== collection(ctx).weightKg) throw new Error(`Stock for ${cat} changed by ${got ? got.kg : 0} kg but ${collection(ctx).weightKg} kg was unloaded`)
       if (Math.abs(delta.total - occ.pickupValue) > 0.01) throw new Error(`Total stock value changed by ₹${delta.total} but the pickup value is ₹${occ.pickupValue}`)
       return {
         label: diffs.length ? 'OBSERVED' : 'VERIFIED',

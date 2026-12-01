@@ -33,7 +33,7 @@ test('flowEnv builds the parameters for each app from the config and the environ
   config.executive.mobile = '9876543210'
   config.manager.mobile = '9898987676'
   const env = { ECOCREW_CUSTOMER_OTP: '4321', ECOCREW_EXECUTIVE_PASSWORD: 'e-pw', ECOCREW_MANAGER_PASSWORD: 'm-pw' }
-  const ctx = { config, env, state: { values: { pickupCode: '5442', unloadOtp: '2961', warehouseName: 'Sanjeev Nagar' } } }
+  const ctx = { config, env, state: { values: { pickupCode: '5442', unloadOtp: '2961', warehouseName: 'Sanjeev Nagar', material: 'Hard plastic', weightKg: 5 } } }
   assert.deepEqual(flowEnv(ctx, 'customer'), {
     PHONE: '8190845416', OTP: '4321', SLOT: 'Evening', CUSTOMER_PAYOUT: 'Donation', EDGE_CASES: 'false'
   })
@@ -81,4 +81,14 @@ test('waitForStars names who saw what when the rating never arrives', async () =
 test('edgeNote adds the sentence only when edge cases are on', () => {
   assert.equal(edgeNote({ run: { edgeCases: true } }, 'a wrong code was rejected'), '; a wrong code was rejected')
   assert.equal(edgeNote({ run: { edgeCases: false } }, 'a wrong code was rejected'), '')
+})
+
+test('flowEnv uses the material and weight chosen for this run (stored in the run values), not the config placeholder', () => {
+  const config = loadConfig(undefined, {})
+  config.run.material = 'random'
+  config.run.weightKg = 'random'
+  const ctx = { config, env: {}, state: { values: { material: 'Cardboard', weightKg: 7 } } }
+  assert.equal(flowEnv(ctx, 'executive').MATERIAL, 'Cardboard')
+  assert.equal(flowEnv(ctx, 'executive').WEIGHT_KG, '7')
+  assert.equal(flowEnv(ctx, 'manager').WEIGHT_KG, '7')
 })

@@ -59,8 +59,9 @@ export async function runInterview({ ask, existing, yes }) {
   c.run.customerPayout = await askChoice(ask, 'Customer payout choice (Donation or UPI)', c.run.customerPayout, 'Customer payout', ['Donation', 'UPI'])
   c.run.executivePayment = await askChoice(ask, 'Executive payment mode when closing the pickup (Cash, UPI or Donation)', c.run.executivePayment, 'Executive payment', ['Cash', 'UPI', 'Donation'])
 
-  const weight = (await ask('Weight to collect, in kg', String(c.run.weightKg))).trim()
-  if (weight !== '') {
+  const weight = (await ask('Weight to collect, in kg (or random)', String(c.run.weightKg))).trim()
+  if (weight.toLowerCase() === 'random') c.run.weightKg = 'random'
+  else if (weight !== '') {
     const n = Number(weight)
     if (!(n > 0)) throw new Error(`Weight must be a number above 0 (got "${weight}")`)
     c.run.weightKg = n

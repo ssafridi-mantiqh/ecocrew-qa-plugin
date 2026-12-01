@@ -10,12 +10,12 @@ const FULL_ENV = {
   ECOCREW_MANAGER_PASSWORD: 'mgr-pass-xyz'
 }
 
-test("loadConfig defaults slot to Evening, executivePayment to Cash, weightKg to 5, material to 'Hard plastic'", () => {
+test("loadConfig defaults slot to Evening, executivePayment to Cash, weightKg and material to 'random'", () => {
   const c = loadConfig(undefined, {})
   assert.equal(c.run.slot, 'Evening')
   assert.equal(c.run.executivePayment, 'Cash')
-  assert.equal(c.run.weightKg, 5)
-  assert.equal(c.run.material, 'Hard plastic')
+  assert.equal(c.run.weightKg, 'random')
+  assert.equal(c.run.material, 'random')
 })
 
 test('loadConfig merges a config file over the defaults', async () => {
@@ -28,7 +28,7 @@ test('loadConfig merges a config file over the defaults', async () => {
   const c = loadConfig(p, {})
   assert.equal(c.city.name, 'Kadapa')
   assert.equal(c.run.slot, 'Morning')
-  assert.equal(c.run.weightKg, 5)
+  assert.equal(c.run.weightKg, 'random')
 })
 
 test('validateConfig reports each missing secret by variable name', () => {
@@ -65,4 +65,8 @@ test('loadConfig never returns a password field', () => {
   const c = loadConfig(undefined, FULL_ENV)
   const json = JSON.stringify(c)
   for (const v of Object.values(FULL_ENV)) assert.ok(!json.includes(v), `config leaked ${v}`)
+})
+
+test('loadConfig shows the browser window by default so testers can watch the admin panel', () => {
+  assert.equal(loadConfig(undefined, {}).run.showBrowser, true)
 })

@@ -12,6 +12,7 @@ import { createRunState, saveState, loadState } from '../src/state.mjs'
 import { executeSteps, firstUnfinished } from '../src/orchestrator.mjs'
 import { b2cSteps } from '../src/steps/b2c.mjs'
 import { writeReport, runOutcome } from '../src/report.mjs'
+import { humanHelp } from '../src/hints.mjs'
 import { makeConfirm } from '../src/confirm.mjs'
 
 const CONFIG_PATH = process.env.ECOCREW_QA_CONFIG || 'ecocrew.qa.config.json'
@@ -60,6 +61,8 @@ async function main(argv) {
       await executeSteps(b2cSteps, ctx, { resumeFrom })
       saveState(state, runDir, secrets)
       const path = writeReport(state, runDir, { secrets })
+      const stuck = state.steps.find((s) => s.status === 'fail')
+      if (stuck) console.log(`\nStopped at "${stuck.title}". What to do:\n${humanHelp(stuck.id, state.runId).map((h) => `  - ${h}`).join('\n')}`)
       console.log(`\nReport: ${path}`)
       return runOutcome(state).exitCode
     } finally {

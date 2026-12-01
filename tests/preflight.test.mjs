@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { decidePreflight, classifyUserAppScreen, parseCalendarCells } from '../src/preflight.mjs'
-import { pickSerial } from '../src/runtime.mjs'
+import { pickSerial, browserLaunchOptions } from '../src/runtime.mjs'
 
 const healthy = {
   cityOk: true,
@@ -84,4 +84,9 @@ test('pickSerial picks the only ready device, honours a configured serial, and e
   assert.equal(pickSerial([{ serial: 'A', state: 'device' }, { serial: 'B', state: 'device' }], 'B'), 'B')
   assert.throws(() => pickSerial([], null), /No phone connected/)
   assert.throws(() => pickSerial([{ serial: 'A', state: 'device' }, { serial: 'B', state: 'device' }], null), /Set device.serial/)
+})
+
+test('browserLaunchOptions opens a visible, slightly slowed Chrome window unless showBrowser is false', () => {
+  assert.deepEqual(browserLaunchOptions({ run: { showBrowser: true } }), { channel: 'chrome', headless: false, slowMo: 150 })
+  assert.deepEqual(browserLaunchOptions({ run: { showBrowser: false } }), { channel: 'chrome', headless: true })
 })
