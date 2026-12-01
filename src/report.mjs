@@ -61,6 +61,25 @@ export function renderReport(state, { secrets = [] } = {}) {
   if (!state.differences?.length) lines.push('None')
   else for (const d of state.differences) for (const m of d.messages) lines.push(`- ${d.step}: ${m}`)
   lines.push('')
+  if (state.network) {
+    const { findings, byEndpoint } = state.network
+    const errors = findings.filter((f) => f.severity === 'error')
+    const warns = findings.filter((f) => f.severity === 'warn')
+    lines.push('## Backend and network findings')
+    lines.push('')
+    if (!errors.length && !warns.length) lines.push('No backend problems seen')
+    else lines.push(`${errors.length} error${errors.length === 1 ? '' : 's'}, ${warns.length} warning${warns.length === 1 ? '' : 's'}`)
+    for (const f of [...errors, ...warns, ...findings.filter((x) => x.severity === 'info')]) {
+      lines.push(`- [${f.severity}] ${f.kind} ${f.endpoint} (${f.persona}, step ${f.step}): ${cell(f.detail)}`)
+    }
+    const slow = [...byEndpoint].sort((a, b) => b.maxMs - a.maxMs).slice(0, 5)
+    if (slow.length) {
+      lines.push('')
+      lines.push('Slowest endpoints:')
+      for (const r of slow) lines.push(`- ${r.endpoint}: ${r.calls} calls, median ${r.p50Ms} ms, max ${r.maxMs} ms, ${r.errors} failed`)
+    }
+    lines.push('')
+  }
   lines.push('## Values read')
   lines.push('')
   const v = state.values ?? {}

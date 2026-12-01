@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import { existsSync } from 'node:fs'
+import { existsSync, writeFileSync, mkdirSync } from 'node:fs'
+import { collectNetwork } from '../src/netrecorder.mjs'
 import { loadConfig } from '../src/config.mjs'
 import { realExec } from '../src/adb.mjs'
 import { doctor } from '../src/doctor.mjs'
@@ -59,6 +60,10 @@ async function main(argv) {
       const ctx = { config, state, sessions: rt.sessions, maestro: rt.maestro, exec: rt.exec, env: process.env, secrets, runDir, confirm, log: console.log }
       if (resumeFrom === undefined && resumeId) return 0
       await executeSteps(b2cSteps, ctx, { resumeFrom })
+      if (config.run.network?.enabled !== false) {
+        state.network = collectNetwork(rt.sessions, config.run.network)
+        writeFileSync(join(runDir, 'network.json'), JSON.stringify(state.network, null, 2))
+      }
       saveState(state, runDir, secrets)
       const path = writeReport(state, runDir, { secrets })
       const stuck = state.steps.find((s) => s.status === 'fail')
@@ -89,6 +94,13 @@ async function main(argv) {
       for (const b of r.blocking) console.log(`✗ blocking: ${b}`)
       for (const w of r.warnings) console.log(`! warning: ${w}`)
       console.log(`userApp: ${r.userApp}`)
+      if (config.run.network?.enabled !== false) {
+        const n = collectNetwork(rt.sessions, config.run.network)
+        const calls = n.byEndpoint.reduce((sum, e) => sum + e.calls, 0)
+        console.log(`network: ${calls} API calls, ${n.findings.filter((f) => f.severity === 'error').length} errors, ${n.findings.filter((f) => f.severity === 'warn').length} warnings`)
+        for (const f of n.findings.filter((x) => x.severity !== 'info')) console.log(`  [${f.severity}] ${f.kind} ${f.endpoint}: ${f.detail}`)
+        if (process.env.ECOCREW_NETWORK_DUMP) console.log(JSON.stringify(n.byEndpoint))
+      }
       return r.blocking.length ? 1 : 0
     } finally {
       await rt.close()

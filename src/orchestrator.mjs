@@ -66,6 +66,7 @@ export async function executeSteps(steps, ctx, { resumeFrom } = {}) {
       }
     }
     const started = Date.now()
+    for (const s of Object.values(ctx.sessions ?? {})) s.net?.setStep(step.id)
     try {
       if (step.usesAdmin) {
         for (const session of Object.values(ctx.sessions)) await prepareSession(session, ctx.config.city.name)

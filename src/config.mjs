@@ -16,6 +16,7 @@ export const DEFAULTS = Object.freeze({
     edgeCases: false,
     showBrowser: true,
     businessRules: true,
+    network: { enabled: true, slowMs: 3000, knownSlow: ['/pickup-schedule'], expected401: ['/session/refresh'], knownExternal: ['static.cloudflareinsights.com'] },
     customerPayout: 'Donation',
     executivePayment: 'Cash',
     weightKg: 'random',

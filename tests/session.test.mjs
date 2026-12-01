@@ -68,9 +68,10 @@ function fakeBrowser({ signedIn = false } = {}) {
     waitForURL: async () => { calls.push('waitForURL') },
     waitForSelector: async (sel) => { calls.push(`waitForSelector:${sel}`); return st.signedIn ? undefined : never() },
     evaluate: async () => 'Kadapa',
-    waitForTimeout: async () => {}
+    waitForTimeout: async () => {},
+    on: () => {}
   }
-  return { calls, browser: { newContext: async () => ({ newPage: async () => page, close: async () => {} }) } }
+  return { calls, browser: { newContext: async () => ({ newPage: async () => page, close: async () => {}, on: () => {} }) } }
 }
 
 const cfg = async () => {
@@ -151,4 +152,14 @@ test('ensureCityOn targets the dropdown option, never a locator that also matche
   }
   await ensureCityOn(page, 'Kadapa')
   assert.equal(state.city, 'Kadapa')
+})
+
+test('openSession attaches a network recorder unless run.network.enabled is false', async () => {
+  const { openSession } = await import('../src/admin/session.mjs')
+  const on = await openSession({ persona: 'superAdmin', config: await cfg(), env: { ECOCREW_SUPERADMIN_PASSWORD: 'pw' }, browser: fakeBrowser({ signedIn: true }).browser })
+  assert.equal(typeof on.net.setStep, 'function')
+  const config = await cfg()
+  config.run.network.enabled = false
+  const off = await openSession({ persona: 'superAdmin', config, env: { ECOCREW_SUPERADMIN_PASSWORD: 'pw' }, browser: fakeBrowser({ signedIn: true }).browser })
+  assert.equal(off.net, null)
 })
