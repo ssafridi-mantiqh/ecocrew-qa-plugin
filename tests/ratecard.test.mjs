@@ -12,7 +12,7 @@ const fx = (n) => JSON.parse(readFileSync(new URL(`./fixtures/${n}`, import.meta
 test('parseCategoryRows reads name, visibility and link, including the hidden Papers category', () => {
   const cats = parseCategoryRows(fx('ratecard-categories.json'))
   assert.equal(cats.length, 10)
-  assert.deepEqual(cats[0], { name: 'Papers', visible: false, href: '/rate-card/list-rate-card-materials/09453a3d-d8df-4fd0-ab0d-d858d074b795' })
+  assert.deepEqual(cats[0], { name: 'Papers', visible: false, active: 11, href: '/rate-card/list-rate-card-materials/09453a3d-d8df-4fd0-ab0d-d858d074b795' })
   assert.equal(cats[1].name, 'Plastic')
   assert.equal(cats[1].visible, true)
   assert.equal(cats.find((c) => c.name === 'Large Appliances').visible, true)
@@ -30,14 +30,22 @@ test('readRateCard returns visible items of visible categories only, and the vis
   const mats = { plastic: [['1', 'Hard plastic', '₹ 8.00', 'ON', 'kg', '', 'View'], ['2', 'Old item', '₹ 1.00', 'OFF', 'kg', '', 'View']] }
   const visited = []
   let rowsFor = null
+  let pageNo = 0
+  const page2 = [['3', 'Second page item', '₹ 5.00', 'ON', 'kg', '', 'View']]
   const s = {
-    goto: async (p) => { visited.push(p); rowsFor = p.includes('f309931e') ? mats.plastic : p.includes('list-rate-card-materials') ? [] : cats },
+    goto: async (p) => { visited.push(p); pageNo = 0; rowsFor = p.includes('f309931e') ? mats.plastic : p.includes('list-rate-card-materials') ? [] : cats },
     ensureCity: async () => {},
-    page: { waitForSelector: async () => {}, waitForTimeout: async () => {}, evaluate: async () => rowsFor }
+    page: {
+      waitForSelector: async () => {}, waitForTimeout: async () => {},
+      evaluate: async (fn) => {
+        if (fn.name === 'CLICK_NEXT') { if (rowsFor === mats.plastic && pageNo === 0) { pageNo = 1; return true } return false }
+        return rowsFor === mats.plastic && pageNo === 1 ? page2 : rowsFor
+      }
+    }
   }
   const out = await readRateCard(s, { city: 'Kadapa' })
   assert.ok(!visited.some((p) => p.includes('09453a3d')), 'the hidden Papers category must not be opened')
-  assert.deepEqual(out.items, ['Hard plastic'])
+  assert.deepEqual(out.items, ['Hard plastic', 'Second page item'], 'items on the second page of a category must be read too')
   assert.ok(out.categories.includes('Plastic') && !out.categories.includes('Papers'))
 })
 
@@ -66,4 +74,32 @@ test('readItemPicker fails clearly when the Complete Pickup screen is not showin
 test('the shipped chains validate against the real vocabulary', () => {
   const chains = loadChains(fileURLToPath(new URL('../chains/', import.meta.url)), VOCABULARY)
   assert.ok(chains.some((c) => c.id === 'ratecard-to-pickup-app'))
+})
+
+test('a visible category with no active items is not expected in the picker (empty categories show no header)', async () => {
+  const cats = fx('ratecard-categories.json')
+  const s = { goto: async () => {}, ensureCity: async () => {}, page: { waitForSelector: async () => {}, waitForTimeout: async () => {}, evaluate: async (fn) => (fn.name === 'CLICK_NEXT' ? false : cats) } }
+  const out = await readRateCard(s, { city: 'Kadapa' })
+  assert.ok(!out.categories.includes('matress') && !out.categories.includes('testerrrrrr'))
+  assert.ok(out.categories.includes('Plastic'))
+})
+
+test('parsePickerHierarchy drops clock times from the status bar', () => {
+  const names = parsePickerHierarchy(screen('Complete Pickup', '23:01', 'Hard plastic', '9:05'))
+  assert.deepEqual(names, ['Hard plastic'])
+})
+
+test('readItemPicker scrolls back to the top first when the list was left scrolled down', async () => {
+  const top = screen('Complete Pickup', 'Frequently Picked Items', 'Hard plastic')
+  const bottom = screen('Complete Pickup', 'Cables')
+  let atTop = false
+  let ups = 0
+  const names = await readItemPicker({
+    hierarchy: async () => (atTop ? top : bottom),
+    swipe: async () => { if (atTop) ups++ },
+    swipeBack: async () => { atTop = true },
+    maxScrolls: 5
+  })
+  assert.ok(names.includes('Hard plastic'), 'the top of the list must be read')
+  assert.ok(ups >= 0)
 })
