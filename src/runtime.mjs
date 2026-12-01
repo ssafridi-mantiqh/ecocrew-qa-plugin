@@ -16,10 +16,15 @@ export function pickSerial(devices, wanted) {
   return ready[0].serial
 }
 
+/** Chrome launch options: a visible window (slowed a little so a person can follow it) unless run.showBrowser is false. */
+export function browserLaunchOptions(config) {
+  return config.run?.showBrowser === false ? { channel: 'chrome', headless: true } : { channel: 'chrome', headless: false, slowMo: 150 }
+}
+
 /** Starts Chrome via Playwright, signs in each persona, and finds the phone. Call close() when finished. */
 export async function openRuntime({ config, env = process.env, needPhone = true, exec = realExec }) {
   const { chromium } = await import('playwright-core')
-  const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  const browser = await chromium.launch(browserLaunchOptions(config))
   const sessions = {}
   try {
     sessions.superAdmin = await openSession({ persona: 'superAdmin', config, env, browser })

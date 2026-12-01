@@ -17,8 +17,8 @@
     "edgeCases": false,
     "customerPayout": "Donation",
     "executivePayment": "Cash",
-    "weightKg": 5,
-    "material": "Hard plastic",
+    "weightKg": "random",
+    "material": "random",
     "slot": "Evening"
   }
 }
