@@ -8,7 +8,7 @@ import { parsePayoutOptions } from './payout.mjs'
 import { runMaestroFlow } from '../maestro.mjs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
-import { readRoleModules, readSidebar, probeUrl, expectedSidebar } from '../admin/roles.mjs'
+import { readRoleModules, readSidebar, probeUrl, expectedSidebar, setRoleModule } from '../admin/roles.mjs'
 
 /** Marks a verb that works on pages without a city selector (HQ pages), so the runner skips the city step before it. */
 const hq = (fn) => Object.assign(fn, { hq: true })
@@ -32,6 +32,16 @@ export const VOCABULARY = {
   'read-role': hq(async (ctx, args, { session }) => expectedSidebar(await readRoleModules(session, args.role ?? ctx.config.personas.subAdmin?.role))),
   /** The labels in the signed-in persona's sidebar, read on the dashboard. */
   'read-sidebar': async (ctx, args, { session }) => {
+    if (args.fresh) {
+      // start from a signed-out browser so a role change cannot be hidden by a cached session
+      await session.context.clearCookies()
+      try {
+        await session.goto('/dashboard')
+      } catch (err) {
+        if (err.code !== 'AUTH') throw err
+        await session.ensureLoggedIn()
+      }
+    }
     await session.goto('/dashboard')
     return readSidebar(session)
   },
@@ -82,5 +92,7 @@ export const VOCABULARY = {
   /** Pure: sum of the category values of vars[args.stock]. */
   'stock-sum': async (ctx, args, { vars }) => stockSum(vars[args.stock]),
   /** Pure: the total shown on the stock summary of vars[args.stock]. */
-  'stock-total': async (ctx, args, { vars }) => vars[args.stock]?.total
+  'stock-total': async (ctx, args, { vars }) => vars[args.stock]?.total,
+  /** CHANGES DATA: ticks or unticks args.module on the role (args.role, else the configured sub-admin role) and saves. */
+  'set-role-module': hq(async (ctx, args, { session }) => setRoleModule(session, args.role ?? ctx.config.personas.subAdmin?.role, args.module, args.checked))
 }
