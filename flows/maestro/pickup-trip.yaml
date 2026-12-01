@@ -4,6 +4,7 @@
 appId: com.ecocrew.pickup.sit
 ---
 - launchApp:
+    clearState: true
     permissions:
       all: allow
 - runFlow:

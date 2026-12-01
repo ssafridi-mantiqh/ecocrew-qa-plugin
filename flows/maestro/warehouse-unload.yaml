@@ -3,6 +3,7 @@
 appId: com.ecocrew.warehouse.sit
 ---
 - launchApp:
+    clearState: true
     permissions:
       all: allow
 - runFlow:

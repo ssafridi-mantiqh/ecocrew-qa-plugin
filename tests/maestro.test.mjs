@@ -98,3 +98,11 @@ test('selectors for labels with hidden characters use wildcards', () => {
   assert.match(all, /\.\*No tip/)
   assert.doesNotMatch(all, /tapOn: "Normal order"\s*$/m)
 })
+
+test('every flow that launches an app clears its state, so a stale saved login cannot end the flow half-way', () => {
+  for (const f of flows()) {
+    const text = readFileSync(new URL(f, FLOW_DIR), 'utf8')
+    if (!/^- launchApp/m.test(text)) continue
+    assert.match(text, /- launchApp:\s*\n\s+clearState: true\s*\n\s+permissions:/, `${f}: launchApp must set clearState: true`)
+  }
+})

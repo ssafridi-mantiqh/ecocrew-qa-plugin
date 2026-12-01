@@ -158,3 +158,30 @@ test('a step skipped because the tester declined the confirmation is unfinished'
   const prev = [res('doctor', 'pass'), res('preflight', 'pass'), res('place-order', 'skip', 'Not confirmed by the tester')]
   assert.equal(firstUnfinished(IDS, prev), 'place-order')
 })
+
+/** A session whose first city check fails because the session expired; later ones succeed. */
+function expiringSession(calls, { failTimes = 1 } = {}) {
+  let fails = failTimes
+  return {
+    ensureCity: async (c) => { calls.push(`ensureCity(${c})`); if (fails-- > 0) throw new Error('locator.click: Timeout 30000ms exceeded') },
+    ensureLoggedIn: async () => { calls.push('ensureLoggedIn') },
+    goto: async (p) => { calls.push(`goto(${p})`) }
+  }
+}
+
+test('before an admin step, a failing city check signs in again, reloads the dashboard and retries once', async () => {
+  const { ctx, calls } = makeCtx()
+  ctx.sessions = { superAdmin: expiringSession(calls) }
+  await executeSteps([step('a', { usesAdmin: true }, calls)], ctx)
+  assert.deepEqual(calls, ['ensureCity(Kadapa)', 'ensureLoggedIn', 'goto(/dashboard)', 'ensureCity(Kadapa)', 'run:a'])
+  assert.deepEqual(ids(ctx.state), ['a:pass'])
+})
+
+test('if the city check still fails after signing in again, the step fails with that error and does not run', async () => {
+  const { ctx, calls } = makeCtx()
+  ctx.sessions = { superAdmin: expiringSession(calls, { failTimes: 2 }) }
+  await executeSteps([step('a', { usesAdmin: true }, calls), step('b', {}, calls)], ctx)
+  assert.deepEqual(ids(ctx.state), ['a:fail', 'b:skip'])
+  assert.match(ctx.state.steps[0].detail, /Timeout/)
+  assert.ok(!calls.includes('run:a'))
+})

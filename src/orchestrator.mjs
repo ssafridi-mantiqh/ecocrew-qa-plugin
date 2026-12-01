@@ -9,6 +9,20 @@ const record = (ctx, result) => {
   ctx.log?.(`${result.status.padEnd(4)} ${result.title}${result.detail ? ` — ${result.detail}` : ''}`)
 }
 
+/**
+ * Makes one admin session show the configured city. If that fails the session may simply have expired
+ * (the page turns into the sign-in page), so sign in again, reload the dashboard and try once more.
+ */
+async function prepareSession(session, city) {
+  try {
+    await session.ensureCity(city)
+  } catch {
+    await session.ensureLoggedIn()
+    await session.goto('/dashboard')
+    await session.ensureCity(city)
+  }
+}
+
 const skipped = (step, detail) => ({ id: step.id, title: step.title, status: 'skip', label: 'OBSERVED', detail, evidence: [], durationMs: 0 })
 
 /**
@@ -54,7 +68,7 @@ export async function executeSteps(steps, ctx, { resumeFrom } = {}) {
     const started = Date.now()
     try {
       if (step.usesAdmin) {
-        for (const session of Object.values(ctx.sessions)) await session.ensureCity(ctx.config.city.name)
+        for (const session of Object.values(ctx.sessions)) await prepareSession(session, ctx.config.city.name)
       }
       const out = await step.run(ctx)
       record(ctx, {
