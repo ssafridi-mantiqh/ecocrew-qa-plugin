@@ -43,3 +43,11 @@ B2B, eco store, serviceability, role editing, multiple warehouses, and the rules
 - `ecocrew-qa chains run --module <m>` runs every chain that touches that module (add `--yes` to skip the one data-change question); `--id <chain>` runs one.
 - Every run writes `report.md` (steps, differences, backend and network findings) and `network.json` in `runs/<id>/`.
 - If a step fails, read "What to do next" in the report; do not browse or take screenshots unless it says so.
+
+## Handing over to a stronger model, and sending feedback
+
+- The last line of every report says `Needs a stronger model: yes|no, because ...`. A cheap model should run commands and relay the
+  report; when the line says yes, hand the run folder to a stronger model for diagnosis instead of guessing.
+- After a run, write `runs/<runId>/agent_feedback.json` (shape in `schemas/agent_feedback.schema.json`: stuckPoints,
+  unclearInstructions, retries, missingChecks, stepTimings) and run `ecocrew-qa feedback <runId>`. The bundle in
+  `feedback-bundles/<runId>/` has the redacted report, state and network summary and no raw device logs. Send it to the maintainers.

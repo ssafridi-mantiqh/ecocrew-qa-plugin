@@ -13,6 +13,7 @@ import { createRunState, loadState } from '../src/state.mjs'
 import { executeSteps, firstUnfinished } from '../src/orchestrator.mjs'
 import { b2cSteps } from '../src/steps/b2c.mjs'
 import { finishRun } from '../src/finish.mjs'
+import { bundleFeedback } from '../src/feedback.mjs'
 import { loadChains } from '../src/chains/load.mjs'
 import { runChains } from '../src/chains/run.mjs'
 import { VOCABULARY } from '../src/chains/vocabulary.mjs'
@@ -100,6 +101,23 @@ async function main(argv) {
       await rt.close()
     }
   }
+  if (cmd === 'feedback') {
+    const runId = argv[1]
+    if (!runId) { console.error('Usage: ecocrew-qa feedback <runId>  (put your agent_feedback.json in runs/<runId>/ first)'); return 2 }
+    const runDir = join('runs', runId)
+    if (!existsSync(runDir)) { console.error(`No run folder ${runDir}`); return 2 }
+    const secrets = Object.entries(process.env).filter(([k]) => /^ECOCREW_.*(PASSWORD|OTP)$/.test(k)).map(([, v]) => v).filter(Boolean)
+    const failed = loadState(join(runDir, 'run_state.json')).steps.some((s) => s.status === 'fail')
+    try {
+      const out = join('feedback-bundles', runId)
+      const res = bundleFeedback({ runDir, outDir: out, secrets, failed })
+      console.log(`Bundle written to ${out}: ${res.files.join(', ')}. Send that folder to the maintainers.`)
+      return 0
+    } catch (err) {
+      console.error(err.message)
+      return 1
+    }
+  }
   if (cmd === 'doctor') {
     const checks = await doctor({ exec: realExec, config, env: process.env })
     for (const c of checks) {
@@ -131,7 +149,7 @@ async function main(argv) {
       await rt.close()
     }
   }
-  console.error('Usage: ecocrew-qa init [--yes] | doctor | preflight | run b2c [--yes] [--resume <runId>]')
+  console.error('Usage: ecocrew-qa init [--yes] | doctor | preflight | run b2c [--yes] [--resume <runId>] | chains list|map|run ... | feedback <runId>')
   return 2
 }
 
