@@ -150,25 +150,31 @@ export async function readStock(s, warehouseId, opts = {}) {
 /**
  * Picks an executive on the OCC page. A real assignment makes the app leave the order page for the Ongoing list,
  * so that is what we wait for. Live runs showed the app can assign as soon as the executive is selected, or only
- * after Assign is pressed (and ignore a press that comes too early), so: if the page is still the order page and
- * the Assign button shows, press it (at most three times) and keep waiting for the page to change.
+ * after Assign is pressed (and ignore a press that comes too early), or in place without leaving the page, so: done when
+ * the page left, or when both the placeholder select and the Assign button are gone; otherwise press Assign when it
+ * shows (at most three times). The next step's status check is the real verification.
  * (Waiting for the text "Pickup Executive Assigned" is wrong: the stepper label "Pickup executive assigned"
  * matches it case-insensitively and it passes at once.)
  */
 export async function assignExecutive(s, { orderId, slotId, name }, opts = {}) {
   await withReauth(s, () => s.goto(`/pickup-schedule/occ-info-details/${orderId}/${slotId}`))
   const page = s.page
-  await page.getByRole('combobox').filter({ hasText: 'Please select pickup executive' }).click({ timeout: 30000 })
+  const box = page.getByRole('combobox').filter({ hasText: 'Please select pickup executive' })
+  await box.click({ timeout: 30000 })
   await page.getByRole('option', { name, exact: true }).click()
-  const assign = page.getByRole('button', { name: 'Assign', exact: true }).first()
+  // CSS lookup on purpose: while the dropdown is open the page content is hidden from role lookups.
+  const assign = page.locator('button').filter({ hasText: /^Assign$/ }).first()
   let presses = 0
   await pollUntil(
     async () => {
       if (/list-pickup-schedule/.test(page.url())) return true
-      if (presses < 3 && (await assign.isVisible().catch(() => false))) {
+      const buttonShows = await assign.isVisible().catch(() => false)
+      if (buttonShows && presses < 3) {
         presses++
         await assign.click({ timeout: 5000 }).catch(() => {})
         await page.waitForTimeout(1500)
+      } else if (!buttonShows && (await box.count()) === 0) {
+        return true // assigned in place: both the placeholder select and the Assign button are gone
       }
       return null
     },

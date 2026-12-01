@@ -12,6 +12,7 @@ import { createRunState, saveState, loadState } from '../src/state.mjs'
 import { executeSteps, firstUnfinished } from '../src/orchestrator.mjs'
 import { b2cSteps } from '../src/steps/b2c.mjs'
 import { writeReport } from '../src/report.mjs'
+import { makeConfirm } from '../src/confirm.mjs'
 
 const CONFIG_PATH = process.env.ECOCREW_QA_CONFIG || 'ecocrew.qa.config.json'
 
@@ -52,7 +53,7 @@ async function main(argv) {
     const secrets = Object.entries(process.env).filter(([k]) => /^ECOCREW_.*(PASSWORD|OTP)$/.test(k)).map(([, v]) => v).filter(Boolean)
     const rt = await openRuntime({ config, env: process.env })
     const rl = createInterface({ input: process.stdin, output: process.stdout })
-    const confirm = async (message) => yes || /^y/i.test((await rl.question(`${message} (y/N) `)).trim())
+    const confirm = makeConfirm({ rl, yes })
     try {
       const ctx = { config, state, sessions: rt.sessions, maestro: rt.maestro, exec: rt.exec, env: process.env, secrets, runDir, confirm, log: console.log }
       if (resumeFrom === undefined && resumeId) return 0

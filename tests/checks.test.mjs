@@ -115,7 +115,7 @@ test('readPickupCode works on the page of a placed order, which has no money sec
  * 'option' (selecting the executive assigns at once), or the number of the Assign click that works.
  */
 function fakeAssignPage({ leaveOn }) {
-  const st = { url: 'https://x/pickup-schedule/occ-info-details/o/s', clicks: 0, events: [] }
+  const st = { url: 'https://x/pickup-schedule/occ-info-details/o/s', clicks: 0, events: [], selectPresent: true }
   const chain = (label, extra = {}) => {
     const o = { filter: () => o, first: () => o, click: async () => { st.events.push(`click:${label}`); extra.onClick?.() }, ...extra }
     return o
@@ -125,14 +125,23 @@ function fakeAssignPage({ leaveOn }) {
     url: () => st.url,
     waitForTimeout: async () => {},
     getByText: () => { throw new Error('must not wait on text: the stepper label "Pickup executive assigned" matches it at once') },
-    getByRole: (role, opts) => {
-      if (role === 'option') return chain(`option:${opts.name}`, { onClick: () => { if (leaveOn === 'option') leave() } })
-      if (role === 'button') {
-        return chain('button:Assign', {
-          isVisible: async () => st.url.includes('occ-info-details'),
-          onClick: () => { st.clicks++; if (st.clicks === leaveOn) leave() }
-        })
+    // While the executive dropdown is open (and after), the page content is hidden from role lookups, so the
+    // Assign button cannot be found with getByRole; a CSS lookup still finds it. (Seen live.)
+    locator: (sel) => {
+      if (sel === 'button') {
+        return {
+          filter: () => chain('button:Assign', {
+            isVisible: async () => st.url.includes('occ-info-details') && st.selectPresent,
+            onClick: () => { st.clicks++; if (st.clicks === leaveOn) leave() }
+          })
+        }
       }
+      return chain(sel)
+    },
+    getByRole: (role, opts) => {
+      if (role === 'combobox') return chain('combobox', { count: async () => (st.selectPresent ? 1 : 0) })
+      if (role === 'option') return chain(`option:${opts.name}`, { onClick: () => { if (leaveOn === 'option') leave(); if (leaveOn === 'in-place') st.selectPresent = false } })
+      if (role === 'button') throw new Error('role lookup cannot see the Assign button while the dropdown is open')
       return chain(role)
     }
   }
@@ -145,6 +154,13 @@ test('assignExecutive: when selecting the executive assigns at once, it does not
   await assignExecutive(s, { orderId: 'o', slotId: 's', name: 'sameer' }, FAST)
   assert.equal(st.clicks, 0)
   assert.ok(st.events.includes('click:option:sameer'))
+})
+
+test('assignExecutive: when the executive is assigned in place (the select disappears, the page stays), it does not click Assign', async () => {
+  const { st, s } = fakeAssignPage({ leaveOn: 'in-place' })
+  await assignExecutive(s, { orderId: 'o', slotId: 's', name: 'sameer' }, FAST)
+  assert.equal(st.clicks, 0)
+  assert.ok(st.url.includes('occ-info-details'))
 })
 
 test('assignExecutive: presses Assign once when that is what makes the app leave the page', async () => {
