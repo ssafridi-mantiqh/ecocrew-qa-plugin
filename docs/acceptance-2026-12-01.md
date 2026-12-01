@@ -10,7 +10,7 @@ Environment: Ecocrew sandbox, city Kadapa, customer Shahid, one Android phone. 1
 | Refusal when an earlier order is open | PASS | preflight |
 | Declined confirmation changes nothing | PASS | confirm flow |
 | Secret scan of run folders | PASS | passwords and tokens redacted |
-| Edge-cases run (`run.edgeCases: true`) | NOT RUN | needs a second sandbox order; waiting for approval |
+| Edge-cases run (`run.edgeCases: true`) | PASS (VERIFIED) | run-20261201160757-40d903, order 09732327…, one uninterrupted run, all 11 steps pass: wrong pickup code rejected ("Invalid code"), close without order type rejected, wrong unload code rejected; 5 stars in both admin views |
 | Wrong-city re-demonstration | NOT RUN | covered by unit tests only |
 
 ## Not covered (NOT TESTED)
