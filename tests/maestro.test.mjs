@@ -61,9 +61,9 @@ test('readHierarchy parses the JSON that follows any warning lines', async () =>
 })
 
 const flows = () => readdirSync(FLOW_DIR).filter((f) => f.endsWith('.yaml'))
-const PARAMS = ['PHONE', 'OTP', 'PASSWORD', 'PICKUP_CODE', 'UNLOAD_OTP', 'WEIGHT_KG', 'SLOT', 'EXEC_PAYMENT', 'EDGE_CASES', 'CUSTOMER_PAYOUT', 'MATERIAL', 'WAREHOUSE']
+const PARAMS = ['EXPECT_CANCEL', 'PHONE', 'OTP', 'PASSWORD', 'PICKUP_CODE', 'UNLOAD_OTP', 'WEIGHT_KG', 'SLOT', 'EXEC_PAYMENT', 'EDGE_CASES', 'CUSTOMER_PAYOUT', 'MATERIAL', 'WAREHOUSE']
 
-test('the eight phone flows exist', () => {
+test('the nine phone flows exist', () => {
   assert.deepEqual(flows().sort(), [
     'dismiss-battery.yaml',
     'pickup-collect.yaml',
@@ -72,6 +72,7 @@ test('the eight phone flows exist', () => {
     'user-closeout.yaml',
     'user-login.yaml',
     'user-place-order.yaml',
+    'user-rules-check.yaml',
     'warehouse-unload.yaml'
   ])
 })
@@ -119,4 +120,12 @@ test('User App flows wait optionally for the "Explore Ecocrew" coachmark and ski
     const text = readFileSync(new URL(f, FLOW_DIR), 'utf8')
     assert.match(text, /extendedWaitUntil:\s*\n\s+visible: "Explore Ecocrew"\s*\n\s+timeout: \d+\s*\n\s+optional: true\s*\n- runFlow:\s*\n\s+when:\s*\n\s+visible: "Explore Ecocrew"\s*\n\s+commands:\s*\n\s+- tapOn: "Skip"/, `${f}: coachmark skip missing`)
   }
+})
+
+test('the rules-check flow asserts the cancel button both ways and never taps Cancel Pickup', () => {
+  const text = readFileSync(new URL('user-rules-check.yaml', FLOW_DIR), 'utf8')
+  assert.match(text, /assertVisible: "Cancel Pickup"/)
+  assert.match(text, /assertNotVisible: "Cancel Pickup"/)
+  assert.match(text, /assertNotVisible: "Raise Request"/)
+  assert.doesNotMatch(text, /tapOn: "Cancel Pickup"/)
 })

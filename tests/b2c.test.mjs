@@ -52,9 +52,9 @@ test('flowEnv leaves out values that are not known yet instead of passing "undef
   assert.ok(!('PICKUP_CODE' in e) && !('WAREHOUSE' in e))
 })
 
-test('b2cSteps has the eleven steps in the planned order, with the right mutating and admin flags', () => {
+test('b2cSteps has the thirteen steps in the planned order, with the right mutating and admin flags', () => {
   assert.deepEqual(b2cSteps.map((s) => s.id), [
-    'doctor', 'preflight', 'place-order', 'admin-sees-placed', 'assign', 'pickup-trip',
+    'doctor', 'preflight', 'place-order', 'admin-sees-placed', 'rule-open-order', 'assign', 'rule-assigned-order', 'pickup-trip',
     'pickup-collect', 'pickup-handover', 'warehouse-unload', 'customer-closeout', 'report'
   ])
   const mutating = b2cSteps.filter((s) => s.mutates).map((s) => s.id)
@@ -91,4 +91,10 @@ test('flowEnv uses the material and weight chosen for this run (stored in the ru
   assert.equal(flowEnv(ctx, 'executive').MATERIAL, 'Cardboard')
   assert.equal(flowEnv(ctx, 'executive').WEIGHT_KG, '7')
   assert.equal(flowEnv(ctx, 'manager').WEIGHT_KG, '7')
+})
+
+test('flowEnv passes EXPECT_CANCEL to the rules check, and the rule steps change no data', () => {
+  const ctx = { config: loadConfig(undefined, {}), env: { ECOCREW_CUSTOMER_OTP: '1234' }, state: { values: {} } }
+  assert.equal(flowEnv(ctx, 'customer', { EXPECT_CANCEL: 'true' }).EXPECT_CANCEL, 'true')
+  for (const id of ['rule-open-order', 'rule-assigned-order']) assert.equal(b2cSteps.find((s) => s.id === id).mutates, false)
 })

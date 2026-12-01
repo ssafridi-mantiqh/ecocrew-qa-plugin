@@ -10,6 +10,8 @@ const HELP = {
     'Check the admin Pickup orders list: if the order was actually placed, do not place another. Finish it by hand or cancel it, then continue.'
   ],
   'admin-sees-placed': ['The admin list can be slow (about 7 s). Open Pickup orders in the admin, set the city, and look for the customer mobile.', 'If the order is not there, the order was not placed: check the phone for an error.'],
+  'rule-open-order': ['Open the User App on the Track Pickup screen of the open order and scroll down.', 'Report as a bug if "Raise Request" is shown while the order is open, or if "Cancel Pickup" is missing before an executive is assigned.'],
+  'rule-assigned-order': ['Close and reopen the User App (it keeps the old screen), then open Track Pickup and scroll down.', 'Report as a bug if "Cancel Pickup" or "CHANGE SLOT" is still offered after the executive was assigned.'],
   assign: ['In the admin, open the order and assign the executive by hand if the dropdown did not respond.', 'Then continue: the run checks the status it finds.'],
   'pickup-trip': ['Open the Pickup App and check which screen it is on. The pickup code is on the admin order page.', 'If the app is logged out, sign in again with the executive mobile and password.'],
   'pickup-collect': ['The Pickup App must be on the "Complete Pickup" screen. If it moved on, go back to it from the order.', 'If the pickup is already closed, it cannot be redone; complete the rest by hand and start a new run.'],

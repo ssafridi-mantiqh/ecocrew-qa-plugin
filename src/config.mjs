@@ -15,6 +15,7 @@ export const DEFAULTS = Object.freeze({
   run: {
     edgeCases: false,
     showBrowser: true,
+    businessRules: true,
     customerPayout: 'Donation',
     executivePayment: 'Cash',
     weightKg: 'random',
