@@ -3,6 +3,8 @@ import { existsSync } from 'node:fs'
 import { loadConfig } from '../src/config.mjs'
 import { realExec } from '../src/adb.mjs'
 import { doctor } from '../src/doctor.mjs'
+import { openRuntime } from '../src/runtime.mjs'
+import { runPreflight } from '../src/preflight.mjs'
 
 const CONFIG_PATH = process.env.ECOCREW_QA_CONFIG || 'ecocrew.qa.config.json'
 
@@ -21,7 +23,24 @@ async function main(argv) {
     }
     return checks.every((c) => c.ok) ? 0 : 1
   }
-  console.error('Usage: ecocrew-qa doctor')
+  if (cmd === 'preflight') {
+    const rt = await openRuntime({ config, env: process.env })
+    try {
+      for (const s of Object.values(rt.sessions)) {
+        await s.goto('/dashboard')
+        await s.ensureCity(config.city.name)
+      }
+      const r = await runPreflight({ config, sessions: rt.sessions, maestro: rt.maestro })
+      console.log(JSON.stringify(r.facts))
+      for (const b of r.blocking) console.log(`✗ blocking: ${b}`)
+      for (const w of r.warnings) console.log(`! warning: ${w}`)
+      console.log(`userApp: ${r.userApp}`)
+      return r.blocking.length ? 1 : 0
+    } finally {
+      await rt.close()
+    }
+  }
+  console.error('Usage: ecocrew-qa doctor | preflight')
   return 2
 }
 
