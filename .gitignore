@@ -1,0 +1,6 @@
+node_modules/
+runs/
+.env
+ecocrew.qa.config.json
+.superpowers/
+.DS_Store
