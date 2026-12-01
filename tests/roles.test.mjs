@@ -117,3 +117,74 @@ test('parseTreeRows puts the city and warehouse entries after the Warehouse row 
 test('classifyPage recognises the real block message "You have not been granted access to /path!"', () => {
   assert.equal(classifyPage({ url: 'https://x/admin-users', text: 'You have not been granted access to /admin-users!' }), 'blocked')
 })
+
+import { setRoleModule } from '../src/admin/roles.mjs'
+
+function fakeRoleSession({ toggle = true, hasSave = true } = {}) {
+  const log = []
+  const dialog = {
+    waitFor: async () => {},
+    getByText: (arg) => ({ count: async () => 1, first: () => ({ click: async () => log.push(`open-list:${arg}`) }) })
+  }
+  const state = { checked: false }
+  const s = {
+    goto: async () => {},
+    page: {
+      waitForSelector: async () => {}, waitForTimeout: async () => {},
+      locator: () => ({ first: () => dialog }),
+      getByRole: (_r, { name }) => ({ click: async () => { log.push(`button:${name}`) } }),
+      keyboard: { press: async (k) => log.push(`key:${k}`) },
+      evaluate: async (fn, arg) => {
+        if (fn.name === 'CLICK_EDIT') return arg === 'Rayachoti-admin'
+        if (fn.name === 'CLICK_NEXT') return false
+        if (fn.name === 'SET_MODULE') { log.push(`set:${arg.name}:${arg.checked}`); const changed = state.checked !== arg.checked; state.checked = arg.checked; return { found: toggle, changed } }
+        return null
+      }
+    }
+  }
+  return { s, log }
+}
+
+test('setRoleModule ticks one module in the role dialog and presses Save', async () => {
+  const { s, log } = fakeRoleSession()
+  const out = await setRoleModule(s, 'Rayachoti-admin', 'Feeds', true)
+  assert.deepEqual(out, { changed: true })
+  assert.ok(log.includes('set:Feeds:true'))
+  assert.ok(log.indexOf('button:Save') > log.indexOf('set:Feeds:true'), 'Save comes after the change')
+})
+
+test('setRoleModule does not press Save when the module already has the wanted state', async () => {
+  const { s, log } = fakeRoleSession()
+  await setRoleModule(s, 'Rayachoti-admin', 'Feeds', true)
+  log.length = 0
+  const out = await setRoleModule(s, 'Rayachoti-admin', 'Feeds', true)
+  assert.equal(out.changed, false)
+  assert.ok(!log.includes('button:Save'))
+})
+
+test('setRoleModule names the module when it is not in the tree, and never saves', async () => {
+  const { s, log } = fakeRoleSession({ toggle: false })
+  await assert.rejects(setRoleModule(s, 'Rayachoti-admin', 'Nope', true), /Module "Nope" was not found/)
+  assert.ok(!log.includes('button:Save'))
+})
+
+test('read-sidebar with fresh:true clears the session and signs in again before reading', async () => {
+  const log = []
+  const session = {
+    context: { clearCookies: async () => log.push('clear') },
+    goto: async (p) => { log.push(`goto:${p}`); if (log.filter((x) => x.startsWith('goto')).length === 1) throw Object.assign(new Error('Signed out'), { code: 'AUTH' }) },
+    ensureLoggedIn: async () => log.push('login'),
+    page: { waitForSelector: async () => {}, evaluate: async () => ['Dashboard', 'Feeds'] }
+  }
+  const out = await VOCABULARY['read-sidebar']({}, { fresh: true }, { session })
+  assert.deepEqual(out, ['Dashboard', 'Feeds'])
+  assert.deepEqual(log, ['clear', 'goto:/dashboard', 'login', 'goto:/dashboard'])
+})
+
+test('set-role-module is a data-changing hq verb and the role-edit chain restores the module in its cleanup', () => {
+  assert.equal(VOCABULARY['set-role-module'].hq, true)
+  const chain = loadChains(fileURLToPath(new URL('../chains/', import.meta.url)), VOCABULARY).find((c) => c.id === 'role-edit-takes-effect')
+  assert.equal(chain.needs.mutates, true)
+  assert.equal(chain.cleanup[0].args.checked, false)
+  assert.ok(chain.cleanup[0].how)
+})

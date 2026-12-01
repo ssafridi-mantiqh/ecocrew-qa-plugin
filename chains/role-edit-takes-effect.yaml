@@ -1,0 +1,25 @@
+# CHANGES DATA (temporarily): turns the Feeds module on for the sub-admin's role, checks the sub-admin's sidebar after a
+# fresh sign-in, then turns Feeds back off in the cleanup, which always runs. Feeds is not needed for the franchise role.
+id: role-edit-takes-effect
+title: A role edit shows up in the sub-admin's sidebar
+connects: [roles, dashboard]
+needs:
+  personas: [superAdmin, subAdmin]
+  mutates: true
+steps:
+  - admin: superAdmin
+    do: set-role-module
+    args: { module: Feeds, checked: true }
+  - admin: subAdmin
+    do: read-sidebar
+    args: { fresh: true }
+    save: sidebar
+  - expect: visible
+    left: sidebar
+    value: Feeds
+    explain: The role edit did not reach the sub-admin sidebar
+cleanup:
+  - admin: superAdmin
+    do: set-role-module
+    args: { module: Feeds, checked: false }
+    how: Open Admin users > Roles, edit the sub-admin role, untick Feeds and press Save

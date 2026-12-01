@@ -90,8 +90,8 @@ function TREE_ROWS() {
   })
 }
 
-/** The modules a role grants, read from its edit dialog. The dialog is discarded, never saved. */
-export async function readRoleModules(s, role) {
+/** Opens a role's edit dialog and its module list. Returns the dialog locator. */
+async function openRoleTree(s, role) {
   await s.goto('/admin-users')
   await s.page.waitForSelector('main tbody tr', { timeout: 30000 })
   await s.page.waitForTimeout(1500)
@@ -111,11 +111,48 @@ export async function readRoleModules(s, role) {
   const more = dialog.getByText(/\+ \d+ more/)
   await (((await more.count()) > 0 ? more : dialog.getByText('Accessible modules')).first()).click()
   await s.page.waitForTimeout(1000)
+  return dialog
+}
+
+/** The modules a role grants, read from its edit dialog. The dialog is left without saving. */
+export async function readRoleModules(s, role) {
+  await openRoleTree(s, role)
   const rows = await s.page.evaluate(TREE_ROWS)
-  // leave without saving: close the list, then the dialog
   await s.page.keyboard.press('Escape')
   await s.page.keyboard.press('Escape')
   return parseTreeRows(rows)
+}
+
+function SET_MODULE({ name, checked }) {
+  const dialog = document.querySelector('[role="dialog"]')
+  const row = [...dialog.querySelectorAll('.eco-admin-tree-row')].find((r) => r.innerText.replace(/\s+/g, ' ').trim() === name)
+  const box = row?.querySelector('input[type="checkbox"]')
+  if (!box || box.disabled) return { found: false, changed: false }
+  if (box.checked === checked) return { found: true, changed: false }
+  box.click()
+  return { found: true, changed: true }
+}
+
+/**
+ * Ticks or unticks one module of a role and saves, only when that changes something. Changes data: the caller
+ * must put the module back (see chains/role-edit-takes-effect.yaml, which restores it in its cleanup).
+ */
+export async function setRoleModule(s, role, moduleName, checked) {
+  await openRoleTree(s, role)
+  const res = await s.page.evaluate(SET_MODULE, { name: moduleName, checked })
+  if (!res.found) {
+    await s.page.keyboard.press('Escape')
+    await s.page.keyboard.press('Escape')
+    throw new Error(`Module "${moduleName}" was not found (or is HQ-only) in the role's module list`)
+  }
+  if (res.changed) {
+    await s.page.getByRole('button', { name: 'Save' }).click()
+    await s.page.waitForTimeout(2500)
+  } else {
+    await s.page.keyboard.press('Escape')
+    await s.page.keyboard.press('Escape')
+  }
+  return { changed: res.changed }
 }
 
 function SIDEBAR_ITEMS() {
