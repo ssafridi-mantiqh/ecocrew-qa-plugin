@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { loadConfig } from '../src/config.mjs'
 import { createRunState, recordStep, recordDifferences, setValue } from '../src/state.mjs'
-import { renderReport, writeReport } from '../src/report.mjs'
+import { renderReport, writeReport, runOutcome } from '../src/report.mjs'
 
 const step = (id, status = 'pass', label = 'VERIFIED', detail = '', evidence = []) => ({ id, title: `Title of ${id}`, status, label, detail, evidence, durationMs: 5 })
 const baseState = () => {
@@ -103,4 +103,20 @@ test('renderReport says whether the edge cases were on', () => {
   const off = baseState()
   recordStep(off, step('doctor'))
   assert.match(renderReport(off), /- Edge cases: off/)
+})
+
+test('a run the tester declined is not reported as PASSED and does not exit 0', () => {
+  const st = baseState()
+  recordStep(st, step('doctor'))
+  recordStep(st, step('place-order', 'skip', 'OBSERVED', 'Not confirmed by the tester'))
+  assert.match(renderReport(st).split('\n')[0], /NOT COMPLETED/)
+  assert.equal(runOutcome(st).exitCode, 1)
+})
+
+test('a resumed run says how many earlier steps it did not re-run', () => {
+  const st = baseState()
+  recordStep(st, step('doctor', 'skip', 'OBSERVED', 'Skipped (resumed from customer-closeout)'))
+  recordStep(st, step('customer-closeout'))
+  assert.match(renderReport(st).split('\n')[0], /PASSED \(resumed: 1 earlier step not re-run\)/)
+  assert.equal(runOutcome(st).exitCode, 0)
 })
