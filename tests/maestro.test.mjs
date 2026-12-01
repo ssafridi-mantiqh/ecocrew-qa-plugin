@@ -129,3 +129,8 @@ test('the rules-check flow asserts the cancel button both ways and never taps Ca
   assert.match(text, /assertNotVisible: "Raise Request"/)
   assert.doesNotMatch(text, /tapOn: "Cancel Pickup"/)
 })
+
+test('pickup-collect scrolls to the chosen material before tapping it (items below the fold, e.g. Newspapers)', () => {
+  const text = readFileSync(new URL('pickup-collect.yaml', FLOW_DIR), 'utf8')
+  assert.match(text, /scrollUntilVisible:\s*\n\s+element: \$\{MATERIAL\}\s*\n- tapOn: \$\{MATERIAL\}/)
+})
