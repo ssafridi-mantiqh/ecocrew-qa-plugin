@@ -1,0 +1,48 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { loadConfig } from '../src/config.mjs'
+import { createRunState, setValue, recordStep, redact, saveState } from '../src/state.mjs'
+
+const step = (id) => ({ id, title: id, status: 'pass', label: 'VERIFIED', detail: '', evidence: [], durationMs: 1 })
+
+test('redact removes keys password, token, accessToken, authorization at any depth', () => {
+  const out = redact({
+    password: 'p1',
+    nested: { token: 't1', deeper: [{ accessToken: 'a1', keep: 'ok' }] },
+    Authorization: 'Bearer zzz'
+  })
+  const json = JSON.stringify(out)
+  for (const leaked of ['p1', 't1', 'a1', 'Bearer zzz']) assert.ok(!json.includes(leaked), `${leaked} leaked: ${json}`)
+  assert.equal(out.nested.deeper[0].keep, 'ok')
+})
+
+test('redact replaces token=… in strings', () => {
+  const out = redact('https://cs.example/access-check?token=abc.def&x=1')
+  assert.ok(out.includes('token=[redacted]'), out)
+  assert.ok(!out.includes('abc.def'), out)
+  assert.ok(out.includes('x=1'), out)
+})
+
+test('saveState writes no value equal to any ECOCREW_* env var', () => {
+  const state = createRunState(loadConfig(undefined, {}))
+  setValue(state, 'orderId', '812f334c')
+  setValue(state, 'oops', 's3cret')
+  const dir = mkdtempSync(join(tmpdir(), 'qa-state-'))
+  const path = saveState(state, dir, ['s3cret'])
+  const text = readFileSync(path, 'utf8')
+  assert.ok(!text.includes('s3cret'), text)
+  assert.ok(text.includes('812f334c'))
+  assert.ok(path.endsWith('run_state.json'))
+})
+
+test('recordStep keeps order and runId is unique across two calls', () => {
+  const a = createRunState(loadConfig(undefined, {}))
+  const b = createRunState(loadConfig(undefined, {}))
+  assert.notEqual(a.runId, b.runId)
+  recordStep(a, step('doctor'))
+  recordStep(a, step('preflight'))
+  assert.deepEqual(a.steps.map((s) => s.id), ['doctor', 'preflight'])
+})
