@@ -56,6 +56,13 @@ export function renderReport(state, { secrets = [] } = {}) {
     for (const h of humanHelp(failedStep.id, state.runId)) lines.push(`- ${h}`)
     lines.push('')
   }
+  if (state.leftovers?.length) {
+    lines.push('## Left behind')
+    lines.push('')
+    lines.push('A cleanup step did not finish. Remove these by hand (records are named QA-<run>-...):')
+    for (const l of state.leftovers) lines.push(`- ${l.chain} (${l.step}): ${cell(l.how)}`)
+    lines.push('')
+  }
   lines.push('## Differences between admin views')
   lines.push('')
   if (!state.differences?.length) lines.push('None')
