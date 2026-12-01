@@ -18,6 +18,15 @@ appId: com.ecocrew.app.sit
       - assertVisible: "Enter verification code"
       - inputText: ${OTP}
 - extendedWaitUntil:
+    visible: "Explore Ecocrew"
+    timeout: 8000
+    optional: true
+- runFlow:
+    when:
+      visible: "Explore Ecocrew"
+    commands:
+      - tapOn: "Skip"
+- extendedWaitUntil:
     visible: "Track Pickup"
     timeout: 30000
 - takeScreenshot: c1-home

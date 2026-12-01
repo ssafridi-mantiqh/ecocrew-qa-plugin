@@ -18,6 +18,15 @@ appId: com.ecocrew.app.sit
       - tapOn: "Continue"
       - assertVisible: "Enter verification code"
       - inputText: ${OTP}
+- extendedWaitUntil:
+    visible: "Explore Ecocrew"
+    timeout: 8000
+    optional: true
+- runFlow:
+    when:
+      visible: "Explore Ecocrew"
+    commands:
+      - tapOn: "Skip"
 # "Raise Request" only exists when no earlier order is waiting for tip and rating.
 - extendedWaitUntil:
     visible: "Raise Request"
