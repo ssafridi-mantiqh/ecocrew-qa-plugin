@@ -13,6 +13,7 @@ export function createRunState(config) {
     config,
     values: {},
     steps: [],
+    differences: [],
     errors: []
   }
 }
@@ -23,6 +24,11 @@ export function setValue(state, key, value) {
 
 export function recordStep(state, result) {
   state.steps.push(result)
+}
+
+/** Notes where the super-admin and sub-admin views disagreed; empty findings are not recorded. */
+export function recordDifferences(state, step, messages) {
+  if (messages.length) state.differences.push({ step, messages })
 }
 
 /** Deep copy with secret-looking keys blanked and `token=…` query values masked in strings. */

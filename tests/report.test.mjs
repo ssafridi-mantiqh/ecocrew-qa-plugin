@@ -1,0 +1,96 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { loadConfig } from '../src/config.mjs'
+import { createRunState, recordStep, recordDifferences, setValue } from '../src/state.mjs'
+import { renderReport, writeReport } from '../src/report.mjs'
+
+const step = (id, status = 'pass', label = 'VERIFIED', detail = '', evidence = []) => ({ id, title: `Title of ${id}`, status, label, detail, evidence, durationMs: 5 })
+const baseState = () => {
+  const c = loadConfig(undefined, {})
+  c.city.name = 'Kadapa'
+  c.personas.superAdmin.email = 'admin@ecocrew.in'
+  c.personas.subAdmin = { email: 'shahid@ecocrew.in', role: 'Rayachoti-admin' }
+  return createRunState(c)
+}
+
+test('renderReport lists every step in order with its label', () => {
+  const st = baseState()
+  recordStep(st, step('doctor', 'pass', 'VERIFIED'))
+  recordStep(st, step('place-order', 'pass', 'OBSERVED'))
+  recordStep(st, step('assign', 'pass', 'HYPOTHESIS'))
+  const md = renderReport(st)
+  const i = ['doctor', 'place-order', 'assign'].map((id) => md.indexOf(`Title of ${id}`))
+  assert.ok(i.every((x) => x > 0) && i[0] < i[1] && i[1] < i[2], JSON.stringify(i))
+  assert.match(md, /\| 1 \| Title of doctor \| pass \| VERIFIED \|/)
+  assert.match(md, /\| 2 \| Title of place-order \| pass \| OBSERVED \|/)
+  assert.match(md, /\| 3 \| Title of assign \| pass \| HYPOTHESIS \|/)
+})
+
+test("renderReport shows 'None' when no differences were recorded, and lists them when there are some", () => {
+  const st = baseState()
+  recordStep(st, step('assign'))
+  assert.match(renderReport(st), /## Differences between admin views\s+None/)
+  recordDifferences(st, 'warehouse-unload', ['status: "A" vs "B"'])
+  const md = renderReport(st)
+  assert.ok(!/Differences between admin views\s+None/.test(md))
+  assert.match(md, /warehouse-unload/)
+  assert.match(md, /status: "A" vs "B"/)
+})
+
+test("renderReport contains no 'token=' query value and none of the env secrets", () => {
+  const st = baseState()
+  recordStep(st, step('x', 'pass', 'OBSERVED', 'link https://cs.example/access-check?token=abc.def and the password s3cret-pw was typed'))
+  const md = renderReport(st, { secrets: ['s3cret-pw'] })
+  assert.ok(!md.includes('abc.def'), md)
+  assert.ok(!md.includes('s3cret-pw'), md)
+  assert.ok(md.includes('token=[redacted]'))
+})
+
+test('renderReport marks a failed run clearly in the first line', () => {
+  const st = baseState()
+  recordStep(st, step('doctor'))
+  recordStep(st, step('warehouse-unload', 'fail', 'OBSERVED', 'Invalid security code'))
+  recordStep(st, step('customer-closeout', 'skip'))
+  assert.match(renderReport(st).split('\n')[0], /FAILED at warehouse-unload/)
+})
+
+test('renderReport marks a clean run as PASSED', () => {
+  const st = baseState()
+  recordStep(st, step('doctor'))
+  assert.match(renderReport(st).split('\n')[0], /PASSED/)
+})
+
+test('renderReport shows the values read and only OBSERVED or HYPOTHESIS steps under Observations', () => {
+  const st = baseState()
+  setValue(st, 'orderId', '812f334c-e29e-40c4-aaa0-8ba458da9305')
+  setValue(st, 'pickupCode', '5442')
+  setValue(st, 'unloadOtp', '2961')
+  recordStep(st, step('a', 'pass', 'VERIFIED', 'fine'))
+  recordStep(st, step('b', 'pass', 'OBSERVED', 'photo missing in admin'))
+  recordStep(st, step('c', 'pass', 'HYPOTHESIS', 'maybe slow'))
+  const md = renderReport(st)
+  for (const v of ['812f334c-e29e-40c4-aaa0-8ba458da9305', '5442', '2961']) assert.ok(md.includes(v), v)
+  const obs = md.slice(md.indexOf('## Observations'))
+  assert.match(obs, /photo missing in admin/)
+  assert.match(obs, /maybe slow/)
+  assert.ok(!/fine/.test(obs))
+})
+
+test('renderReport escapes table-breaking characters in details', () => {
+  const st = baseState()
+  recordStep(st, step('a', 'pass', 'VERIFIED', 'a | b\nc'))
+  const row = renderReport(st).split('\n').find((l) => l.includes('Title of a'))
+  assert.ok(row.includes('a \\| b c'), row)
+})
+
+test('writeReport writes report.md in the given directory', () => {
+  const st = baseState()
+  recordStep(st, step('doctor'))
+  const dir = mkdtempSync(join(tmpdir(), 'qa-rep-'))
+  const path = writeReport(st, dir)
+  assert.ok(path.endsWith('report.md'))
+  assert.match(readFileSync(path, 'utf8'), /Title of doctor/)
+})
