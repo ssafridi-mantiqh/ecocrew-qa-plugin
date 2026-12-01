@@ -51,6 +51,11 @@ export function loadConfig(path, _env = process.env) {
   return merge(defaults, fromFile)
 }
 
+/** A partial config (or null) filled out with the defaults; used by the interview. */
+export function withDefaults(partial) {
+  return merge(structuredClone(DEFAULTS), partial ?? {})
+}
+
 /** Returns human-readable problems; an empty array means the config and environment are usable. */
 export function validateConfig(config, env = process.env) {
   const errors = []
