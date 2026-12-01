@@ -1,0 +1,84 @@
+/** Turns chain files into orchestrator steps and runs them: slice 1's confirmation, redaction, session and report rules apply. */
+import { executeSteps } from '../orchestrator.mjs'
+
+const norm = (v) => String(v?.name ?? v).trim().toLowerCase()
+const isList = (v) => Array.isArray(v)
+
+function sameItems(left, right, explain) {
+  if (!isList(left) || !isList(right)) throw new Error(`${explain}: one side did not load (left ${isList(left) ? `${left.length} items` : 'missing'}, right ${isList(right) ? `${right.length} items` : 'missing'})`)
+  if (left.length === 0 && right.length === 0) throw new Error(`${explain}: both sides are empty, so nothing was compared`)
+  const l = new Map(left.map((x) => [norm(x), String(x?.name ?? x).trim()]))
+  const r = new Map(right.map((x) => [norm(x), String(x?.name ?? x).trim()]))
+  const onlyL = [...l].filter(([k]) => !r.has(k)).map(([, v]) => v)
+  const onlyR = [...r].filter(([k]) => !l.has(k)).map(([, v]) => v)
+  if (onlyL.length || onlyR.length) throw new Error(`${explain}. only in left: ${onlyL.join(', ') || 'none'}; only in right: ${onlyR.join(', ') || 'none'}`)
+  return `${l.size} items match`
+}
+
+function subsetOf(left, right, explain) {
+  if (!isList(left) || !isList(right) || left.length === 0) throw new Error(`${explain}: nothing to compare (left ${isList(left) ? left.length : 'missing'}, right ${isList(right) ? right.length : 'missing'})`)
+  const r = new Set(right.map(norm))
+  const missing = left.filter((x) => !r.has(norm(x))).map((x) => String(x?.name ?? x))
+  if (missing.length) throw new Error(`${explain}. missing on the right: ${missing.join(', ')}`)
+  return `${left.length} items are all present`
+}
+
+function equalsOp(left, right, step) {
+  if (left === undefined || right === undefined || left === null || right === null) throw new Error(`${step.explain}: a value did not load (left ${left ?? 'missing'}, right ${right ?? 'missing'})`)
+  const same = typeof left === 'number' && typeof right === 'number' && step.approx ? Math.abs(left - right) <= step.approx : JSON.stringify(left) === JSON.stringify(right)
+  if (!same) throw new Error(`${step.explain}. left ${JSON.stringify(left)} vs right ${JSON.stringify(right)}`)
+  return `equal (${JSON.stringify(left)})`
+}
+
+function visibility(op, left, step) {
+  if (!isList(left)) throw new Error(`${step.explain}: the list did not load`)
+  const present = left.map(norm).includes(norm(step.value))
+  if (op === 'visible' && !present) throw new Error(`${step.explain}. "${step.value}" is not in: ${left.join(', ')}`)
+  if (op === 'not-visible' && present) throw new Error(`${step.explain}. "${step.value}" is shown`)
+  return `${step.value} ${op === 'visible' ? 'is shown' : 'is hidden'}`
+}
+
+function compare(step, vars) {
+  const left = vars[step.left]
+  const right = step.right !== undefined ? vars[step.right] : undefined
+  if (step.expect === 'same-items') return sameItems(left, right, step.explain)
+  if (step.expect === 'subset-of') return subsetOf(left, right, step.explain)
+  if (step.expect === 'equals') return equalsOp(left, right, step)
+  return visibility(step.expect, left, step)
+}
+
+const summary = (v) => (Array.isArray(v) ? `${v.length} items` : v === undefined ? 'nothing' : JSON.stringify(v))
+
+/** One orchestrator step per chain step (and per cleanup step, which always runs). */
+export function chainToSteps(chain, vocabulary) {
+  const vars = {}
+  const mutates = !!chain.needs?.mutates
+  const make = (step, id, always) => ({
+    id,
+    title: `${chain.title}: ${step.expect ? `expect ${step.expect}` : `${step.admin ?? `${step.app} app`} ${step.do}`}`,
+    mutates,
+    usesAdmin: step.admin !== undefined,
+    always,
+    async run(ctx) {
+      if (step.expect) return { label: 'VERIFIED', detail: compare(step, vars) }
+      const handler = vocabulary[step.do]
+      const session = step.admin !== undefined ? ctx.sessions?.[step.admin] : undefined
+      if (step.admin !== undefined && !session) throw new Error(`Persona ${step.admin} is not configured in this run`)
+      const value = await handler(ctx, step.args ?? {}, { session, app: step.app, persona: step.admin })
+      if (step.save) vars[step.save] = value
+      return { label: 'VERIFIED', detail: `${step.do}: ${summary(value)}` }
+    }
+  })
+  return [
+    ...chain.steps.map((s, i) => make(s, `${chain.id}:${i + 1}`, false)),
+    ...(chain.cleanup ?? []).map((s, i) => make(s, `${chain.id}:cleanup-${i + 1}`, true))
+  ]
+}
+
+/** Runs chains one after another: a failing chain does not stop the next, and the data-change question is asked once. */
+export async function runChains(ctx, chains, vocabulary) {
+  let answer
+  const confirm = async (message) => (answer ??= await ctx.confirm(message))
+  for (const chain of chains) await executeSteps(chainToSteps(chain, vocabulary), { ...ctx, confirm })
+  return ctx.state
+}
