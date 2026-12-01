@@ -17,6 +17,10 @@ test('a configured pool replaces the default one', () => {
   assert.equal(resolveCollection({ material: 'random', weightKg: 4, materialPool: ['Cardboard'] }, () => 0.5).material, 'Cardboard')
 })
 
-test('the default pool holds only kg-priced materials whose names are safe as Maestro text', () => {
+test('the default pool holds only materials the Pickup App offers, whose names are safe as Maestro text', () => {
   for (const m of MATERIAL_POOL) assert.match(m, /^[A-Za-z ]+$/)
+})
+
+test('the default pool leaves out the rate-card items the Pickup App cannot find (paper items)', () => {
+  for (const m of ['Newspapers', 'Magazines', 'Cardboard']) assert.ok(!MATERIAL_POOL.includes(m), m)
 })
