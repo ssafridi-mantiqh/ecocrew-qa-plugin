@@ -32,7 +32,7 @@ export async function ensureCityOn(page, name, { attempts = 3, settleMs = 1500 }
   throw new Error(`Selected city is "${last}" but "${name}" was expected`)
 }
 
-const APP_SHELL = '.ant-select-selection-item'
+const APP_SHELL = '.ant-select-selection-item, aside'
 
 /**
  * The app redirects to sign-in on the client a moment after the page loads, so the URL alone cannot say

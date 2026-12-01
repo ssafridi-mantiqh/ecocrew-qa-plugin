@@ -94,7 +94,7 @@ test('openSession waits for the app shell after signing in, before returning', a
   const { calls, browser } = fakeBrowser()
   await openSession({ persona: 'superAdmin', config: await cfg(), env: { ECOCREW_SUPERADMIN_PASSWORD: 'pw' }, browser })
   const iClick = calls.indexOf('click:Sign in')
-  const iShell = calls.lastIndexOf('waitForSelector:.ant-select-selection-item')
+  const iShell = calls.lastIndexOf('waitForSelector:.ant-select-selection-item, aside')
   assert.ok(iClick >= 0 && iShell > iClick, `app shell was not awaited after sign-in: ${calls}`)
 })
 
@@ -162,4 +162,13 @@ test('openSession attaches a network recorder unless run.network.enabled is fals
   config.run.network.enabled = false
   const off = await openSession({ persona: 'superAdmin', config, env: { ECOCREW_SUPERADMIN_PASSWORD: 'pw' }, browser: fakeBrowser({ signedIn: true }).browser })
   assert.equal(off.net, null)
+})
+
+test('the signed-in marker also matches the sidebar, so pages without a city selector (Admin users) load', async () => {
+  const { openSession } = await import('../src/admin/session.mjs')
+  const { calls, browser } = fakeBrowser({ signedIn: true })
+  const s = await openSession({ persona: 'superAdmin', config: await cfg(), env: { ECOCREW_SUPERADMIN_PASSWORD: 'pw' }, browser })
+  await s.goto('/admin-users')
+  const waits = calls.filter((c) => c.startsWith('waitForSelector:'))
+  assert.ok(waits.length > 0 && waits.every((w) => w.includes('aside')), JSON.stringify(waits))
 })
