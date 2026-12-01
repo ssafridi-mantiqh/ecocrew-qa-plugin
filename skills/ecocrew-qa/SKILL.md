@@ -35,3 +35,11 @@ The tool reports the failed Maestro step and its folder. To look at the phone yo
 
 ## What this does not cover yet
 B2B, eco store, serviceability, role editing, multiple warehouses, and the rules "customer cannot cancel after assignment" and "executive cannot get a new order until the warehouse unloads". Executive payment by UPI or Donation, and customer payout by UPI, have not been run on a phone. Say so rather than claiming coverage.
+
+
+## Chains: test connected modules (`ecocrew-qa chains`)
+
+- `ecocrew-qa chains map` shows which chains touch each module; `chains list [--module <m>]` describes them.
+- `ecocrew-qa chains run --module <m>` runs every chain that touches that module (add `--yes` to skip the one data-change question); `--id <chain>` runs one.
+- Every run writes `report.md` (steps, differences, backend and network findings) and `network.json` in `runs/<id>/`.
+- If a step fails, read "What to do next" in the report; do not browse or take screenshots unless it says so.

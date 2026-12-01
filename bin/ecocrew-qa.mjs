@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, writeFileSync, mkdirSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { collectNetwork } from '../src/netrecorder.mjs'
 import { loadConfig } from '../src/config.mjs'
 import { realExec } from '../src/adb.mjs'
@@ -9,11 +9,15 @@ import { runPreflight } from '../src/preflight.mjs'
 import { runInterview, saveConfig } from '../src/interview.mjs'
 import { createInterface } from 'node:readline/promises'
 import { join } from 'node:path'
-import { createRunState, saveState, loadState } from '../src/state.mjs'
+import { createRunState, loadState } from '../src/state.mjs'
 import { executeSteps, firstUnfinished } from '../src/orchestrator.mjs'
 import { b2cSteps } from '../src/steps/b2c.mjs'
-import { writeReport, runOutcome } from '../src/report.mjs'
-import { humanHelp } from '../src/hints.mjs'
+import { finishRun } from '../src/finish.mjs'
+import { loadChains } from '../src/chains/load.mjs'
+import { runChains } from '../src/chains/run.mjs'
+import { VOCABULARY } from '../src/chains/vocabulary.mjs'
+import { parseChainsArgs, selectChains, formatModuleMap, formatChainList } from '../src/chains/cli.mjs'
+import { fileURLToPath } from 'node:url'
 import { makeConfirm } from '../src/confirm.mjs'
 
 const CONFIG_PATH = process.env.ECOCREW_QA_CONFIG || 'ecocrew.qa.config.json'
@@ -60,16 +64,37 @@ async function main(argv) {
       const ctx = { config, state, sessions: rt.sessions, maestro: rt.maestro, exec: rt.exec, env: process.env, secrets, runDir, confirm, log: console.log }
       if (resumeFrom === undefined && resumeId) return 0
       await executeSteps(b2cSteps, ctx, { resumeFrom })
-      if (config.run.network?.enabled !== false) {
-        state.network = collectNetwork(rt.sessions, config.run.network)
-        writeFileSync(join(runDir, 'network.json'), JSON.stringify(state.network, null, 2))
-      }
-      saveState(state, runDir, secrets)
-      const path = writeReport(state, runDir, { secrets })
-      const stuck = state.steps.find((s) => s.status === 'fail')
-      if (stuck) console.log(`\nStopped at "${stuck.title}". What to do:\n${humanHelp(stuck.id, state.runId).map((h) => `  - ${h}`).join('\n')}`)
-      console.log(`\nReport: ${path}`)
-      return runOutcome(state).exitCode
+      return finishRun({ state, runDir, config, rt, secrets })
+    } finally {
+      rl.close()
+      await rt.close()
+    }
+  }
+  if (cmd === 'chains') {
+    let args
+    let chains
+    try {
+      args = parseChainsArgs(argv)
+      chains = loadChains(fileURLToPath(new URL('../chains/', import.meta.url)), VOCABULARY)
+      if (args.action === 'map') { console.log(formatModuleMap(chains)); return 0 }
+      if (args.resume) throw new Error('--resume is not supported for chains yet: run the chain again')
+      const picked = selectChains(chains, args)
+      if (args.action === 'list') { console.log(formatChainList(picked)); return 0 }
+      chains = picked
+    } catch (err) {
+      console.error(err.message)
+      return 2
+    }
+    const state = createRunState(config)
+    const runDir = join('runs', state.runId)
+    const secrets = Object.entries(process.env).filter(([k]) => /^ECOCREW_.*(PASSWORD|OTP)$/.test(k)).map(([, v]) => v).filter(Boolean)
+    const needPhone = chains.some((c) => c.needs?.phone?.length)
+    const rt = await openRuntime({ config, env: process.env, needPhone })
+    const rl = createInterface({ input: process.stdin, output: process.stdout })
+    try {
+      const ctx = { config, state, sessions: rt.sessions, maestro: rt.maestro, exec: rt.exec, env: process.env, secrets, runDir, confirm: makeConfirm({ rl, yes: args.yes }), log: console.log }
+      await runChains(ctx, chains, VOCABULARY)
+      return finishRun({ state, runDir, config, rt, secrets })
     } finally {
       rl.close()
       await rt.close()
