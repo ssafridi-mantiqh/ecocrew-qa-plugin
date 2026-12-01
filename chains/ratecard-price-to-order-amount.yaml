@@ -1,0 +1,28 @@
+# The value on a finished order equals quantity times the rate-card price for each material.
+# Reads the customer's latest order, so the customer needs at least one order in the city.
+id: ratecard-price-to-order-amount
+title: Order value equals quantity times the rate-card price
+connects: [rate-card, orders]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: read-ratecard-prices
+    save: prices
+  - admin: superAdmin
+    do: read-order
+    save: order
+  - app: calc
+    do: order-pickup-value
+    args: { order: order }
+    save: shown
+  - app: calc
+    do: order-value-from-ratecard
+    args: { order: order, prices: prices }
+    save: expected
+  - expect: equals
+    left: shown
+    right: expected
+    approx: 0.01
+    explain: Order value differs from quantity times the rate-card price

@@ -134,3 +134,10 @@ test('empty passes on an empty list and fails naming what was found; a list that
   await runChains(ctx3, [c()], vocab(undefined, []))
   assert.equal(statuses(ctx3).at(-1), 'fail')
 })
+
+test('a step result summarises a large value instead of printing all of it', async () => {
+  const { ctx } = makeCtx()
+  const big = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`item-${i}`, i]))
+  await runChains(ctx, [chain({ steps: [{ admin: 'superAdmin', do: 'left' }] })], vocab(big, []))
+  assert.ok(ctx.state.steps[0].detail.length <= 220, ctx.state.steps[0].detail.length)
+})
