@@ -28,6 +28,15 @@ export function runOutcome(state) {
   return { title: 'PASSED', exitCode: 0 }
 }
 
+/** Last line of every report: whether a cheap model can stop here or should hand over to a stronger one. */
+function strongerModelLine(state) {
+  const reasons = []
+  if (state.steps.some((s) => s.status === 'fail')) reasons.push('a step failed')
+  if (state.network?.findings?.some((f) => f.severity === 'error')) reasons.push('the admin made a backend error call')
+  if (state.differences?.length) reasons.push('admin views differ')
+  return reasons.length ? `Needs a stronger model: yes, because ${reasons.join(' and ')}` : 'Needs a stronger model: no, the run was clean'
+}
+
 /** Renders the run as Markdown. `secrets` are exact values that must never appear. */
 export function renderReport(state, { secrets = [] } = {}) {
   const lines = []
@@ -99,6 +108,7 @@ export function renderReport(state, { secrets = [] } = {}) {
   if (!notes.length) lines.push('None')
   for (const s of notes) lines.push(`- [${s.label}] ${s.title}: ${s.detail}`)
   lines.push('')
+  lines.push(strongerModelLine(state))
   return scrubText(lines.join('\n'), secrets)
 }
 
