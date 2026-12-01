@@ -113,3 +113,10 @@ test('prompts that appear a moment after launch (onboarding tour, battery dialog
   const battery = readFileSync(new URL('dismiss-battery.yaml', FLOW_DIR), 'utf8')
   assert.match(battery, /extendedWaitUntil:\s*\n\s+visible: "Let app always run in background\?"\s*\n\s+timeout: \d+\s*\n\s+optional: true/)
 })
+
+test('User App flows wait optionally for the "Explore Ecocrew" coachmark and skip it before touching the home screen', () => {
+  for (const f of ['user-login.yaml', 'user-place-order.yaml', 'user-closeout.yaml']) {
+    const text = readFileSync(new URL(f, FLOW_DIR), 'utf8')
+    assert.match(text, /extendedWaitUntil:\s*\n\s+visible: "Explore Ecocrew"\s*\n\s+timeout: \d+\s*\n\s+optional: true\s*\n- runFlow:\s*\n\s+when:\s*\n\s+visible: "Explore Ecocrew"\s*\n\s+commands:\s*\n\s+- tapOn: "Skip"/, `${f}: coachmark skip missing`)
+  }
+})
