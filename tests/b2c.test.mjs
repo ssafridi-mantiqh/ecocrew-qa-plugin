@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { loadConfig } from '../src/config.mjs'
-import { checkCollected, flowEnv, b2cSteps, waitForStars } from '../src/steps/b2c.mjs'
+import { checkCollected, flowEnv, b2cSteps, waitForStars, edgeNote } from '../src/steps/b2c.mjs'
 
 const run = { material: 'Hard plastic', weightKg: 5, executivePayment: 'Cash' }
 const occ = {
@@ -76,4 +76,9 @@ test('waitForStars keeps reading until the rating shows up', async () => {
 test('waitForStars names who saw what when the rating never arrives', async () => {
   const s = { persona: 'subAdmin' }
   await assert.rejects(waitForStars(s, 5, async () => 2, { timeoutMs: 20, intervalMs: 1 }), /subAdmin sees 2 filled stars but 5 were expected/)
+})
+
+test('edgeNote adds the sentence only when edge cases are on', () => {
+  assert.equal(edgeNote({ run: { edgeCases: true } }, 'a wrong code was rejected'), '; a wrong code was rejected')
+  assert.equal(edgeNote({ run: { edgeCases: false } }, 'a wrong code was rejected'), '')
 })

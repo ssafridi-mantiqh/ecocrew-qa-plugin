@@ -23,6 +23,7 @@ export function renderReport(state, { secrets = [] } = {}) {
   lines.push(`- Date: ${state.startedAt}`)
   lines.push(`- City: ${state.config.city?.name ?? ''}`)
   lines.push(`- Admin views compared: ${personas.join(' and ')}`)
+  lines.push(`- Edge cases: ${state.config.run?.edgeCases ? 'on' : 'off'}`)
   lines.push('')
   lines.push('## Steps')
   lines.push('')
