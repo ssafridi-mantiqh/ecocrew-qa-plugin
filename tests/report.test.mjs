@@ -94,3 +94,13 @@ test('writeReport writes report.md in the given directory', () => {
   assert.ok(path.endsWith('report.md'))
   assert.match(readFileSync(path, 'utf8'), /Title of doctor/)
 })
+
+test('renderReport says whether the edge cases were on', () => {
+  const on = baseState()
+  on.config.run.edgeCases = true
+  recordStep(on, step('doctor'))
+  assert.match(renderReport(on), /- Edge cases: on/)
+  const off = baseState()
+  recordStep(off, step('doctor'))
+  assert.match(renderReport(off), /- Edge cases: off/)
+})

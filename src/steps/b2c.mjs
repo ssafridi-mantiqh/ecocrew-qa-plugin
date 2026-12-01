@@ -34,6 +34,11 @@ export function flowEnv(ctx, who) {
   return only({ PHONE: config.manager.mobile, PASSWORD: env.ECOCREW_MANAGER_PASSWORD, UNLOAD_OTP: v.unloadOtp, WEIGHT_KG: String(config.run.weightKg), ...base })
 }
 
+/** "; <sentence>" when the run has edge cases switched on (the phone flows assert the error message), else nothing. */
+export function edgeNote(config, sentence) {
+  return config.run.edgeCases ? `; ${sentence}` : ''
+}
+
 /** What the order page should show after the executive closed the pickup; one message per problem. */
 export function checkCollected(occ, run) {
   const problems = []
@@ -184,7 +189,7 @@ export const b2cSteps = [
     async run(ctx) {
       const r = await phone(ctx, 'pickup-trip', 'executive')
       await expectStatusEverywhere(ctx, 'pickup-trip', STATUS.ARRIVED, ongoing(ctx))
-      return { label: 'VERIFIED', detail: `Code accepted; every admin view shows "${STATUS.ARRIVED}"`, evidence: [r.debugDir] }
+      return { label: 'VERIFIED', detail: `Code accepted; every admin view shows "${STATUS.ARRIVED}"${edgeNote(ctx.config, 'a wrong pickup code was rejected with "Invalid code"')}`, evidence: [r.debugDir] }
     }
   },
   {
@@ -203,7 +208,7 @@ export const b2cSteps = [
       setValue(ctx.state, 'pickupValue', occ.pickupValue)
       return {
         label: diffs.length ? 'OBSERVED' : 'VERIFIED',
-        detail: `${occ.materials[0].qty} kg ${occ.materials[0].material}, value ₹${occ.pickupValue}, charges ₹${occ.pickupCharges}, received ₹${occ.amountReceived} (${occ.paymentMode})${diffs.length ? `; views differ: ${diffs.join('; ')}` : ''}`,
+        detail: `${occ.materials[0].qty} kg ${occ.materials[0].material}, value ₹${occ.pickupValue}, charges ₹${occ.pickupCharges}, received ₹${occ.amountReceived} (${occ.paymentMode})${edgeNote(ctx.config, 'closing without an order type was rejected')}${diffs.length ? `; views differ: ${diffs.join('; ')}` : ''}`,
         evidence: [r.debugDir]
       }
     }
@@ -238,7 +243,7 @@ export const b2cSteps = [
       if (Math.abs(delta.total - occ.pickupValue) > 0.01) throw new Error(`Total stock value changed by ₹${delta.total} but the pickup value is ₹${occ.pickupValue}`)
       return {
         label: diffs.length ? 'OBSERVED' : 'VERIFIED',
-        detail: `Unloaded; ${cat} +${got.kg} kg, stock value +₹${delta.total}; every admin view shows "${STATUS.UNLOADED}"${diffs.length ? `; views differ: ${diffs.join('; ')}` : ''}`,
+        detail: `Unloaded; ${cat} +${got.kg} kg, stock value +₹${delta.total}; every admin view shows "${STATUS.UNLOADED}"${edgeNote(ctx.config, 'a wrong unload code was rejected')}${diffs.length ? `; views differ: ${diffs.join('; ')}` : ''}`,
         evidence: [r.debugDir]
       }
     }
