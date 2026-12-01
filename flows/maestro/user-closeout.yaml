@@ -1,0 +1,59 @@
+# User App: finish the order as the customer (tip, payment confirmation, rating) so "Raise Request" returns.
+# Params: PHONE, OTP.
+appId: com.ecocrew.app.sit
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- runFlow:
+    when:
+      visible: "WELCOME TO ECOCREW"
+    commands:
+      - tapOn: "Server Switch"
+      - tapOn: "SIT Server"
+      - tapOn: "Enter Mobile Number"
+      - inputText: ${PHONE}
+      - tapOn: "Continue"
+      - assertVisible: "Enter verification code"
+      - inputText: ${OTP}
+- extendedWaitUntil:
+    visible: "Explore Ecocrew"
+    timeout: 8000
+    optional: true
+- runFlow:
+    when:
+      visible: "Explore Ecocrew"
+    commands:
+      - tapOn: "Skip"
+- extendedWaitUntil:
+    visible: "Track Pickup"
+    timeout: 30000
+- takeScreenshot: c1-home
+- tapOn: "Track Pickup"
+- extendedWaitUntil:
+    visible: "Pickup Details"
+    timeout: 20000
+- assertVisible: "Total payment for your pickup"
+- tapOn: ".*No tip"
+- takeScreenshot: c2-details
+- tapOn: "Submit"
+- extendedWaitUntil:
+    visible: "How was your pickup experience?"
+    timeout: 20000
+- tapOn:
+    point: "50%,67%"
+- tapOn: "Submit"
+- extendedWaitUntil:
+    visible: "Thanks for your feedback"
+    timeout: 20000
+- tapOn: "Okay"
+- runFlow:
+    when:
+      visible: "SKIP"
+    commands:
+      - tapOn: "SKIP"
+- extendedWaitUntil:
+    visible: "Raise Request"
+    timeout: 30000
+- takeScreenshot: c3-home-again

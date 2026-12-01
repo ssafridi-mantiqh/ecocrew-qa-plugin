@@ -1,0 +1,98 @@
+#!/usr/bin/env node
+import { existsSync } from 'node:fs'
+import { loadConfig } from '../src/config.mjs'
+import { realExec } from '../src/adb.mjs'
+import { doctor } from '../src/doctor.mjs'
+import { openRuntime } from '../src/runtime.mjs'
+import { runPreflight } from '../src/preflight.mjs'
+import { runInterview, saveConfig } from '../src/interview.mjs'
+import { createInterface } from 'node:readline/promises'
+import { join } from 'node:path'
+import { createRunState, saveState, loadState } from '../src/state.mjs'
+import { executeSteps, firstUnfinished } from '../src/orchestrator.mjs'
+import { b2cSteps } from '../src/steps/b2c.mjs'
+import { writeReport, runOutcome } from '../src/report.mjs'
+import { makeConfirm } from '../src/confirm.mjs'
+
+const CONFIG_PATH = process.env.ECOCREW_QA_CONFIG || 'ecocrew.qa.config.json'
+
+function loadEnvFile() {
+  if (existsSync('.env')) process.loadEnvFile('.env')
+}
+
+async function main(argv) {
+  const [cmd] = argv
+  loadEnvFile()
+  const config = loadConfig(existsSync(CONFIG_PATH) ? CONFIG_PATH : undefined)
+  if (cmd === 'init') {
+    const yes = argv.includes('--yes')
+    const rl = createInterface({ input: process.stdin, output: process.stdout })
+    const ask = (question, def) => rl.question(`${question}${def !== '' ? ` [${def}]` : ''}: `)
+    try {
+      const answered = await runInterview({ ask, existing: existsSync(CONFIG_PATH) ? config : null, yes })
+      saveConfig(CONFIG_PATH, answered)
+      console.log(`Saved ${CONFIG_PATH}. Passwords are never saved here: put them in your .env (see .env.example).`)
+      return 0
+    } finally {
+      rl.close()
+    }
+  }
+  if (cmd === 'run') {
+    if (argv[1] !== 'b2c') { console.error('Usage: ecocrew-qa run b2c [--yes] [--resume <runId>]'); return 2 }
+    const yes = argv.includes('--yes')
+    const resumeId = argv.includes('--resume') ? argv[argv.indexOf('--resume') + 1] : null
+    const state = createRunState(config)
+    let resumeFrom
+    if (resumeId) {
+      const previous = loadState(join('runs', resumeId, 'run_state.json'))
+      state.values = { ...previous.values }
+      resumeFrom = firstUnfinished(b2cSteps.map((s) => s.id), previous.steps)
+      console.log(`Resuming ${resumeId} from step: ${resumeFrom ?? '(nothing left to run)'}`)
+    }
+    const runDir = join('runs', state.runId)
+    const secrets = Object.entries(process.env).filter(([k]) => /^ECOCREW_.*(PASSWORD|OTP)$/.test(k)).map(([, v]) => v).filter(Boolean)
+    const rt = await openRuntime({ config, env: process.env })
+    const rl = createInterface({ input: process.stdin, output: process.stdout })
+    const confirm = makeConfirm({ rl, yes })
+    try {
+      const ctx = { config, state, sessions: rt.sessions, maestro: rt.maestro, exec: rt.exec, env: process.env, secrets, runDir, confirm, log: console.log }
+      if (resumeFrom === undefined && resumeId) return 0
+      await executeSteps(b2cSteps, ctx, { resumeFrom })
+      saveState(state, runDir, secrets)
+      const path = writeReport(state, runDir, { secrets })
+      console.log(`\nReport: ${path}`)
+      return runOutcome(state).exitCode
+    } finally {
+      rl.close()
+      await rt.close()
+    }
+  }
+  if (cmd === 'doctor') {
+    const checks = await doctor({ exec: realExec, config, env: process.env })
+    for (const c of checks) {
+      console.log(`${c.ok ? '✓' : '✗'} ${c.id}: ${c.message}${c.fix ? `\n    fix: ${c.fix}` : ''}`)
+    }
+    return checks.every((c) => c.ok) ? 0 : 1
+  }
+  if (cmd === 'preflight') {
+    const rt = await openRuntime({ config, env: process.env })
+    try {
+      for (const s of Object.values(rt.sessions)) {
+        await s.goto('/dashboard')
+        await s.ensureCity(config.city.name)
+      }
+      const r = await runPreflight({ config, sessions: rt.sessions, maestro: rt.maestro })
+      console.log(JSON.stringify(r.facts))
+      for (const b of r.blocking) console.log(`✗ blocking: ${b}`)
+      for (const w of r.warnings) console.log(`! warning: ${w}`)
+      console.log(`userApp: ${r.userApp}`)
+      return r.blocking.length ? 1 : 0
+    } finally {
+      await rt.close()
+    }
+  }
+  console.error('Usage: ecocrew-qa init [--yes] | doctor | preflight | run b2c [--yes] [--resume <runId>]')
+  return 2
+}
+
+process.exit(await main(process.argv.slice(2)))

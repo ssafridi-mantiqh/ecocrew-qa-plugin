@@ -1,0 +1,50 @@
+# Pickup App: choose the warehouse, "Reached at warehouse", show the unload OTP (read it from the screen afterwards).
+# Params: PHONE, PASSWORD, WAREHOUSE (warehouse name as shown in the picker).
+appId: com.ecocrew.pickup.sit
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- runFlow:
+    when:
+      visible: "Enter Mobile Number"
+    commands:
+      - tapOn: "Enter Mobile Number"
+      - inputText: ${PHONE}
+      - tapOn: "Password"
+      - inputText: ${PASSWORD}
+      - hideKeyboard
+      - tapOn: "Sign in"
+- runFlow: dismiss-battery.yaml
+- runFlow:
+    when:
+      visible: "Pickup completed.*"
+    commands:
+      - tapOn:
+          point: "50%,35%"
+- extendedWaitUntil:
+    visible: "Unload at warehouse.*"
+    timeout: 30000
+- tapOn: "Unload at warehouse.*"
+- assertVisible: "Please Choose the Warehouse"
+- tapOn: ${WAREHOUSE}
+- tapOn: "Submit"
+- extendedWaitUntil:
+    visible: "Reached at warehouse"
+    timeout: 20000
+- tapOn: "Reached at warehouse"
+- runFlow:
+    when:
+      visible: "Reached at warehouse succesfully.*"
+    commands:
+      - tapOn:
+          point: "50%,35%"
+- extendedWaitUntil:
+    visible: "Show otp"
+    timeout: 20000
+- tapOn: "Show otp"
+- extendedWaitUntil:
+    visible: "Kindly share above otp with your warehouse manager.*"
+    timeout: 20000
+- takeScreenshot: p4-otp
