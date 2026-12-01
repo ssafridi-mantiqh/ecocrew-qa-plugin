@@ -103,3 +103,17 @@ test('readItemPicker scrolls back to the top first when the list was left scroll
   assert.ok(names.includes('Hard plastic'), 'the top of the list must be read')
   assert.ok(ups >= 0)
 })
+
+test('readItemPicker leaves the list scrolled back to the top, as it found it', async () => {
+  const top = screen('Complete Pickup', 'Frequently Picked Items', 'Hard plastic')
+  const mid = screen('Complete Pickup', 'Steel')
+  let pos = 0
+  const names = await readItemPicker({
+    hierarchy: async () => (pos === 0 ? top : mid),
+    swipe: async () => { pos = Math.min(pos + 1, 2) },
+    swipeBack: async () => { pos = Math.max(pos - 1, 0) },
+    maxScrolls: 10
+  })
+  assert.ok(names.includes('Steel'))
+  assert.equal(pos, 0, 'the list must be back at the top')
+})

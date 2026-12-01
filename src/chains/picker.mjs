@@ -33,5 +33,11 @@ export async function readItemPicker({ hierarchy, swipe, swipeBack = async () =>
     for (const n of parsePickerHierarchy(await hierarchy())) seen.add(n)
     quiet = seen.size === before ? quiet + 1 : 0
   }
+  // leave the phone as we found it: the next flow expects the list at the top
+  let end = await hierarchy()
+  for (let i = 0; i < maxScrolls * 2 && !texts(end).includes('Frequently Picked Items'); i++) {
+    await swipeBack()
+    end = await hierarchy()
+  }
   return [...seen]
 }
