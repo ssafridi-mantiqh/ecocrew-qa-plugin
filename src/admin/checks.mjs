@@ -9,6 +9,19 @@ export function idsFromHref(href) {
   return m ? { orderId: m[1], slotId: m[2] } : null
 }
 
+const WAREHOUSE_HREF = /warhouse-details\/([0-9a-f-]{36})/
+
+/** A sidebar warehouse link → {name, id}, or null when the link is something else. */
+export function warehouseFromLink({ text, href }) {
+  const m = WAREHOUSE_HREF.exec(href ?? '')
+  return m ? { name: String(text).trim(), id: m[1] } : null
+}
+
+/** Number of filled (yellow) stars in a list of star fill colours. */
+export function starsFromFills(fills) {
+  return fills.filter((f) => String(f).toLowerCase() === '#fadb14').length
+}
+
 /** Human-readable differences between two views of the same facts; empty when they agree. */
 export function compareViews(a, b) {
   const out = []
@@ -68,21 +81,30 @@ export async function findOrderIds(s, { mobile, date, slot }, opts = {}) {
   for (const kind of ['Ongoing', 'Completed']) {
     const row = await findListRow(s, { kind, mobile, slot: kind === 'Ongoing' ? slot : null, date }, opts)
     if (!row) continue
-    const view = s.page.locator('tbody tr').filter({ hasText: mobile }).filter({ hasText: date }).getByRole('button', { name: /view/i }).first()
+    let rowLoc = s.page.locator('tbody tr').filter({ hasText: mobile })
+    if (date) rowLoc = rowLoc.filter({ hasText: date })
+    const view = rowLoc.getByRole('button', { name: /view/i }).first()
     await view.click()
     await s.page.waitForURL(OCC_RE, { timeout: 30000 })
     const ids = idsFromHref(s.page.url())
     if (ids) return ids
   }
-  throw new Error(`No order found for ${mobile} on ${date}`)
+  throw new Error(`No order found for ${mobile}${date ? ` on ${date}` : ''}`)
 }
 
-async function openOcc(s, { orderId, slotId }, opts) {
+/** The order page has rendered its customer section. (The money section only exists once the pickup is closed.) */
+export function isOccLoaded(text) {
+  return /Customer name/.test(text) && /Mobile number/.test(text)
+}
+
+const hasMoneySection = (text) => /Amount received/.test(text)
+
+async function openOcc(s, { orderId, slotId }, opts, ready = isOccLoaded) {
   await withReauth(s, () => s.goto(`/pickup-schedule/occ-info-details/${orderId}/${slotId}`))
   return pollUntil(
     async () => {
       const text = await mainText(s.page)
-      return /Amount received/.test(text) ? text : null
+      return ready(text) ? text : null
     },
     { ...POLL, ...opts, what: 'the order page to finish loading' }
   )
@@ -90,7 +112,7 @@ async function openOcc(s, { orderId, slotId }, opts) {
 
 /** Materials, money, payment mode and how many stepper steps are finished, from the OCC page. */
 export async function readOcc(s, ids, opts = {}) {
-  const text = await openOcc(s, ids, opts)
+  const text = await openOcc(s, ids, opts, hasMoneySection)
   const stepsFinished = await s.page.evaluate(() => document.querySelectorAll('.ant-steps-item-finish').length)
   return { ...parseOcc(text), stepsFinished }
 }
@@ -125,13 +147,74 @@ export async function readStock(s, warehouseId, opts = {}) {
   return parseStock(raw)
 }
 
-/** Picks an executive on the OCC page and presses Assign; waits for the success toast. */
+/**
+ * Picks an executive on the OCC page. A real assignment makes the app leave the order page for the Ongoing list,
+ * so that is what we wait for. Live runs showed the app can assign as soon as the executive is selected, or only
+ * after Assign is pressed (and ignore a press that comes too early), so: if the page is still the order page and
+ * the Assign button shows, press it (at most three times) and keep waiting for the page to change.
+ * (Waiting for the text "Pickup Executive Assigned" is wrong: the stepper label "Pickup executive assigned"
+ * matches it case-insensitively and it passes at once.)
+ */
 export async function assignExecutive(s, { orderId, slotId, name }, opts = {}) {
   await withReauth(s, () => s.goto(`/pickup-schedule/occ-info-details/${orderId}/${slotId}`))
   const page = s.page
-  const box = page.getByRole('combobox').filter({ hasText: 'Please select pickup executive' })
-  await box.click({ timeout: 30000 })
+  await page.getByRole('combobox').filter({ hasText: 'Please select pickup executive' }).click({ timeout: 30000 })
   await page.getByRole('option', { name, exact: true }).click()
-  await page.getByRole('button', { name: 'Assign', exact: true }).first().click()
-  await page.getByText('Pickup Executive Assigned').first().waitFor({ timeout: opts.timeoutMs ?? 30000 })
+  const assign = page.getByRole('button', { name: 'Assign', exact: true }).first()
+  let presses = 0
+  await pollUntil(
+    async () => {
+      if (/list-pickup-schedule/.test(page.url())) return true
+      if (presses < 3 && (await assign.isVisible().catch(() => false))) {
+        presses++
+        await assign.click({ timeout: 5000 }).catch(() => {})
+        await page.waitForTimeout(1500)
+      }
+      return null
+    },
+    { timeoutMs: opts.timeoutMs ?? 45000, intervalMs: opts.intervalMs ?? 500, what: 'the app to leave the order page after Assign' }
+  )
+}
+
+/** The first warehouse listed in the sidebar for the selected city: {name, id}. */
+export async function discoverWarehouse(s, opts = {}) {
+  await withReauth(s, () => s.goto('/dashboard'))
+  return pollUntil(
+    async () => {
+      await s.page.evaluate(() => {
+        const b = [...document.querySelectorAll('aside li button')].find((x) => x.innerText.trim() === 'Warehouse')
+        if (b && !document.querySelector('a[href*="warhouse-details"]')) b.click()
+      })
+      const links = await s.page.evaluate(() =>
+        [...document.querySelectorAll('a[href*="warhouse-details"]')].map((a) => ({ text: a.innerText, href: a.getAttribute('href') }))
+      )
+      return links.map(warehouseFromLink).find(Boolean) ?? null
+    },
+    { ...POLL, ...opts, what: 'a warehouse in the sidebar' }
+  )
+}
+
+/** The pickup executive's display name (as shown in the assign dropdown), found by mobile number. */
+export async function readExecutiveName(s, mobile, opts = {}) {
+  await withReauth(s, () => s.goto('/master-directory/pickup-executives/list-pickup-executives'))
+  return pollUntil(
+    () => s.page.evaluate((m) => {
+      const row = [...document.querySelectorAll('tbody tr')].find((r) => r.innerText.includes(m))
+      if (!row) return null
+      const cells = [...row.querySelectorAll('td')].map((td) => td.innerText.replace(/\s+/g, ' ').trim())
+      return cells[1] || null
+    }, mobile),
+    { ...POLL, ...opts, what: `the executive with mobile ${mobile}` }
+  )
+}
+
+/** How many filled stars the order's Rating shows on the OCC page (waits for the money section: the rating sits below it). */
+export async function readRatingStars(s, ids, opts = {}) {
+  await openOcc(s, ids, opts, hasMoneySection)
+  const fills = await s.page.evaluate(() => {
+    const label = [...document.querySelectorAll('main *')].find((e) => e.children.length === 0 && /^Rating$/.test((e.innerText || '').trim()))
+    const box = label?.closest('div')?.parentElement
+    return [...(box?.querySelectorAll('svg') || [])].map((svg) => svg.getAttribute('fill') || '')
+  })
+  return starsFromFills(fills)
 }
