@@ -38,12 +38,19 @@ function visibility(op, left, step) {
   return `${step.value} ${op === 'visible' ? 'is shown' : 'is hidden'}`
 }
 
+function emptyOp(left, explain) {
+  if (!isList(left)) throw new Error(`${explain}: the list did not load`)
+  if (left.length) throw new Error(`${explain}. found: ${left.join(', ')}`)
+  return 'none found'
+}
+
 function compare(step, vars) {
   const left = vars[step.left]
   const right = step.right !== undefined ? vars[step.right] : undefined
   if (step.expect === 'same-items') return sameItems(left, right, step.explain)
   if (step.expect === 'subset-of') return subsetOf(left, right, step.explain)
   if (step.expect === 'equals') return equalsOp(left, right, step)
+  if (step.expect === 'empty') return emptyOp(left, step.explain)
   return visibility(step.expect, left, step)
 }
 
@@ -57,7 +64,7 @@ export function chainToSteps(chain, vocabulary) {
     id,
     title: `${chain.title}: ${step.expect ? `expect ${step.expect}` : `${step.admin ?? `${step.app} app`} ${step.do}`}`,
     mutates,
-    usesAdmin: step.admin !== undefined,
+    usesAdmin: step.admin !== undefined && !vocabulary[step.do]?.hq,
     always,
     async run(ctx) {
       if (step.expect) return { label: 'VERIFIED', detail: compare(step, vars) }
