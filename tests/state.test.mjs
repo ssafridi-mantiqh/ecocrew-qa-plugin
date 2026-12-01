@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { loadConfig } from '../src/config.mjs'
-import { createRunState, setValue, recordStep, redact, saveState } from '../src/state.mjs'
+import { createRunState, setValue, recordStep, recordDifferences, redact, saveState } from '../src/state.mjs'
 
 const step = (id) => ({ id, title: id, status: 'pass', label: 'VERIFIED', detail: '', evidence: [], durationMs: 1 })
 
@@ -45,4 +45,13 @@ test('recordStep keeps order and runId is unique across two calls', () => {
   recordStep(a, step('doctor'))
   recordStep(a, step('preflight'))
   assert.deepEqual(a.steps.map((s) => s.id), ['doctor', 'preflight'])
+})
+
+test('a new run state has no recorded differences, and recordDifferences keeps only non-empty findings', () => {
+  const st = createRunState(loadConfig(undefined, {}))
+  assert.deepEqual(st.differences, [])
+  recordDifferences(st, 'assign', [])
+  assert.deepEqual(st.differences, [])
+  recordDifferences(st, 'warehouse-unload', ['status: "A" vs "B"'])
+  assert.deepEqual(st.differences, [{ step: 'warehouse-unload', messages: ['status: "A" vs "B"'] }])
 })
