@@ -24,6 +24,8 @@ export function runOutcome(state) {
   const skipped = state.steps.filter((s) => s.status === 'skip')
   const resumed = skipped.filter((s) => RESUMED.test(s.detail ?? ''))
   if (skipped.length > resumed.length) return { title: 'NOT COMPLETED (steps did not run)', exitCode: 1 }
+  const known = state.steps.filter((s) => s.status === 'known').length
+  if (known) return { title: `PASSED with ${known} known issue${known === 1 ? '' : 's'}`, exitCode: 0 }
   if (resumed.length) return { title: `PASSED (resumed: ${resumed.length} earlier step${resumed.length === 1 ? '' : 's'} not re-run)`, exitCode: 0 }
   return { title: 'PASSED', exitCode: 0 }
 }
@@ -63,6 +65,14 @@ export function renderReport(state, { secrets = [] } = {}) {
     lines.push('## What to do next')
     lines.push('')
     for (const h of humanHelp(failedStep.id, state.runId)) lines.push(`- ${h}`)
+    lines.push('')
+  }
+  const knownSteps = state.steps.filter((s) => s.status === 'known')
+  if (knownSteps.length) {
+    lines.push('## Known issues')
+    lines.push('')
+    lines.push('Work in progress on the product side: shown for information, not counted as failures.')
+    for (const k of knownSteps) lines.push(`- ${cell(k.title)}: ${cell(k.detail)}`)
     lines.push('')
   }
   if (state.leftovers?.length) {

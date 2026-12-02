@@ -204,3 +204,15 @@ test('a step marked always still runs after an earlier step failed (cleanup), an
   assert.deepEqual(ran, ['cleanup'])
   assert.deepEqual(ctx.state.steps.map((s) => s.status), ['fail', 'skip', 'pass'])
 })
+
+test('a failing step marked known is recorded as a known issue with the reason, and the run carries on', async () => {
+  const { ctx } = makeCtx()
+  const ran = []
+  const known = { id: 'k', title: 'K', mutates: false, usesAdmin: false, known: 'dashboard is under development', run: async () => { throw new Error('totals identical') } }
+  const next = { id: 'n', title: 'N', mutates: false, usesAdmin: false, run: async () => { ran.push('n'); return { label: 'VERIFIED' } } }
+  await executeSteps([known, next], ctx)
+  assert.deepEqual(ctx.state.steps.map((s) => s.status), ['known', 'pass'])
+  assert.match(ctx.state.steps[0].detail, /totals identical.*known: dashboard is under development/)
+  assert.deepEqual(ran, ['n'])
+  assert.deepEqual(ctx.state.errors, [])
+})
