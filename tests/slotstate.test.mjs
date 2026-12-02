@@ -1,0 +1,44 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { fileURLToPath } from 'node:url'
+import { parseSlotState } from '../src/chains/slotstate.mjs'
+import { makeSlotLimitData } from '../src/admin/slotlimits.mjs'
+import { loadChains } from '../src/chains/load.mjs'
+import { VOCABULARY } from '../src/chains/vocabulary.mjs'
+
+const node = (attrs, children = []) => ({ attributes: attrs, children })
+const screen = (slotAttrs) => node({}, [
+  node({ text: 'When should our pickup executive arrive?' }),
+  node({ text: '10:00 AM to 02:00 PM (Morning Slot)', enabled: 'true', clickable: 'true' }),
+  node({ text: '03:00 PM to 07:00 PM (Evening Slot)', ...slotAttrs })
+])
+
+test('parseSlotState returns the state attributes of the slot whose text contains the label', () => {
+  const s = parseSlotState(screen({ enabled: 'false', clickable: 'false', selected: 'false', bounds: '[1,2][3,4]' }), 'Evening Slot')
+  assert.deepEqual(s, { text: '03:00 PM to 07:00 PM (Evening Slot)', enabled: 'false', clickable: 'false', selected: 'false' })
+})
+
+test('parseSlotState leaves out position data so scrolling does not look like a change', () => {
+  const a = parseSlotState(screen({ enabled: 'true', bounds: '[1,2][3,4]' }), 'Evening Slot')
+  const b = parseSlotState(screen({ enabled: 'true', bounds: '[9,9][9,9]' }), 'Evening Slot')
+  assert.deepEqual(a, b)
+})
+
+test('parseSlotState fails clearly when the schedule screen or the slot is not showing', () => {
+  assert.throws(() => parseSlotState(node({ text: 'Home' }), 'Evening Slot'), /schedule screen/i)
+  assert.throws(() => parseSlotState(node({}, [node({ text: 'When should our pickup executive arrive?' })]), 'Evening Slot'), /No slot containing "Evening Slot"/)
+})
+
+test('makeSlotLimitData can pick the day offset and the limit (default ten days ahead, limit 5)', () => {
+  const d = makeSlotLimitData('run-1-abc123', { group: 'G', today: new Date('2026-12-02T10:00:00Z'), daysAhead: 2, limit: 0 })
+  assert.equal(d.date, '2026-12-04')
+  assert.equal(d.limit, 0)
+  assert.equal(makeSlotLimitData('run-1-abc123', { group: 'G', today: new Date('2026-12-02T10:00:00Z') }).limit, 5)
+})
+
+test('the User App slot chain ships: it needs the phone, changes data and deletes the override in its cleanup', () => {
+  const c = loadChains(fileURLToPath(new URL('../chains/', import.meta.url)), VOCABULARY).find((x) => x.id === 'group-slot-limit-reaches-user-app')
+  assert.equal(c.needs.mutates, true)
+  assert.deepEqual(c.needs.phone, ['customer'])
+  assert.equal(c.cleanup[0].do, 'delete-slot-limit')
+})

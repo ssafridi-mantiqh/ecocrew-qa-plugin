@@ -1,0 +1,51 @@
+# User App: go as far as the "When should our pickup executive arrive?" screen and stop there. Nothing is confirmed, so no order is created.
+# Params: PHONE, OTP, DAY (two-digit day of the month to select, for example 04). The chain reads the dates and slots from the phone's hierarchy afterwards.
+appId: com.ecocrew.app.sit
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- runFlow:
+    when:
+      visible: "WELCOME TO ECOCREW"
+    commands:
+      - tapOn: "Server Switch"
+      - tapOn: "SIT Server"
+      - tapOn: "Enter Mobile Number"
+      - inputText: ${PHONE}
+      - tapOn: "Continue"
+      - assertVisible: "Enter verification code"
+      - inputText: ${OTP}
+- extendedWaitUntil:
+    visible: "Explore Ecocrew"
+    timeout: 8000
+    optional: true
+- runFlow:
+    when:
+      visible: "Explore Ecocrew"
+    commands:
+      - tapOn: "Skip"
+# "Raise Request" only exists when no earlier order is waiting for tip and rating.
+- extendedWaitUntil:
+    visible: "Raise Request"
+    timeout: 30000
+- takeScreenshot: s1-home
+- tapOn: "Raise Request"
+- tapOn: "Open Camera"
+- runFlow:
+    when:
+      visible: "GOT IT"
+    commands:
+      - tapOn: "GOT IT"
+- tapOn:
+    point: "50%,91%"
+- extendedWaitUntil:
+    visible: "Add Pickup Address"
+    timeout: 15000
+- takeScreenshot: s2-photo-added
+- tapOn: "Add Pickup Address"
+- assertVisible: "When should our pickup executive arrive?"
+- takeScreenshot: schedule-screen
+- tapOn: "${DAY}"
+- takeScreenshot: schedule-screen-day-selected

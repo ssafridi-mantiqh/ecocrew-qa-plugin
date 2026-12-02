@@ -2,11 +2,11 @@
 
 const LIST = '/master-directory/groups-pincodes/manage-by-date'
 
-/** A recognisable throwaway override ten days ahead (a day nobody should book), Evening slot, limit 5. */
-export function makeSlotLimitData(runId, { group, today = new Date() }) {
+/** A recognisable throwaway override (default ten days ahead, a day nobody should book), Evening slot, limit 5. */
+export function makeSlotLimitData(runId, { group, today = new Date(), daysAhead = 10, limit = 5 }) {
   const tag = String(runId).split('-').pop()
-  const date = new Date(today.getTime() + 10 * 86400000).toISOString().slice(0, 10)
-  return { label: `QA-${tag}-limit`, date, slot: 'Evening Slot', group, limit: 5, comment: 'QA test override, safe to delete' }
+  const date = new Date(today.getTime() + daysAhead * 86400000).toISOString().slice(0, 10)
+  return { label: `QA-${tag}-limit`, date, slot: 'Evening Slot', group, limit, comment: 'QA test override, safe to delete' }
 }
 
 /** Rows are cell arrays: [label, date, limit, comment, time slot, actions]. */
