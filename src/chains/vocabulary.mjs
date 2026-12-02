@@ -5,7 +5,7 @@ import { orderValueFromRatecard, stockSum } from './orders.mjs'
 import { findOrderIds, readOcc, readStock, discoverWarehouse } from '../admin/checks.mjs'
 import { makeSlotLimitData, addSlotLimit, findSlotLimit, deleteSlotLimit, readCalendarDay, pickDay } from '../admin/slotlimits.mjs'
 import { submitEmptyForm, submitEmptyDialog } from '../admin/forms.mjs'
-import { parseSlotState, parseSlotPick } from './slotstate.mjs'
+import { parseSlotState, parseSlotPick, parseConfirmOutcome } from './slotstate.mjs'
 import { checkListBasics } from './listcheck.mjs'
 import { rbacRouteSweep } from './rbac.mjs'
 import { readFileSync } from 'node:fs'
@@ -252,5 +252,22 @@ export const VOCABULARY = {
     const root = await ctx.maestro.hierarchy()
     const state = parseSlotState(root, args.slot ?? 'Evening Slot')
     return args.pick ? { ...state, ...parseSlotPick(root) } : state
+  },
+  /**
+   * CREATES AN ORDER IF THE APP ACCEPTS IT. Tries to confirm a pickup for the day args.daysAhead and slot args.slot in the User App and
+   * returns [] when the app refused it, or one problem line when it was placed (the order then has to be cancelled by hand).
+   */
+  'try-confirm-pickup': async (ctx, args) => {
+    const day = makeSlotLimitData(ctx.state.runId, { group: 'x', daysAhead: args.daysAhead }).date.slice(8, 10)
+    const r = await runMaestroFlow({
+      maestroBin: ctx.maestro.bin, device: ctx.maestro.device, exec: ctx.exec,
+      flow: join(fileURLToPath(new URL('../../flows/maestro/', import.meta.url)), 'user-try-confirm.yaml'),
+      env: { PHONE: ctx.config.customer.mobile, OTP: ctx.env.ECOCREW_CUSTOMER_OTP, DAY: day, SLOT: args.slot ?? 'Evening Slot' },
+      debugDir: join(ctx.runDir, 'maestro', 'user-try-confirm'),
+      secrets: ctx.secrets
+    })
+    const outcome = parseConfirmOutcome(await ctx.maestro.hierarchy())
+    ctx.state.values.confirmAttempt = { placed: outcome.placed, notices: outcome.notices, flowPassed: r.passed, stoppedAt: r.failedStep ?? null }
+    return outcome.placed ? [`The app accepted a pickup for ${args.slot ?? 'Evening Slot'} on day ${day} although its group limit is 0: an order now exists and must be cancelled`] : []
   }
 }
