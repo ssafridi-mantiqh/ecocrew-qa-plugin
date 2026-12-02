@@ -28,11 +28,23 @@ const SEARCH_BOX = 'main input[placeholder*="earch" i], main input[type="search"
 export async function checkListBasics(s, path, stats = { pages: 0, withRows: 0, paged: 0, searched: 0 }) {
   const problems = []
   stats.pages++
-  try {
-    await s.goto(path)
-  } catch (err) {
-    if (err.code === 'AUTH') return [`${path}: signed out`]
-    return [`${path}: did not load (${String(err.message).slice(0, 60)})`]
+  const open = async () => {
+    try {
+      await s.goto(path)
+      return null
+    } catch (err) {
+      return err
+    }
+  }
+  let failure = await open()
+  if (failure?.code === 'AUTH' && s.ensureLoggedIn) {
+    // the session can expire in the middle of a long list of pages: sign in again and retry once
+    await s.ensureLoggedIn()
+    failure = await open()
+  }
+  if (failure) {
+    if (failure.code === 'AUTH') return [`${path}: signed out`]
+    return [`${path}: did not load (${String(failure.message).slice(0, 60)})`]
   }
   const ready = await s.page.waitForSelector('main tbody tr:not(.ant-table-measure-row) td, main .ant-empty, main .ant-table-placeholder', { timeout: 45000 }).then(() => true, () => false)
   if (!ready) return [`${path}: no table or empty state appeared`]

@@ -7,7 +7,7 @@ import { makeSlotLimitData, addSlotLimit, findSlotLimit, deleteSlotLimit, readCa
 import { submitEmptyForm, submitEmptyDialog } from '../admin/forms.mjs'
 import { parseSlotState, parseSlotPick, parseConfirmOutcome, judgeConfirm, flowSawPlaced } from './slotstate.mjs'
 import { checkListBasics } from './listcheck.mjs'
-import { rbacRouteSweep } from './rbac.mjs'
+import { rbacRouteSweep, filterPathsByRole } from './rbac.mjs'
 import { readFileSync } from 'node:fs'
 import { submitEmptyExecutiveForm, fillExecutiveForm, makeExecutiveData, writeTinyPng, findExecutive, blockExecutive } from '../admin/executive.mjs'
 import { captureScopedUrls, probeCrossCity } from './isolation.mjs'
@@ -189,7 +189,18 @@ export const VOCABULARY = {
   'check-list-pages': async (ctx, args, { session }) => {
     const problems = []
     const stats = { pages: 0, withRows: 0, paged: 0, searched: 0 }
-    for (const path of args.paths) problems.push(...(await checkListBasics(session, path, stats)))
+    let paths = args.paths
+    if (args.allowedOnly) {
+      // the sandbox role changes under us: test only the pages the role allows right now
+      const sup = ctx.sessions.superAdmin
+      if (!sup) throw new Error('allowedOnly needs the super admin persona to read the role')
+      const routes = JSON.parse(readFileSync(fileURLToPath(new URL('../../data/routes.json', import.meta.url)), 'utf8')).routes
+      const allowed = expectedSidebar(await readRoleModules(sup, args.role ?? ctx.config.personas.subAdmin?.role))
+      const { kept, skipped } = filterPathsByRole(paths, routes, allowed)
+      ctx.log?.(`Role filter: testing ${kept.length} allowed pages, skipping ${skipped.length} the role does not allow`)
+      paths = kept
+    }
+    for (const path of paths) problems.push(...(await checkListBasics(session, path, stats)))
     ctx.log?.(`List checks: ${stats.pages} pages, ${stats.withRows} with rows, ${stats.paged} had a second page, ${stats.searched} had a search box`)
     return problems
   },
