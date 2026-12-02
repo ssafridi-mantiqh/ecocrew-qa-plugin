@@ -59,3 +59,21 @@ with the scope, and `slot-analysis` and `pickup-executive/monthly-report` send n
 
 Tool lesson: the dashboard cards fill in one after another (a first read showed 455 orders for the year, the settled page 26,882), so
 readers must wait for stable figures; `readDashboardTotals` now requires three identical reads.
+
+## Added 2026-12-02: franchise isolation (VERIFIED finding, owner to classify)
+
+Page sweep as Rayachoti-admin (15 pages): no other city or warehouse name appears anywhere, and the sub-admin never sees more rows than
+the super admin sees for Kadapa. (Two pages show fewer rows to the sub-admin: Pickup completed 6 vs 12, Configuration 3 vs 10; not checked
+whether that is load timing or HQ-only settings.)
+
+API check (chain `franchise-cannot-read-other-cities`, FAILS repeatably, read-only, no customer data printed): taking the requests the
+admin pages send as the Kadapa sub-admin and resending them with another city's warehouse ids returns that city's data:
+`/service-pincode/groups/all` (6 groups instead of its own 3), `/order` (89,124 bytes of orders instead of 69,037) and
+`/manage-limits-by-date/by-month/12`. Responses are byte-identical to what the super admin gets for the same ids; a nonexistent warehouse id
+returns an empty result. So the server filters by whatever the client sends and does not limit by the admin's own city. The admin UI itself
+only sends the sub-admin's own ids, so a franchise user would need to craft a request. `/city` also returns the full 11-city list (with ids)
+to the sub-admin. Sandbox only; the owner should say whether API-level scoping is intended or still to come (then add `known:`).
+
+Executive form (explored, nothing saved), route `/pickup-executives/add-pickExec`: Full Name, Mobile number, Email, Address,
+House no./Building name, State, Pincode, Home City, Working City (dropdown; Kadapa for the sub-admin), Fund Id (UPI ID), Identity proof
+(type + upload), Upload Profile Pic, Password; DISCARD / SAVE. No warehouse field.
