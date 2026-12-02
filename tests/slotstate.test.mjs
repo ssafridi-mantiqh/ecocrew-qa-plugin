@@ -60,3 +60,22 @@ test('parseSlotPick reports whether Select Payout Option is enabled and any noti
 test('parseSlotPick fails clearly when the schedule screen is not showing', () => {
   assert.throws(() => parseSlotPick(node({ text: 'Home' })), /schedule screen/i)
 })
+
+import { parseConfirmOutcome } from '../src/chains/slotstate.mjs'
+
+test('parseConfirmOutcome says placed when PICKUP REQUEST PLACED is on screen', () => {
+  assert.deepEqual(parseConfirmOutcome(node({}, [node({ text: 'PICKUP REQUEST PLACED' })])), { placed: true, notices: [] })
+})
+
+test('parseConfirmOutcome says not placed and keeps any notice (error, full slot) when the request was refused', () => {
+  const out = parseConfirmOutcome(node({}, [node({ text: 'Confirm Pickup' }), node({ text: 'Selected slot is not available' }), node({ text: 'Home - 34, Ummar Masjid' })]))
+  assert.equal(out.placed, false)
+  assert.deepEqual(out.notices, ['Selected slot is not available'])
+})
+
+test('the confirm-order chain ships: phone, changes data, deletes the override in its cleanup', () => {
+  const c = loadChains(fileURLToPath(new URL('../chains/', import.meta.url)), VOCABULARY).find((x) => x.id === 'group-slot-limit-blocks-order')
+  assert.equal(c.needs.mutates, true)
+  assert.deepEqual(c.needs.phone, ['customer'])
+  assert.equal(c.cleanup[0].do, 'delete-slot-limit')
+})

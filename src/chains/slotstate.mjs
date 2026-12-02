@@ -33,3 +33,13 @@ export function parseSlotPick(root) {
   const notices = nodes.map((n) => String(n?.attributes?.text ?? '')).filter((t) => t && NOTICE.test(t) && !/Instructions|preferred|Schedule your pickup/i.test(t))
   return { payoutEnabled: button?.attributes?.enabled ?? 'unknown', notices: [...new Set(notices)] }
 }
+
+const ERROR_TEXT = /not available|unavailable|full|limit|sorry|unable|failed|error|cannot|can't|try again|exceed|no slot/i
+
+/** After Confirm Pickup was pressed: {placed, notices}. placed is true only when PICKUP REQUEST PLACED is showing. */
+export function parseConfirmOutcome(root) {
+  const nodes = walk(root)
+  const texts = nodes.map((n) => String(n?.attributes?.text ?? '')).filter(Boolean)
+  const placed = texts.includes('PICKUP REQUEST PLACED')
+  return { placed, notices: placed ? [] : [...new Set(texts.filter((t) => ERROR_TEXT.test(t) && !/Instructions|preferred|Select payment|Pickup Charges|applicable/i.test(t)))] }
+}
