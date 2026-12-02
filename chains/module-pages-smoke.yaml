@@ -1,0 +1,29 @@
+# Breadth smoke as super admin for list pages no other chain covers: each shows a table or an empty state, page 2 differs when there is
+# one, and search finds a word from the first row. Network 5xx and console findings land in the report. Read-only.
+id: module-pages-smoke
+title: Remaining list pages load and behave (super admin)
+connects: [orders, warehouses, managers, cities, settlements, payment-modes, dashboard]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-list-pages
+    args:
+      paths:
+        - /business-pickup-schedule/b2b-list-pickup-schedule/Ongoing
+        - /business-pickup-schedule/b2b-list-pickup-schedule/Cancelled
+        - /master-directory/cancellation-reason/c-pickeup
+        - /master-directory/warehouse-and-manager/warehouse-list
+        - /master-directory/configuration
+        - /master-directory/outward-client
+        - /master-directory/city
+        - /master-directory/rzp-ledger
+        - /settlements/list-pickup-expenses
+        - /settlements/admin-expenses
+        - /settlements/NGO-payments
+        - /settlements/referral-list
+    save: problems
+  - expect: empty
+    left: problems
+    explain: A list page has a problem

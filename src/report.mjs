@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { redact } from './state.mjs'
 import { humanHelp } from './hints.mjs'
+import { summarizeChainResults } from './chains/runall.mjs'
 
 const cell = (v) => String(v ?? '').replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ').trim()
 
@@ -52,6 +53,14 @@ export function renderReport(state, { secrets = [] } = {}) {
   lines.push(`- Admin views compared: ${personas.join(' and ')}`)
   lines.push(`- Edge cases: ${state.config.run?.edgeCases ? 'on' : 'off'}`)
   lines.push('')
+  if (state.chainsRun?.length) {
+    lines.push('## Chain summary')
+    lines.push('')
+    lines.push('| Chain | Result | Steps |')
+    lines.push('|---|---|---|')
+    for (const r of summarizeChainResults(state.steps, state.chainsRun)) lines.push(`| ${r.chain} | ${r.result} | ${r.steps} |`)
+    lines.push('')
+  }
   lines.push('## Steps')
   lines.push('')
   lines.push('| # | Step | Result | Label | Detail | Evidence |')
