@@ -69,7 +69,8 @@ async function phone(ctx, flow, who, extra = {}) {
     flow: join(FLOW_DIR, `${flow}.yaml`),
     env: flowEnv(ctx, who, extra),
     debugDir,
-    exec: ctx.exec
+    exec: ctx.exec,
+    secrets: ctx.secrets
   })
   if (!r.passed) throw new Error(`Phone flow ${flow} stopped at: ${r.failedStep ?? 'unknown step'} (see ${debugDir})`)
   return { debugDir, durationMs: r.durationMs }

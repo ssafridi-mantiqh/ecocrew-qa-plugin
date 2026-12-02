@@ -79,3 +79,10 @@ test('MODULES lists the sixteen module names from the design', () => {
   assert.equal(MODULES.length, 16)
   assert.ok(MODULES.includes('rate-card') && MODULES.includes('pickup-app') && MODULES.includes('settlements'))
 })
+
+test('a chain may carry a known reason; it must be a non-empty text', () => {
+  const c = good(); c.known = 'dashboard is under development'
+  assert.deepEqual(validateChain(c, VOCAB), [])
+  c.known = ''
+  assert.ok(validateChain(c, VOCAB).some((m) => /known/.test(m)))
+})

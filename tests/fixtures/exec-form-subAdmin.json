@@ -1,0 +1,125 @@
+{
+  "text": "Add pickup executive | Full Name | Mobile number | Email | Address | House no./Building name | State | Pincode | Home City | Working City | Kadapa | Fund Id (UPI ID) | Identity proof | Select ID Proof | Select identity proof | Upload ID Proof | Drop files here or browse files | Maximum: 5 | Upload Profile Pic | Drop files here or browse files | Supports JPG, PNG, JPEG, SVG, WEBP • Maximum : 1 | Password | DISCARD | SAVE",
+  "fields": [
+    {
+      "tag": "INPUT",
+      "type": "text",
+      "ph": "Please enter name",
+      "name": "",
+      "id": "pickup-executive_name",
+      "aria": ""
+    },
+    {
+      "tag": "INPUT",
+      "type": "text",
+      "ph": "Enter your phone number",
+      "name": "",
+      "id": "pickup-executive_phone",
+      "aria": ""
+    },
+    {
+      "tag": "INPUT",
+      "type": "text",
+      "ph": "Enter your email address",
+      "name": "",
+      "id": "pickup-executive_email",
+      "aria": ""
+    },
+    {
+      "tag": "TEXTAREA",
+      "type": "textarea",
+      "ph": "Enter your address",
+      "name": "",
+      "id": "pickup-executive_address",
+      "aria": ""
+    },
+    {
+      "tag": "INPUT",
+      "type": "text",
+      "ph": "Please enter state",
+      "name": "",
+      "id": "pickup-executive_state",
+      "aria": ""
+    },
+    {
+      "tag": "INPUT",
+      "type": "text",
+      "ph": "Please enter pincode",
+      "name": "",
+      "id": "pickup-executive_pincode",
+      "aria": ""
+    },
+    {
+      "tag": "INPUT",
+      "type": "text",
+      "ph": "Please enter home city",
+      "name": "",
+      "id": "pickup-executive_city",
+      "aria": ""
+    },
+    {
+      "tag": "DIV",
+      "type": "",
+      "ph": "",
+      "name": "",
+      "id": "",
+      "aria": ""
+    },
+    {
+      "tag": "INPUT",
+      "type": "search",
+      "ph": "",
+      "name": "",
+      "id": "pickup-executive_cityId",
+      "aria": ""
+    },
+    {
+      "tag": "INPUT",
+      "type": "text",
+      "ph": "Fund Id",
+      "name": "",
+      "id": "pickup-executive_upiNumber",
+      "aria": ""
+    },
+    {
+      "tag": "DIV",
+      "type": "",
+      "ph": "",
+      "name": "",
+      "id": "",
+      "aria": ""
+    },
+    {
+      "tag": "INPUT",
+      "type": "search",
+      "ph": "",
+      "name": "",
+      "id": "pickup-executive_idProofName",
+      "aria": ""
+    },
+    {
+      "tag": "INPUT",
+      "type": "file",
+      "ph": "",
+      "name": "",
+      "id": "",
+      "aria": ""
+    },
+    {
+      "tag": "INPUT",
+      "type": "file",
+      "ph": "",
+      "name": "",
+      "id": "",
+      "aria": ""
+    },
+    {
+      "tag": "INPUT",
+      "type": "password",
+      "ph": "Enter your password",
+      "name": "",
+      "id": "pickup-executive_pass",
+      "aria": ""
+    }
+  ]
+}

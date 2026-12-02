@@ -63,11 +63,12 @@ test('readHierarchy parses the JSON that follows any warning lines', async () =>
 const flows = () => readdirSync(FLOW_DIR).filter((f) => f.endsWith('.yaml'))
 const PARAMS = ['EXPECT_CANCEL', 'PHONE', 'OTP', 'PASSWORD', 'PICKUP_CODE', 'UNLOAD_OTP', 'WEIGHT_KG', 'SLOT', 'EXEC_PAYMENT', 'EDGE_CASES', 'CUSTOMER_PAYOUT', 'MATERIAL', 'WAREHOUSE']
 
-test('the ten phone flows exist', () => {
+test('the eleven phone flows exist', () => {
   assert.deepEqual(flows().sort(), [
     'dismiss-battery.yaml',
     'pickup-collect.yaml',
     'pickup-handover.yaml',
+    'pickup-login-check.yaml',
     'pickup-trip.yaml',
     'user-closeout.yaml',
     'user-login.yaml',
@@ -79,7 +80,7 @@ test('the ten phone flows exist', () => {
 })
 
 test('every flow except the sub-flow has a guarded login branch', () => {
-  for (const f of flows().filter((x) => x !== 'dismiss-battery.yaml')) {
+  for (const f of flows().filter((x) => x !== 'dismiss-battery.yaml' && x !== 'pickup-login-check.yaml')) {
     const text = readFileSync(new URL(f, FLOW_DIR), 'utf8')
     assert.match(text, /appId: com\.ecocrew\./, `${f}: appId`)
     assert.match(text, /when:\s*\n\s*visible: "(WELCOME TO ECOCREW|Enter Mobile Number)"/, `${f}: guarded login branch`)
