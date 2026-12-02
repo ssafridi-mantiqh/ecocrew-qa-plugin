@@ -82,8 +82,8 @@ function CLICK_ROW_ACTION({ label, action }) {
 }
 
 /**
- * Deletes the override with this label through the row's delete action and the Are-you-sure popover. UNVERIFIED on the live UI until the
- * first live run (the row action is found by its name, else the last icon of the row).
+ * Deletes the override with this label through the row's delete action and the Are-you-sure popover. Verified live 2026-12-02 (the row action is
+ * found by its name, else the last icon of the row); it re-reads the list and throws if the override is still there.
  */
 export async function deleteSlotLimit(s, label) {
   await openList(s)
@@ -91,6 +91,7 @@ export async function deleteSlotLimit(s, label) {
   await s.page.waitForTimeout(1000)
   await s.page.locator('.ant-popconfirm, [role="dialog"]').getByRole('button', { name: /^(Yes|Delete|OK)$/ }).click()
   await s.page.waitForTimeout(2500)
+  if (parseLimitRows(await s.page.evaluate(LIMIT_ROWS)).some((r) => r.label === label)) throw new Error(`Override "${label}" is still listed after delete`)
 }
 
 /** The group calendar cell for one day of the month on screen, as {day, first, second, limit}. */
@@ -102,4 +103,11 @@ export async function readCalendarDay(s, day) {
   const hit = parseCalendarDay(cells, day)
   if (!hit) throw new Error(`Day ${day} is not on the calendar for the month on screen (it may fall in next month)`)
   return hit
+}
+
+/** One date's entry from the month API body ({ "2026-12-12": [...] }). */
+export function pickDay(body, date) {
+  if (!body || typeof body !== 'object') throw new Error('The month API did not return a month')
+  if (!(date in body)) throw new Error(`No entry for ${date} in the month API response`)
+  return body[date]
 }
