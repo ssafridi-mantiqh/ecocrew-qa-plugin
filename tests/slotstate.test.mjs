@@ -101,3 +101,19 @@ test('judgeConfirm: a flow that stopped early (for example at login) is inconclu
   assert.throws(() => judgeConfirm({ flowPassed: false, failedStep: 'Assert that "Raise Request" is visible', outcome: { placed: false, notices: [] }, label: 'x' }), /did not reach the confirm step.*Raise Request.*inconclusive/i)
   assert.throws(() => judgeConfirm({ flowPassed: false, failedStep: 'Assert that "Pickup Charges applicable" is visible', outcome: { placed: false, notices: [] }, label: 'x' }), /inconclusive/i)
 })
+
+import { flowSawPlaced } from '../src/chains/slotstate.mjs'
+
+test('flowSawPlaced is true when the flow completed its wait for PICKUP REQUEST PLACED (the success screen is brief)', () => {
+  const steps = [
+    { text: 'Assert that "Pickup Charges applicable" is visible', status: 'COMPLETED' },
+    { text: 'Assert that (Optional) "PICKUP REQUEST PLACED" is visible', status: 'COMPLETED' }
+  ]
+  assert.equal(flowSawPlaced(steps), true)
+})
+
+test('flowSawPlaced is false when that optional wait was skipped or failed, or is missing', () => {
+  assert.equal(flowSawPlaced([{ text: 'Assert that (Optional) "PICKUP REQUEST PLACED" is visible', status: 'WARNED' }]), false)
+  assert.equal(flowSawPlaced([{ text: 'Assert that (Optional) "PICKUP REQUEST PLACED" is visible', status: 'SKIPPED' }]), false)
+  assert.equal(flowSawPlaced([]), false)
+})
