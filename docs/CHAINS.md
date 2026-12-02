@@ -1,0 +1,41 @@
+# Chain catalogue
+
+Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocrew-qa chains list` shows the same live.
+
+| Chain | What it checks | Modules | Needs |
+|---|---|---|---|
+| `admin-expense-dialog-requires-fields` | The Add admin expense dialog asks for its required fields | settlements | read-only, as superAdmin |
+| `city-dialog-requires-fields` | The Add City dialog asks for its required fields | cities | read-only, as superAdmin |
+| `configuration-dialog-requires-fields` | The Add configuration dialog asks for its required fields | dashboard | read-only, as superAdmin |
+| `dashboard-scoped-by-city` | Dashboard B2C totals differ between two cities | dashboard, cities, orders | read-only, as superAdmin |
+| `executive-comment-dialog-requires-fields` | The Add executive comment dialog asks for its required fields | executives | read-only, as superAdmin |
+| `executive-form-requires-fields` | The add-executive form asks for every required field | executives | read-only, as superAdmin |
+| `franchise-cannot-read-other-cities` | A franchise sub-admin cannot read another city's data by sending its warehouse ids | roles, orders, groups, warehouses, cities | read-only, as superAdmin + subAdmin, KNOWN ISSUE |
+| `group-slot-limit-blocks-order` | A group slot limit of 0 stops the order being confirmed | groups, user-app, orders | phone, changes data, as superAdmin, KNOWN ISSUE |
+| `group-slot-limit-reaches-user-app` | A group slot limit of 0 changes the slot in the User App | groups, user-app, orders | phone, changes data, as superAdmin, KNOWN ISSUE |
+| `group-slot-limit-shows-in-calendar` | A one-off group slot limit shows in the group calendar and can be removed | groups, orders | changes data, as superAdmin, KNOWN ISSUE |
+| `list-pages-basics-subadmin` | The sub-admin's allowed list pages load and behave | roles, orders, executives, groups, rate-card, payment-modes, ngos | read-only, as superAdmin + subAdmin |
+| `list-pages-basics` | Main list pages show their rows, page and search work | orders, executives, groups, rate-card, payment-modes, ngos, dashboard | read-only, as superAdmin |
+| `manager-form-requires-fields` | The add-manager form asks for its required fields | managers | read-only, as superAdmin |
+| `module-pages-smoke` | Remaining list pages load and behave (super admin) | orders, warehouses, managers, cities, settlements, payment-modes, dashboard | read-only, as superAdmin |
+| `new-executive-to-login` | A new executive appears in the list and can sign in to the Pickup App | executives, pickup-app | phone, changes data, as subAdmin |
+| `ngo-form-requires-fields` | The create-NGO form asks for its required fields | ngos | read-only, as superAdmin |
+| `payment-modes-to-user-app` | Active payment modes and visible NGOs are what the customer is offered | payment-modes, ngos, user-app | phone, read-only, as superAdmin |
+| `pickup-expense-dialog-requires-fields` | The Create pickup expense dialog asks for its required fields | settlements | read-only, as superAdmin |
+| `ratecard-category-dialog-requires-fields` | The Add rate card category dialog asks for its required fields | rate-card | read-only, as superAdmin |
+| `ratecard-price-to-order-amount` | Order value equals quantity times the rate-card price | rate-card, orders | read-only, as superAdmin |
+| `ratecard-to-pickup-app` | Rate card items are the items an executive can pick | rate-card, pickup-app | phone, read-only, as superAdmin |
+| `rbac-every-module-route` | The sub-admin reaches exactly the modules its role allows, by URL | roles, dashboard | read-only, as superAdmin + subAdmin |
+| `role-edit-takes-effect` | A role edit shows up in the sub-admin's sidebar | roles, dashboard | changes data, as superAdmin + subAdmin |
+| `role-to-visible-modules` | Role modules match the sub-admin's sidebar and hidden modules stay blocked | roles, dashboard | read-only, as superAdmin + subAdmin |
+| `stock-summary-adds-up` | Warehouse stock total equals the sum of its categories | warehouses, stock | read-only, as superAdmin |
+| `warehouse-form-requires-fields` | The add-warehouse form asks for its required fields | warehouses | read-only, as superAdmin |
+
+## Chains marked as known issues
+
+A failing check in these is reported as a known issue and does not fail the run.
+
+- `franchise-cannot-read-other-cities`: API-level city scoping is not in place yet (owner, 2026-12-02), so a franchise admin can still read other cities through the API
+- `group-slot-limit-blocks-order`: VERIFIED 2026-12-02 the app confirms a pickup for a slot with limit 0 (order placed, then cancelled by hand); owner to say whether limit 0 means no limit or limits are not enforced. WARNING: every run of this chain creates a real order that must be cancelled in the User App
+- `group-slot-limit-reaches-user-app`: OBSERVED 2026-12-02 a zero-limit Evening slot looks and behaves like any other in the User App (selectable, payout option enabled, no notice); owner to say whether the limit is enforced only when the order is confirmed
+- `group-slot-limit-shows-in-calendar`: OBSERVED 2026-12-02 the group calendar and the month limits API did not change after a one-off override (Evening, limit 5); owner to say whether overrides should show there or only apply at booking

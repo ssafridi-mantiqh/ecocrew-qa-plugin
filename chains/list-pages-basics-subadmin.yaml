@@ -1,0 +1,37 @@
+# The same basic list checks as the sub-admin, only on the pages its role allows right now (read from the role, because the sandbox role
+# is edited by others). Read-only.
+# Needs both personas (the super admin reads the role).
+id: list-pages-basics-subadmin
+title: The sub-admin's allowed list pages load and behave
+connects: [roles, orders, executives, groups, rate-card, payment-modes, ngos]
+needs:
+  personas: [superAdmin, subAdmin]
+  mutates: false
+steps:
+  - admin: subAdmin
+    do: check-list-pages
+    args:
+      allowedOnly: true
+      paths:
+        - /businesses/list-active
+        - /businesses/list-pending
+        - /businesses/list-rejected
+        - /time-slots/list-time-slots
+        - /pickup-schedule/list-pickup-schedule/Ongoing
+        - /pickup-schedule/list-pickup-schedule/Completed
+        - /pickup-schedule/list-pickup-schedule/Cancelled
+        - /business-pickup-schedule/b2b-list-pickup-schedule/Ongoing
+        - /business-pickup-schedule/b2b-list-pickup-schedule/Completed
+        - /business-pickup-schedule/b2b-list-pickup-schedule/Cancelled
+        - /master-directory/pickup-executives/list-pickup-executives
+        - /master-directory/executive-comments
+        - /master-directory/groups-pincodes
+        - /master-directory/rate-card/list-rate-card
+        - /master-directory/payment-modes/list-payment-modes
+        - /master-directory/NGOs
+        - /master-directory/configuration
+        - /master-directory/cancellation-reason/c-pickeup
+    save: problems
+  - expect: empty
+    left: problems
+    explain: A list page has a problem for the sub-admin

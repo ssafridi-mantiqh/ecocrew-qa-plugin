@@ -1,14 +1,15 @@
 /** Argument parsing and text output for `ecocrew-qa chains ...`. */
 import { MODULES, chainsForModule } from './load.mjs'
 
-const USAGE = 'Usage: ecocrew-qa chains list [--module <m>] | map | run [--module <m>] [--id <chain>] [--yes] [--resume <runId>]'
+const USAGE = 'Usage: ecocrew-qa chains list [--module <m>] | map | run [--module <m>] [--id <chain>] [--yes] [--resume <runId>] | run-all [--with-phone] [--with-changes] [--yes]'
 
 const valueOf = (argv, flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] ?? null : null)
 
 export function parseChainsArgs(argv) {
   const action = argv[1]
-  if (!['list', 'map', 'run'].includes(action)) throw new Error(USAGE)
-  return { action, module: valueOf(argv, '--module'), id: valueOf(argv, '--id'), yes: argv.includes('--yes'), resume: valueOf(argv, '--resume') }
+  if (!['list', 'map', 'run', 'run-all'].includes(action)) throw new Error(USAGE)
+  const base = { action, module: valueOf(argv, '--module'), id: valueOf(argv, '--id'), yes: argv.includes('--yes'), resume: valueOf(argv, '--resume') }
+  return action === 'run-all' ? { ...base, withPhone: argv.includes('--with-phone'), withChanges: argv.includes('--with-changes') } : base
 }
 
 /** The chains to run: by module, by id, or all. Throws a message that lists the valid names. */

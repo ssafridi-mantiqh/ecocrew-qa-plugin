@@ -7,8 +7,10 @@ const num = (s) => Number(String(s).replace(/,/g, ''))
 export function parseDashboardTotals(text) {
   const recent = /Total B2C orders\s*:\s*([\d,]+)\s*\|\s*Total orders value\s*:\s*₹\s*([\d,.]+)/.exec(text)
   const year = /Total\s+([\d,]+)\s+₹\s*([\d,.]+)/.exec(text)
-  if (!recent || !year) throw new Error('The dashboard has not finished loading (no B2C totals on the page)')
-  return { recentOrders: num(recent[1]), recentValue: num(recent[2]), yearOrders: num(year[1]), yearValue: num(year[2]) }
+  // a city with no orders in the year shows "No data" in the monthly B2C card instead of a Total row
+  const yearEmpty = /Monthly Order details\s*\|\s*B2C\s*\|\s*Refresh\s*\|\s*Select warehouse\s*\|\s*\d{4}\s*\|\s*Export\s*\|\s*No data/.test(text)
+  if (!recent || (!year && !yearEmpty)) throw new Error('The dashboard has not finished loading (no B2C totals on the page)')
+  return { recentOrders: num(recent[1]), recentValue: num(recent[2]), yearOrders: year ? num(year[1]) : 0, yearValue: year ? num(year[2]) : 0 }
 }
 
 function DASHBOARD_TEXT() { return (document.querySelector('main') || document.body).innerText.replace(/\n+/g, ' | ') }
