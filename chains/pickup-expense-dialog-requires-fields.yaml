@@ -1,0 +1,28 @@
+# All five fields marked required show a message.
+# Opens the dialog, presses its save button empty and compares the validation messages. Creates nothing: the check refuses dialogs without
+# required-field markers and fails loudly if the dialog closes after the press.
+id: pickup-expense-dialog-requires-fields
+title: The Create pickup expense dialog asks for its required fields
+connects: [settlements]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - app: expected
+    do: list
+    args:
+      items:
+        - Please select expense category
+        - Please select pickup executive
+        - Please enter pickup expense title
+        - Please enter amount
+        - Please select expense date
+    save: expected
+  - admin: superAdmin
+    do: submit-empty-dialog
+    args: { path: /settlements/list-pickup-expenses, openLabel: 'Create new expense', saveLabel: Create }
+    save: shown
+  - expect: same-items
+    left: expected
+    right: shown
+    explain: The dialog's required-field messages changed
