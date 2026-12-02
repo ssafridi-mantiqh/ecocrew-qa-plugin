@@ -66,3 +66,17 @@ test('rbacRouteSweep reports how many routes it probed and how many the role all
 test('judgeRouteSweep reports a page that did not load (timeout) instead of guessing it was blocked', () => {
   assert.deepEqual(judgeRouteSweep([{ label: 'Feeds', path: '/f' }], { '/f': 'timeout' }, []), ['DID NOT LOAD (timeout): Feeds (/f)'])
 })
+
+import { filterPathsByRole } from '../src/chains/rbac.mjs'
+
+test('filterPathsByRole keeps only the paths whose module the role allows, and reports the skipped ones', () => {
+  const routes = { 'Payment modes': '/pm', NGOs: '/ngos', Configuration: '/cfg', 'Executive comments': '/ec' }
+  const out = filterPathsByRole(['/pm', '/ngos', '/cfg', '/unknown'], routes, ['Configuration', 'Payment mode'])
+  assert.deepEqual(out.kept, ['/cfg'])
+  assert.deepEqual(out.skipped, ['/pm', '/ngos', '/unknown'])
+})
+
+test('filterPathsByRole matches labels the way the sweep does (case and spaces ignored, aliases via the sidebar label)', () => {
+  const routes = { 'Rate card': '/rc', Faqs: '/faq' }
+  assert.deepEqual(filterPathsByRole(['/rc', '/faq'], routes, ['Rate card', 'FAQs']).kept, ['/rc', '/faq'])
+})
