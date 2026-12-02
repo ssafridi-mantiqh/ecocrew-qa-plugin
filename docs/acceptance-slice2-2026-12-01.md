@@ -145,3 +145,5 @@ brief success screen already gone when read): a confirm attempt that stops early
 success screen. The chain is marked `known:` and warns that every run creates a real order that must be cancelled.
 Also seen: a sandbox deployment problem (B22) blocked all sign-ins for about an hour; an Ongoing order for the same customer that this run did not create
 (Dec 3, executive sameer, "completed by executive") suggests someone else was testing on the shared sandbox at the same time.
+
+Correction (2026-12-02, owner): the cancelled test order IS visible in Pickup cancelled; bug B23 is withdrawn. My automated check reads the list under the wrong city after a page reload (tool limitation).
