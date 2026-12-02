@@ -3,6 +3,7 @@ import { readRateCard } from '../admin/ratecard.mjs'
 import { readItemPicker } from './picker.mjs'
 import { orderValueFromRatecard, stockSum } from './orders.mjs'
 import { findOrderIds, readOcc, readStock, discoverWarehouse } from '../admin/checks.mjs'
+import { captureScopedUrls, probeCrossCity } from './isolation.mjs'
 import { readDashboardTotals } from '../admin/dashboard.mjs'
 import { readPaymentModes, readNgos } from '../admin/payments.mjs'
 import { parsePayoutOptions } from './payout.mjs'
@@ -97,5 +98,26 @@ export const VOCABULARY = {
   /** CHANGES DATA: ticks or unticks args.module on the role (args.role, else the configured sub-admin role) and saves. */
   'set-role-module': hq(async (ctx, args, { session }) => setRoleModule(session, args.role ?? ctx.config.personas.subAdmin?.role, args.module, args.checked)),
   /** The B2C dashboard totals for args.city (a city name). */
-  'read-dashboard-totals': async (ctx, args, { session }) => readDashboardTotals(session, { city: args.city })
+  'read-dashboard-totals': async (ctx, args, { session }) => readDashboardTotals(session, { city: args.city }),
+  /**
+   * Franchise isolation: the endpoints (args.endpoints, seen while args.pages load) where the sub-admin can read another city's
+   * data (args.otherCity) by sending that city's warehouse ids. Read-only GETs. Should be none.
+   */
+  'franchise-cross-city-probe': async (ctx, args) => {
+    const sub = ctx.sessions.subAdmin
+    const sup = ctx.sessions.superAdmin
+    if (!sub || !sup) throw new Error('This check needs both the sub-admin and the super admin personas')
+    const api = ctx.config.env.apiBase
+    const fetcher = (s) => ({
+      fetchText: (url) => s.page.evaluate(async (u) => {
+        try { const r = await fetch(u, { credentials: 'include' }); return { st: r.status, text: await r.text() } } catch { return { st: 0, text: '' } }
+      }, url)
+    })
+    await sub.goto('/dashboard')
+    const own = await captureScopedUrls(sub, args.pages, args.endpoints)
+    await sup.goto('/dashboard')
+    await sup.ensureCity(args.otherCity)
+    const other = await captureScopedUrls(sup, args.pages, args.endpoints)
+    return probeCrossCity({ sub: fetcher(sub), sup: fetcher(sup), own, other, endpoints: args.endpoints, api })
+  }
 }
