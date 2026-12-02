@@ -3,6 +3,7 @@ import { readRateCard } from '../admin/ratecard.mjs'
 import { readItemPicker } from './picker.mjs'
 import { orderValueFromRatecard, stockSum } from './orders.mjs'
 import { findOrderIds, readOcc, readStock, discoverWarehouse } from '../admin/checks.mjs'
+import { submitEmptyExecutiveForm } from '../admin/executive.mjs'
 import { captureScopedUrls, probeCrossCity } from './isolation.mjs'
 import { readDashboardTotals } from '../admin/dashboard.mjs'
 import { readPaymentModes, readNgos } from '../admin/payments.mjs'
@@ -119,5 +120,9 @@ export const VOCABULARY = {
     await sup.ensureCity(args.otherCity)
     const other = await captureScopedUrls(sup, args.pages, args.endpoints)
     return probeCrossCity({ sub: fetcher(sub), sup: fetcher(sup), own, other, endpoints: args.endpoints, api })
-  }
+  },
+  /** Pure: the list given in args.items (an expected value to compare against). */
+  list: async (ctx, args) => args.items,
+  /** Presses SAVE on the empty add-executive form and returns the validation messages. Creates nothing. */
+  'submit-empty-executive-form': hq(async (ctx, args, { session }) => submitEmptyExecutiveForm(session))
 }
