@@ -43,3 +43,16 @@ export function parseConfirmOutcome(root) {
   const placed = texts.includes('PICKUP REQUEST PLACED')
   return { placed, notices: placed ? [] : [...new Set(texts.filter((t) => ERROR_TEXT.test(t) && !/Instructions|preferred|Select payment|Pickup Charges|applicable/i.test(t)))] }
 }
+
+const LATE_STEP = /Pickup Charges applicable|Confirm Pickup|PICKUP REQUEST PLACED/
+
+/**
+ * What the confirm attempt means: [] when the app refused it, one problem line when it placed an order, and a thrown "inconclusive" error
+ * when the flow stopped before the confirm step (login failed, an earlier order is open, ...), which proves nothing about the limit.
+ */
+export function judgeConfirm({ flowPassed, failedStep, outcome, label }) {
+  if (outcome.placed) return [`The app accepted a pickup for ${label} although its group limit is 0: an order now exists and must be cancelled`]
+  if (flowPassed) return []
+  if (LATE_STEP.test(failedStep ?? '') && outcome.notices.length) return []
+  throw new Error(`The User App did not reach the confirm step (stopped at: ${failedStep ?? 'unknown step'}), so the result is inconclusive: nothing can be said about the limit`)
+}

@@ -5,7 +5,7 @@ import { orderValueFromRatecard, stockSum } from './orders.mjs'
 import { findOrderIds, readOcc, readStock, discoverWarehouse } from '../admin/checks.mjs'
 import { makeSlotLimitData, addSlotLimit, findSlotLimit, deleteSlotLimit, readCalendarDay, pickDay } from '../admin/slotlimits.mjs'
 import { submitEmptyForm, submitEmptyDialog } from '../admin/forms.mjs'
-import { parseSlotState, parseSlotPick, parseConfirmOutcome } from './slotstate.mjs'
+import { parseSlotState, parseSlotPick, parseConfirmOutcome, judgeConfirm } from './slotstate.mjs'
 import { checkListBasics } from './listcheck.mjs'
 import { rbacRouteSweep } from './rbac.mjs'
 import { readFileSync } from 'node:fs'
@@ -268,6 +268,6 @@ export const VOCABULARY = {
     })
     const outcome = parseConfirmOutcome(await ctx.maestro.hierarchy())
     ctx.state.values.confirmAttempt = { placed: outcome.placed, notices: outcome.notices, flowPassed: r.passed, stoppedAt: r.failedStep ?? null }
-    return outcome.placed ? [`The app accepted a pickup for ${args.slot ?? 'Evening Slot'} on day ${day} although its group limit is 0: an order now exists and must be cancelled`] : []
+    return judgeConfirm({ flowPassed: r.passed, failedStep: r.failedStep, outcome, label: `${args.slot ?? 'Evening Slot'} on day ${day}` })
   }
 }

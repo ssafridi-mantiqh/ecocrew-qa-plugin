@@ -79,3 +79,25 @@ test('the confirm-order chain ships: phone, changes data, deletes the override i
   assert.deepEqual(c.needs.phone, ['customer'])
   assert.equal(c.cleanup[0].do, 'delete-slot-limit')
 })
+
+import { judgeConfirm } from '../src/chains/slotstate.mjs'
+
+test('judgeConfirm: a placed order is a problem line', () => {
+  const out = judgeConfirm({ flowPassed: true, failedStep: null, outcome: { placed: true, notices: [] }, label: 'Evening Slot on day 04' })
+  assert.equal(out.length, 1)
+  assert.match(out[0], /accepted.*Evening Slot on day 04.*must be cancelled/)
+})
+
+test('judgeConfirm: the flow reached the end without placing an order means the app refused (no problem)', () => {
+  assert.deepEqual(judgeConfirm({ flowPassed: true, failedStep: null, outcome: { placed: false, notices: [] }, label: 'x' }), [])
+})
+
+test('judgeConfirm: stopping at the charges sheet with a notice on screen counts as a refusal', () => {
+  const failedStep = 'Assert that "Pickup Charges applicable" is visible'
+  assert.deepEqual(judgeConfirm({ flowPassed: false, failedStep, outcome: { placed: false, notices: ['Selected slot is not available'] }, label: 'x' }), [])
+})
+
+test('judgeConfirm: a flow that stopped early (for example at login) is inconclusive and throws, never a pass', () => {
+  assert.throws(() => judgeConfirm({ flowPassed: false, failedStep: 'Assert that "Raise Request" is visible', outcome: { placed: false, notices: [] }, label: 'x' }), /did not reach the confirm step.*Raise Request.*inconclusive/i)
+  assert.throws(() => judgeConfirm({ flowPassed: false, failedStep: 'Assert that "Pickup Charges applicable" is visible', outcome: { placed: false, notices: [] }, label: 'x' }), /inconclusive/i)
+})
