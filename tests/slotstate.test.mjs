@@ -42,3 +42,21 @@ test('the User App slot chain ships: it needs the phone, changes data and delete
   assert.deepEqual(c.needs.phone, ['customer'])
   assert.equal(c.cleanup[0].do, 'delete-slot-limit')
 })
+
+import { parseSlotPick } from '../src/chains/slotstate.mjs'
+
+const withButton = (enabled, extra = []) => node({}, [
+  node({ text: 'When should our pickup executive arrive?' }),
+  node({ text: 'Select Payout Option', enabled }),
+  ...extra
+])
+
+test('parseSlotPick reports whether Select Payout Option is enabled and any notice about the slot', () => {
+  assert.deepEqual(parseSlotPick(withButton('true')), { payoutEnabled: 'true', notices: [] })
+  const blocked = parseSlotPick(withButton('false', [node({ text: 'This slot is fully booked' }), node({ text: 'Knock the door' })]))
+  assert.deepEqual(blocked, { payoutEnabled: 'false', notices: ['This slot is fully booked'] })
+})
+
+test('parseSlotPick fails clearly when the schedule screen is not showing', () => {
+  assert.throws(() => parseSlotPick(node({ text: 'Home' })), /schedule screen/i)
+})
