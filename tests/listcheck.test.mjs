@@ -6,8 +6,8 @@ import { loadChains } from '../src/chains/load.mjs'
 import { VOCABULARY } from '../src/chains/vocabulary.mjs'
 
 test('pickSearchTerm takes the first word of 4+ letters from the first row, skipping numbers and money', () => {
-  assert.equal(pickSearchTerm([['1', 'Rayachoti Traders', '₹ 40', '9876543210']]), 'Rayachoti')
-  assert.equal(pickSearchTerm([['1', '', '₹ 40', '9876543210', 'sameer']]), 'sameer')
+  assert.equal(pickSearchTerm([['1', 'Rayachoti Traders', '₹ 40', '9000000002']]), 'Rayachoti')
+  assert.equal(pickSearchTerm([['1', '', '₹ 40', '9000000002', 'sameer']]), 'sameer')
   assert.equal(pickSearchTerm([['1', '12', '₹ 5']]), null)
   assert.equal(pickSearchTerm([]), null)
 })

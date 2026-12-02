@@ -45,7 +45,7 @@ function fakeSession(rowsByRead) {
 
 test('readListStatus polls rather than sleeps: rows appear on the 4th evaluation', async () => {
   const { s, slept, visited } = fakeSession((n) => (n < 4 ? [] : [rows[0]]))
-  const status = await readListStatus(s, { kind: 'Ongoing', mobile: '8190845416', slot: 'Evening' }, { intervalMs: 1, timeoutMs: 2000 })
+  const status = await readListStatus(s, { kind: 'Ongoing', mobile: '9000000001', slot: 'Evening' }, { intervalMs: 1, timeoutMs: 2000 })
   assert.equal(status, STATUS.ASSIGNED)
   assert.deepEqual(slept, [], 'no fixed waits')
   assert.deepEqual(visited, ['/pickup-schedule/list-pickup-schedule/Ongoing'])
@@ -53,7 +53,7 @@ test('readListStatus polls rather than sleeps: rows appear on the 4th evaluation
 
 test('readListStatus returns null at once for a list that loaded empty', async () => {
   const { s, reads } = fakeSession(() => ['No pickup orders found'])
-  const status = await readListStatus(s, { kind: 'Ongoing', mobile: '8190845416', slot: 'Evening' }, { intervalMs: 1, timeoutMs: 2000 })
+  const status = await readListStatus(s, { kind: 'Ongoing', mobile: '9000000001', slot: 'Evening' }, { intervalMs: 1, timeoutMs: 2000 })
   assert.equal(status, null)
   assert.equal(reads(), 1)
 })
@@ -61,7 +61,7 @@ test('readListStatus returns null at once for a list that loaded empty', async (
 test('readListStatus ignores rows for other customers', async () => {
   const other = '1 Rayachoti Trader 9848022338 2026-12-02 Tomorrow - - Rayachoti 516269 - - - Order placed View'
   const { s } = fakeSession((n) => (n < 2 ? [other] : [other, rows[3]]))
-  const status = await readListStatus(s, { kind: 'Completed', mobile: '8190845416', slot: null }, { intervalMs: 1, timeoutMs: 2000 })
+  const status = await readListStatus(s, { kind: 'Completed', mobile: '9000000001', slot: null }, { intervalMs: 1, timeoutMs: 2000 })
   assert.equal(status, STATUS.UNLOADED)
 })
 
@@ -74,7 +74,7 @@ test('readListStatus signs in again once when the session was lost', async () =>
     ensureLoggedIn: async () => { logins++ },
     goto: async () => { if (++gotos === 1) throw Object.assign(new Error('signed out'), { code: 'AUTH' }) }
   }
-  const status = await readListStatus(s, { kind: 'Ongoing', mobile: '8190845416', slot: 'Evening' }, { intervalMs: 1, timeoutMs: 2000 })
+  const status = await readListStatus(s, { kind: 'Ongoing', mobile: '9000000001', slot: 'Evening' }, { intervalMs: 1, timeoutMs: 2000 })
   assert.equal(status, STATUS.ARRIVED)
   assert.equal(logins, 1)
 })

@@ -120,7 +120,7 @@ function listSession(rows) {
   }
   return { s, clicked }
 }
-const ROWS = [[['1', 'sameer', '9876543210', 'a@b', 'Active', 'ON', 'ON', 'View Block']], [['2', 'QA-x-Executive', '9000012345', 'q@example.com', 'Active', 'ON', 'ON', 'View Block']]]
+const ROWS = [[['1', 'sameer', '9000000002', 'a@b', 'Active', 'ON', 'ON', 'View Block']], [['2', 'QA-x-Executive', '9000012345', 'q@example.com', 'Active', 'ON', 'ON', 'View Block']]]
 
 test('findExecutive looks through every page of the list and returns name, mobile and status', async () => {
   const { s } = listSession(ROWS)
