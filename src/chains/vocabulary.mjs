@@ -5,7 +5,7 @@ import { orderValueFromRatecard, stockSum } from './orders.mjs'
 import { findOrderIds, readOcc, readStock, discoverWarehouse } from '../admin/checks.mjs'
 import { makeSlotLimitData, addSlotLimit, findSlotLimit, deleteSlotLimit, readCalendarDay, pickDay } from '../admin/slotlimits.mjs'
 import { submitEmptyForm, submitEmptyDialog } from '../admin/forms.mjs'
-import { parseSlotState } from './slotstate.mjs'
+import { parseSlotState, parseSlotPick } from './slotstate.mjs'
 import { checkListBasics } from './listcheck.mjs'
 import { rbacRouteSweep } from './rbac.mjs'
 import { readFileSync } from 'node:fs'
@@ -244,11 +244,13 @@ export const VOCABULARY = {
     const r = await runMaestroFlow({
       maestroBin: ctx.maestro.bin, device: ctx.maestro.device, exec: ctx.exec,
       flow: join(fileURLToPath(new URL('../../flows/maestro/', import.meta.url)), 'user-schedule-screen.yaml'),
-      env: { PHONE: ctx.config.customer.mobile, OTP: ctx.env.ECOCREW_CUSTOMER_OTP, DAY: day },
+      env: { PHONE: ctx.config.customer.mobile, OTP: ctx.env.ECOCREW_CUSTOMER_OTP, DAY: day, PICK: String(!!args.pick), SLOT: args.slot ?? 'Evening Slot' },
       debugDir: join(ctx.runDir, 'maestro', `user-schedule-screen-${args.when ?? 'read'}`),
       secrets: ctx.secrets
     })
     if (!r.passed) throw new Error(`Phone flow user-schedule-screen stopped at: ${r.failedStep ?? 'unknown step'} (is an earlier order still open?)`)
-    return parseSlotState(await ctx.maestro.hierarchy(), args.slot ?? 'Evening Slot')
+    const root = await ctx.maestro.hierarchy()
+    const state = parseSlotState(root, args.slot ?? 'Evening Slot')
+    return args.pick ? { ...state, ...parseSlotPick(root) } : state
   }
 }
