@@ -3,6 +3,7 @@ import { readRateCard } from '../admin/ratecard.mjs'
 import { readItemPicker } from './picker.mjs'
 import { orderValueFromRatecard, stockSum } from './orders.mjs'
 import { findOrderIds, readOcc, readStock, discoverWarehouse } from '../admin/checks.mjs'
+import { submitEmptyForm } from '../admin/forms.mjs'
 import { checkListBasics } from './listcheck.mjs'
 import { rbacRouteSweep } from './rbac.mjs'
 import { readFileSync } from 'node:fs'
@@ -189,5 +190,7 @@ export const VOCABULARY = {
     for (const path of args.paths) problems.push(...(await checkListBasics(session, path, stats)))
     ctx.log?.(`List checks: ${stats.pages} pages, ${stats.withRows} with rows, ${stats.paged} had a second page, ${stats.searched} had a search box`)
     return problems
-  }
+  },
+  /** Presses the save button on the empty form at args.path (args.saveLabel, default SAVE) and returns the validation messages. Creates nothing; refuses forms without required fields. */
+  'submit-empty-form': hq(async (ctx, args, { session }) => submitEmptyForm(session, { path: args.path, saveLabel: args.saveLabel }))
 }
