@@ -56,3 +56,8 @@ export function judgeConfirm({ flowPassed, failedStep, outcome, label }) {
   if (LATE_STEP.test(failedStep ?? '') && outcome.notices.length) return []
   throw new Error(`The User App did not reach the confirm step (stopped at: ${failedStep ?? 'unknown step'}), so the result is inconclusive: nothing can be said about the limit`)
 }
+
+/** True when the flow's own wait for the (brief) PICKUP REQUEST PLACED screen completed: more reliable than reading the screen afterwards. */
+export function flowSawPlaced(steps) {
+  return (steps ?? []).some((s) => /PICKUP REQUEST PLACED/.test(s.text) && s.status === 'COMPLETED')
+}
