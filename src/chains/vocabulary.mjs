@@ -4,7 +4,7 @@ import { readItemPicker } from './picker.mjs'
 import { orderValueFromRatecard, stockSum } from './orders.mjs'
 import { findOrderIds, readOcc, readStock, discoverWarehouse } from '../admin/checks.mjs'
 import { makeSlotLimitData, addSlotLimit, findSlotLimit, deleteSlotLimit, readCalendarDay, pickDay } from '../admin/slotlimits.mjs'
-import { submitEmptyForm } from '../admin/forms.mjs'
+import { submitEmptyForm, submitEmptyDialog } from '../admin/forms.mjs'
 import { checkListBasics } from './listcheck.mjs'
 import { rbacRouteSweep } from './rbac.mjs'
 import { readFileSync } from 'node:fs'
@@ -231,5 +231,7 @@ export const VOCABULARY = {
     if (!url) throw new Error('The Groups page did not request the month limits, so the day cannot be read')
     const body = await session.page.evaluate(async (u) => { try { return await (await fetch(u, { credentials: 'include' })).json() } catch { return null } }, url)
     return pickDay(body, date)
-  }
+  },
+  /** Opens the Add dialog on args.path (button args.openLabel) and presses its save button empty (args.saveLabel, default SAVE). Returns the validation messages. Creates nothing; refuses dialogs without required fields. */
+  'submit-empty-dialog': async (ctx, args, { session }) => submitEmptyDialog(session, { path: args.path, openLabel: args.openLabel, saveLabel: args.saveLabel })
 }

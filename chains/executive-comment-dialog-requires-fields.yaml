@@ -1,0 +1,26 @@
+# All three fields marked required show a message.
+# Opens the dialog, presses its save button empty and compares the validation messages. Creates nothing: the check refuses dialogs without
+# required-field markers and fails loudly if the dialog closes after the press.
+id: executive-comment-dialog-requires-fields
+title: The Add executive comment dialog asks for its required fields
+connects: [executives]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - app: expected
+    do: list
+    args:
+      items:
+        - Please enter label
+        - Please select label color!
+        - Please enter message
+    save: expected
+  - admin: superAdmin
+    do: submit-empty-dialog
+    args: { path: /master-directory/executive-comments, openLabel: 'Add', saveLabel: SAVE }
+    save: shown
+  - expect: same-items
+    left: expected
+    right: shown
+    explain: The dialog's required-field messages changed
