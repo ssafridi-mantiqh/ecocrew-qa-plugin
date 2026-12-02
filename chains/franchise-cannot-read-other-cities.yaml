@@ -1,0 +1,22 @@
+# Franchise isolation at the API. As the Kadapa sub-admin, take the requests the admin pages send (they carry the sub-admin's own
+# warehouse ids) and resend them with another city's warehouse ids. The server must deny them or answer with the sub-admin's own data.
+# Read-only GETs; no customer data is printed or saved (only response sizes are compared).
+# OBSERVED 2026-12-02 on the sandbox: /order, /service-pincode/groups/all and /manage-limits-by-date returned the other city's data to the
+# sub-admin, byte-identical to what the super admin gets.
+id: franchise-cannot-read-other-cities
+title: A franchise sub-admin cannot read another city's data by sending its warehouse ids
+connects: [roles, orders, groups, warehouses, cities]
+needs:
+  personas: [superAdmin, subAdmin]
+  mutates: false
+steps:
+  - admin: subAdmin
+    do: franchise-cross-city-probe
+    args:
+      otherCity: Tirupati
+      pages: ["/pickup-schedule/list-pickup-schedule/Completed", "/master-directory/groups-pincodes"]
+      endpoints: ["/order", "/service-pincode/groups/all", "/manage-limits-by-date"]
+    save: leaks
+  - expect: empty
+    left: leaks
+    explain: The sub-admin can read another city's data through these endpoints

@@ -1,0 +1,24 @@
+# The dashboard's B2C totals follow the selected city. The dashboard metrics are under development (confirmed by the owner
+# 2026-12-02): today the API returns identical figures whatever warehouse or city is sent (11 of 14 analytics endpoints checked;
+# only actual-report varies). While `known` is set a mismatch is reported as a known issue; delete the `known` line when the
+# feature ships and this chain becomes a real check. Compare two cities that both have warehouses.
+id: dashboard-scoped-by-city
+known: dashboard metrics are under development, so identical figures per city are expected for now
+title: Dashboard B2C totals differ between two cities
+connects: [dashboard, cities, orders]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: read-dashboard-totals
+    args: { city: Kadapa }
+    save: kadapa
+  - admin: superAdmin
+    do: read-dashboard-totals
+    args: { city: Tirupati }
+    save: tirupati
+  - expect: differs
+    left: kadapa
+    right: tirupati
+    explain: Dashboard B2C totals are identical for Kadapa and Tirupati, so the dashboard is not scoped by city

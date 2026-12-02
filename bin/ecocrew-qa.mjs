@@ -14,6 +14,7 @@ import { executeSteps, firstUnfinished } from '../src/orchestrator.mjs'
 import { b2cSteps } from '../src/steps/b2c.mjs'
 import { finishRun } from '../src/finish.mjs'
 import { bundleFeedback } from '../src/feedback.mjs'
+import { scrubDirectory } from '../src/redact-files.mjs'
 import { loadChains } from '../src/chains/load.mjs'
 import { runChains } from '../src/chains/run.mjs'
 import { VOCABULARY } from '../src/chains/vocabulary.mjs'
@@ -101,6 +102,13 @@ async function main(argv) {
       await rt.close()
     }
   }
+  if (cmd === 'scrub-runs') {
+    const secrets = Object.entries(process.env).filter(([k]) => /^ECOCREW_.*(PASSWORD|OTP)$/.test(k)).map(([, v]) => v).filter(Boolean)
+    if (!secrets.length) { console.error('No ECOCREW_*_PASSWORD or *_OTP values are set, so there is nothing to look for (load your .env first)'); return 2 }
+    const r = scrubDirectory('runs', secrets)
+    console.log(`Removed your passwords and codes from ${r.changed} file(s) under runs/. New runs are scrubbed automatically.`)
+    return 0
+  }
   if (cmd === 'feedback') {
     const runId = argv[1]
     if (!runId) { console.error('Usage: ecocrew-qa feedback <runId>  (put your agent_feedback.json in runs/<runId>/ first)'); return 2 }
@@ -149,7 +157,7 @@ async function main(argv) {
       await rt.close()
     }
   }
-  console.error('Usage: ecocrew-qa init [--yes] | doctor | preflight | run b2c [--yes] [--resume <runId>] | chains list|map|run ... | feedback <runId>')
+  console.error('Usage: ecocrew-qa init [--yes] | doctor | preflight | run b2c [--yes] [--resume <runId>] | chains list|map|run ... | feedback <runId> | scrub-runs')
   return 2
 }
 

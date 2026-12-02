@@ -44,6 +44,12 @@ function emptyOp(left, explain) {
   return 'none found'
 }
 
+function differsOp(left, right, explain) {
+  if (left === undefined || right === undefined || left === null || right === null) throw new Error(`${explain}: a value did not load`)
+  if (JSON.stringify(left) === JSON.stringify(right)) throw new Error(`${explain}. both are ${JSON.stringify(left)}`)
+  return 'the two values differ'
+}
+
 function compare(step, vars) {
   const left = vars[step.left]
   const right = step.right !== undefined ? vars[step.right] : undefined
@@ -51,6 +57,7 @@ function compare(step, vars) {
   if (step.expect === 'subset-of') return subsetOf(left, right, step.explain)
   if (step.expect === 'equals') return equalsOp(left, right, step)
   if (step.expect === 'empty') return emptyOp(left, step.explain)
+  if (step.expect === 'differs') return differsOp(left, right, step.explain)
   return visibility(step.expect, left, step)
 }
 
@@ -66,6 +73,7 @@ export function chainToSteps(chain, vocabulary) {
     mutates,
     usesAdmin: step.admin !== undefined && !vocabulary[step.do]?.hq,
     always,
+    known: step.expect && chain.known ? chain.known : undefined,
     how: always ? step.how : undefined,
     async run(ctx) {
       if (step.expect) return { label: 'VERIFIED', detail: compare(step, vars) }
@@ -91,6 +99,8 @@ export async function runChains(ctx, chains, vocabulary) {
     const steps = chainToSteps(chain, vocabulary)
     const before = ctx.state.steps.length
     await executeSteps(steps, { ...ctx, confirm })
+    // records the product cannot remove (a chain's `leaves` note) are always reported, even when everything passed
+    if (chain.leaves && ctx.state.steps.slice(before).some((r) => r.status === 'pass' && !r.id.includes('cleanup'))) (ctx.state.leftovers ??= []).push({ chain: chain.id, step: `${chain.id}:leaves`, how: chain.leaves })
     // a cleanup step that did not pass means something may be left behind: say how a person removes it
     for (const r of ctx.state.steps.slice(before)) {
       const cleanup = steps.find((s) => s.id === r.id && s.always)

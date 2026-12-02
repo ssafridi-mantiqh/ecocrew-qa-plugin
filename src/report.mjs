@@ -24,6 +24,8 @@ export function runOutcome(state) {
   const skipped = state.steps.filter((s) => s.status === 'skip')
   const resumed = skipped.filter((s) => RESUMED.test(s.detail ?? ''))
   if (skipped.length > resumed.length) return { title: 'NOT COMPLETED (steps did not run)', exitCode: 1 }
+  const known = state.steps.filter((s) => s.status === 'known').length
+  if (known) return { title: `PASSED with ${known} known issue${known === 1 ? '' : 's'}`, exitCode: 0 }
   if (resumed.length) return { title: `PASSED (resumed: ${resumed.length} earlier step${resumed.length === 1 ? '' : 's'} not re-run)`, exitCode: 0 }
   return { title: 'PASSED', exitCode: 0 }
 }
@@ -65,10 +67,18 @@ export function renderReport(state, { secrets = [] } = {}) {
     for (const h of humanHelp(failedStep.id, state.runId)) lines.push(`- ${h}`)
     lines.push('')
   }
+  const knownSteps = state.steps.filter((s) => s.status === 'known')
+  if (knownSteps.length) {
+    lines.push('## Known issues')
+    lines.push('')
+    lines.push('Work in progress on the product side: shown for information, not counted as failures.')
+    for (const k of knownSteps) lines.push(`- ${cell(k.title)}: ${cell(k.detail)}`)
+    lines.push('')
+  }
   if (state.leftovers?.length) {
     lines.push('## Left behind')
     lines.push('')
-    lines.push('A cleanup step did not finish. Remove these by hand (records are named QA-<run>-...):')
+    lines.push('These records remain and need a person, either because the product cannot remove them or because their cleanup could not finish (records are named QA-<run>-...):')
     for (const l of state.leftovers) lines.push(`- ${l.chain} (${l.step}): ${cell(l.how)}`)
     lines.push('')
   }

@@ -42,3 +42,48 @@ Labels: VERIFIED (seen in a live run), UNIT-TESTED (only with fakes), NOT RUN.
 ## Tool defects found and fixed by live runs
 
 Network recorder durations read 0; the rate-card reader missed table page 2 and expected empty categories; the picker reader read from a scrolled list; the session could not open pages without a city selector; the role tree needs the "+ N more" chip opened; a correct block was misread as a leak; `network.json` was written before its folder existed.
+
+## Added 2026-12-02: dashboard scope chain (KNOWN: feature under development)
+
+Chain `dashboard-scoped-by-city` (new operator `differs`, new chain field `known:`) compares the dashboard's settled B2C totals for
+Kadapa and Tirupati. They are identical (recent 46 orders / ₹57,281; year 26,882 orders / ₹76,86,029). The owner confirmed on
+2026-12-02 that the dashboard metrics are under development, so this is reported as a **known issue** (does not fail the run; exit 0)
+until the `known:` line is removed from the chain.
+
+Evidence behind it (sandbox, VERIFIED): the admin sends `warehouseIds` / `cityId` correctly, but of 14 dashboard endpoints re-sent with
+Kadapa's warehouse, Tirupati's warehouse and a bogus warehouse id, 11 returned byte-identical responses
+(monthly-order-details-b2c and -b2b, weekly-pickup-analysis, get-cancelled-orders, collection-analysis, monthly-bulk-analysis,
+individual-sales-analysis, top-material-analysis, vendor-analysis, profit-reports-and-stock, pickup-expense), `actual-report` varied
+with the scope, and `slot-analysis` and `pickup-executive/monthly-report` send no scope parameter. When the dashboard work lands, remove
+`known:` and re-run: the chain then becomes a real regression check.
+
+Tool lesson: the dashboard cards fill in one after another (a first read showed 455 orders for the year, the settled page 26,882), so
+readers must wait for stable figures; `readDashboardTotals` now requires three identical reads.
+
+## Added 2026-12-02: franchise isolation (VERIFIED finding, owner to classify)
+
+Page sweep as Rayachoti-admin (15 pages): no other city or warehouse name appears anywhere, and the sub-admin never sees more rows than
+the super admin sees for Kadapa. (Two pages show fewer rows to the sub-admin: Pickup completed 6 vs 12, Configuration 3 vs 10; not checked
+whether that is load timing or HQ-only settings.)
+
+API check (chain `franchise-cannot-read-other-cities`, FAILS repeatably, read-only, no customer data printed): taking the requests the
+admin pages send as the Kadapa sub-admin and resending them with another city's warehouse ids returns that city's data:
+`/service-pincode/groups/all` (6 groups instead of its own 3), `/order` (89,124 bytes of orders instead of 69,037) and
+`/manage-limits-by-date/by-month/12`. Responses are byte-identical to what the super admin gets for the same ids; a nonexistent warehouse id
+returns an empty result. So the server filters by whatever the client sends and does not limit by the admin's own city. The admin UI itself
+only sends the sub-admin's own ids, so a franchise user would need to craft a request. `/city` also returns the full 11-city list (with ids)
+to the sub-admin. Sandbox only; the owner should say whether API-level scoping is intended or still to come (then add `known:`).
+
+Executive form (explored, nothing saved), route `/pickup-executives/add-pickExec`: Full Name, Mobile number, Email, Address,
+House no./Building name, State, Pincode, Home City, Working City (dropdown; Kadapa for the sub-admin), Fund Id (UPI ID), Identity proof
+(type + upload), Upload Profile Pic, Password; DISCARD / SAVE. No warehouse field.
+
+## Added 2026-12-02: executive chains
+
+- `executive-form-requires-fields` (read-only): VERIFIED pass. Pressing SAVE on the empty add-executive form shows exactly the 10 required-field messages and creates nothing.
+- `new-executive-to-login` (changes data): **VERIFIED pass live** (2026-12-02): the Kadapa sub-admin creates `QA-<run>-Executive` through the form, it appears in the list, it signs in to the Pickup App, and the cleanup blocks it (status becomes Inactive, action becomes Unblock). Executives cannot be deleted, so a blocked QA- record stays and the report lists it under "Left behind" (two exist now: QA-save04-Executive from debugging and QA-8916b5-Executive from the passing run; both Inactive).
+- Found while building it (OBSERVED, product): **the add-executive form silently ignores SAVE when no ID proof file is attached** (no message, no request), although the file field is not marked required. Block asks "Are you sure want to change the status? No / Yes".
+- Found while building it (tool): a create step must verify the save worked (the first run "passed" without creating anything); attach the file, wait ~2 s, then SAVE; the Block confirmation is a popover.
+- **Security finding (tool, fixed):** raw Maestro debug logs in `runs/` recorded the customer OTP and the executive and manager passwords in plain text (41 locations). The earlier "secret scan clean" statements covered reports, state and network files only. Fixed: every Maestro flow's debug folder is now scrubbed right after it runs, `ecocrew-qa scrub-runs` cleaned the 144 existing files, and a test requires every flow call to pass the secrets. The throwaway passwords of the two QA executives remain in the logs of their runs (both blocked).
+
+- Form facts: Working City is a disabled field that mirrors the header city (the tool refuses to save if it differs); ID proof is a multi-select with Adhaar card, VoterID, Driving License, Pan card, Passport; profile picture and ID upload are optional.

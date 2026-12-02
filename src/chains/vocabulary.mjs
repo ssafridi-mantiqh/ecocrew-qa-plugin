@@ -3,6 +3,9 @@ import { readRateCard } from '../admin/ratecard.mjs'
 import { readItemPicker } from './picker.mjs'
 import { orderValueFromRatecard, stockSum } from './orders.mjs'
 import { findOrderIds, readOcc, readStock, discoverWarehouse } from '../admin/checks.mjs'
+import { submitEmptyExecutiveForm, fillExecutiveForm, makeExecutiveData, writeTinyPng, findExecutive, blockExecutive } from '../admin/executive.mjs'
+import { captureScopedUrls, probeCrossCity } from './isolation.mjs'
+import { readDashboardTotals } from '../admin/dashboard.mjs'
 import { readPaymentModes, readNgos } from '../admin/payments.mjs'
 import { parsePayoutOptions } from './payout.mjs'
 import { runMaestroFlow } from '../maestro.mjs'
@@ -64,7 +67,8 @@ export const VOCABULARY = {
       maestroBin: ctx.maestro.bin, device: ctx.maestro.device, exec: ctx.exec,
       flow: join(fileURLToPath(new URL('../../flows/maestro/', import.meta.url)), 'user-payout-options.yaml'),
       env: { PHONE: ctx.config.customer.mobile, OTP: ctx.env.ECOCREW_CUSTOMER_OTP, SLOT: ctx.config.run.slot },
-      debugDir: join(ctx.runDir, 'maestro', 'user-payout-options')
+      debugDir: join(ctx.runDir, 'maestro', 'user-payout-options'),
+      secrets: ctx.secrets
     })
     if (!r.passed) throw new Error(`Phone flow user-payout-options stopped at: ${r.failedStep ?? 'unknown step'} (is an earlier order still open?)`)
     const parsed = parsePayoutOptions(await ctx.maestro.hierarchy())
@@ -94,5 +98,68 @@ export const VOCABULARY = {
   /** Pure: the total shown on the stock summary of vars[args.stock]. */
   'stock-total': async (ctx, args, { vars }) => vars[args.stock]?.total,
   /** CHANGES DATA: ticks or unticks args.module on the role (args.role, else the configured sub-admin role) and saves. */
-  'set-role-module': hq(async (ctx, args, { session }) => setRoleModule(session, args.role ?? ctx.config.personas.subAdmin?.role, args.module, args.checked))
+  'set-role-module': hq(async (ctx, args, { session }) => setRoleModule(session, args.role ?? ctx.config.personas.subAdmin?.role, args.module, args.checked)),
+  /** The B2C dashboard totals for args.city (a city name). */
+  'read-dashboard-totals': async (ctx, args, { session }) => readDashboardTotals(session, { city: args.city }),
+  /**
+   * Franchise isolation: the endpoints (args.endpoints, seen while args.pages load) where the sub-admin can read another city's
+   * data (args.otherCity) by sending that city's warehouse ids. Read-only GETs. Should be none.
+   */
+  'franchise-cross-city-probe': async (ctx, args) => {
+    const sub = ctx.sessions.subAdmin
+    const sup = ctx.sessions.superAdmin
+    if (!sub || !sup) throw new Error('This check needs both the sub-admin and the super admin personas')
+    const api = ctx.config.env.apiBase
+    const fetcher = (s) => ({
+      fetchText: (url) => s.page.evaluate(async (u) => {
+        try { const r = await fetch(u, { credentials: 'include' }); return { st: r.status, text: await r.text() } } catch { return { st: 0, text: '' } }
+      }, url)
+    })
+    await sub.goto('/dashboard')
+    const own = await captureScopedUrls(sub, args.pages, args.endpoints)
+    await sup.goto('/dashboard')
+    await sup.ensureCity(args.otherCity)
+    const other = await captureScopedUrls(sup, args.pages, args.endpoints)
+    return probeCrossCity({ sub: fetcher(sub), sup: fetcher(sup), own, other, endpoints: args.endpoints, api })
+  },
+  /** Pure: the list given in args.items (an expected value to compare against). */
+  list: async (ctx, args) => args.items,
+  /** Presses SAVE on the empty add-executive form and returns the validation messages. Creates nothing. */
+  'submit-empty-executive-form': hq(async (ctx, args, { session }) => submitEmptyExecutiveForm(session)),
+  /**
+   * CHANGES DATA: creates a QA- executive for the configured city through the add form (the header city must already be it).
+   * The password is kept in memory only and added to the secrets so it is scrubbed from every report.
+   */
+  'create-executive': async (ctx, args, { session }) => {
+    const data = makeExecutiveData(ctx.state.runId, { city: ctx.config.city.name })
+    ;(ctx.secrets ??= []).push(data.password)
+    ctx.transient = { ...(ctx.transient ?? {}), executive: data }
+    await fillExecutiveForm(session, data, { save: true, idFile: writeTinyPng() })
+    return [data.name]
+  },
+  /** Names of the created executive found in the list ([] when it is missing). */
+  'find-created-executive': async (ctx, args, { session }) => {
+    const hit = await findExecutive(session, ctx.transient.executive.mobile)
+    return hit ? [hit.name] : []
+  },
+  /** Signs the created executive in to the Pickup App; returns ['signed in'] or throws with the step that stopped. */
+  'pickup-login-as-created': async (ctx) => {
+    const e = ctx.transient.executive
+    const r = await runMaestroFlow({
+      maestroBin: ctx.maestro.bin, device: ctx.maestro.device, exec: ctx.exec,
+      flow: join(fileURLToPath(new URL('../../flows/maestro/', import.meta.url)), 'pickup-login-check.yaml'),
+      env: { PHONE: e.mobile, PASSWORD: e.password },
+      debugDir: join(ctx.runDir, 'maestro', 'pickup-login-check'),
+      secrets: ctx.secrets
+    })
+    if (!r.passed) throw new Error(`The new executive could not sign in to the Pickup App (stopped at: ${r.failedStep ?? 'unknown step'})`)
+    return ['signed in']
+  },
+  /** CLEANUP: blocks the created executive (executives cannot be deleted). Does nothing when none was created. */
+  'block-created-executive': hq(async (ctx, args, { session }) => {
+    const e = ctx.transient?.executive
+    if (!e) return ['nothing to block']
+    await blockExecutive(session, e.mobile)
+    return ['blocked']
+  })
 }
