@@ -3,7 +3,7 @@ import { readRateCard } from '../admin/ratecard.mjs'
 import { readItemPicker } from './picker.mjs'
 import { orderValueFromRatecard, stockSum } from './orders.mjs'
 import { findOrderIds, readOcc, readStock, discoverWarehouse } from '../admin/checks.mjs'
-import { submitEmptyExecutiveForm, fillExecutiveForm, makeExecutiveData, findExecutive, blockExecutive } from '../admin/executive.mjs'
+import { submitEmptyExecutiveForm, fillExecutiveForm, makeExecutiveData, writeTinyPng, findExecutive, blockExecutive } from '../admin/executive.mjs'
 import { captureScopedUrls, probeCrossCity } from './isolation.mjs'
 import { readDashboardTotals } from '../admin/dashboard.mjs'
 import { readPaymentModes, readNgos } from '../admin/payments.mjs'
@@ -67,7 +67,8 @@ export const VOCABULARY = {
       maestroBin: ctx.maestro.bin, device: ctx.maestro.device, exec: ctx.exec,
       flow: join(fileURLToPath(new URL('../../flows/maestro/', import.meta.url)), 'user-payout-options.yaml'),
       env: { PHONE: ctx.config.customer.mobile, OTP: ctx.env.ECOCREW_CUSTOMER_OTP, SLOT: ctx.config.run.slot },
-      debugDir: join(ctx.runDir, 'maestro', 'user-payout-options')
+      debugDir: join(ctx.runDir, 'maestro', 'user-payout-options'),
+      secrets: ctx.secrets
     })
     if (!r.passed) throw new Error(`Phone flow user-payout-options stopped at: ${r.failedStep ?? 'unknown step'} (is an earlier order still open?)`)
     const parsed = parsePayoutOptions(await ctx.maestro.hierarchy())
@@ -133,7 +134,7 @@ export const VOCABULARY = {
     const data = makeExecutiveData(ctx.state.runId, { city: ctx.config.city.name })
     ;(ctx.secrets ??= []).push(data.password)
     ctx.transient = { ...(ctx.transient ?? {}), executive: data }
-    await fillExecutiveForm(session, data, { save: true })
+    await fillExecutiveForm(session, data, { save: true, idFile: writeTinyPng() })
     return [data.name]
   },
   /** Names of the created executive found in the list ([] when it is missing). */
@@ -148,7 +149,8 @@ export const VOCABULARY = {
       maestroBin: ctx.maestro.bin, device: ctx.maestro.device, exec: ctx.exec,
       flow: join(fileURLToPath(new URL('../../flows/maestro/', import.meta.url)), 'pickup-login-check.yaml'),
       env: { PHONE: e.mobile, PASSWORD: e.password },
-      debugDir: join(ctx.runDir, 'maestro', 'pickup-login-check')
+      debugDir: join(ctx.runDir, 'maestro', 'pickup-login-check'),
+      secrets: ctx.secrets
     })
     if (!r.passed) throw new Error(`The new executive could not sign in to the Pickup App (stopped at: ${r.failedStep ?? 'unknown step'})`)
     return ['signed in']

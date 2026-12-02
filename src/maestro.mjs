@@ -1,3 +1,4 @@
+import { scrubDirectory } from './redact-files.mjs'
 /** Thin wrapper around the Maestro CLI: run a flow, parse what happened, read the screen tree. */
 
 const STEP_LINE = /^\s*(.*?)\.\.\. (COMPLETED|FAILED|SKIPPED)\s*$/
@@ -17,11 +18,12 @@ export function parseMaestroOutput(text) {
  * Runs one flow file. Parameters go in as `-e KEY=VALUE` arguments only and are never copied
  * into the returned result.
  */
-export async function runMaestroFlow({ maestroBin, device, flow, env = {}, debugDir, exec }) {
+export async function runMaestroFlow({ maestroBin, device, flow, env = {}, debugDir, exec, secrets = [] }) {
   const started = Date.now()
   const envArgs = Object.entries(env).flatMap(([k, v]) => ['-e', `${k}=${v}`])
   const args = ['--device', device, 'test', '--debug-output', debugDir, ...envArgs, flow]
   const { stdout, code } = await exec(maestroBin, args)
+  scrubDirectory(debugDir, secrets) // the debug output records every value typed into the phone
   const parsed = parseMaestroOutput(stdout)
   return {
     passed: code === 0 && parsed.failedStep === null,

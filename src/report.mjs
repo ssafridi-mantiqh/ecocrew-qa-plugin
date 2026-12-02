@@ -78,7 +78,7 @@ export function renderReport(state, { secrets = [] } = {}) {
   if (state.leftovers?.length) {
     lines.push('## Left behind')
     lines.push('')
-    lines.push('A cleanup step did not finish. Remove these by hand (records are named QA-<run>-...):')
+    lines.push('These records remain and need a person, either because the product cannot remove them or because their cleanup could not finish (records are named QA-<run>-...):')
     for (const l of state.leftovers) lines.push(`- ${l.chain} (${l.step}): ${cell(l.how)}`)
     lines.push('')
   }
