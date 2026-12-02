@@ -997,7 +997,7 @@
                                                   }, {
                                                     "attributes" : {
                                                       "text" : "",
-                                                      "accessibilityText" : "8190845416@upi",
+                                                      "accessibilityText" : "9000000001@upi",
                                                       "hintText" : "",
                                                       "ignoreBoundsFiltering" : "false",
                                                       "resource-id" : "com.ecocrew.app.sit.MainActivity.PickupSummary.UpiDropdown",
@@ -1014,7 +1014,7 @@
                                                     },
                                                     "children" : [ {
                                                       "attributes" : {
-                                                        "text" : "8190845416@upi",
+                                                        "text" : "9000000001@upi",
                                                         "accessibilityText" : "",
                                                         "hintText" : "",
                                                         "ignoreBoundsFiltering" : "false",

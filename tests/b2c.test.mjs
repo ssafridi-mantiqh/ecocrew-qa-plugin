@@ -29,20 +29,20 @@ test('checkCollected checks received = value + charges for Cash, and skips that 
 
 test('flowEnv builds the parameters for each app from the config and the environment', () => {
   const config = loadConfig(undefined, {})
-  config.customer.mobile = '8190845416'
-  config.executive.mobile = '9876543210'
-  config.manager.mobile = '9898987676'
+  config.customer.mobile = '9000000001'
+  config.executive.mobile = '9000000002'
+  config.manager.mobile = '9000000003'
   const env = { ECOCREW_CUSTOMER_OTP: '4321', ECOCREW_EXECUTIVE_PASSWORD: 'e-pw', ECOCREW_MANAGER_PASSWORD: 'm-pw' }
   const ctx = { config, env, state: { values: { pickupCode: '5442', unloadOtp: '2961', warehouseName: 'Sanjeev Nagar', material: 'Hard plastic', weightKg: 5 } } }
   assert.deepEqual(flowEnv(ctx, 'customer'), {
-    PHONE: '8190845416', OTP: '4321', SLOT: 'Evening', CUSTOMER_PAYOUT: 'Donation', EDGE_CASES: 'false'
+    PHONE: '9000000001', OTP: '4321', SLOT: 'Evening', CUSTOMER_PAYOUT: 'Donation', EDGE_CASES: 'false'
   })
   assert.deepEqual(flowEnv(ctx, 'executive'), {
-    PHONE: '9876543210', PASSWORD: 'e-pw', PICKUP_CODE: '5442', MATERIAL: 'Hard plastic', WEIGHT_KG: '5',
+    PHONE: '9000000002', PASSWORD: 'e-pw', PICKUP_CODE: '5442', MATERIAL: 'Hard plastic', WEIGHT_KG: '5',
     EXEC_PAYMENT: 'Cash', WAREHOUSE: 'Sanjeev Nagar', EDGE_CASES: 'false'
   })
   assert.deepEqual(flowEnv(ctx, 'manager'), {
-    PHONE: '9898987676', PASSWORD: 'm-pw', UNLOAD_OTP: '2961', WEIGHT_KG: '5', EDGE_CASES: 'false'
+    PHONE: '9000000003', PASSWORD: 'm-pw', UNLOAD_OTP: '2961', WEIGHT_KG: '5', EDGE_CASES: 'false'
   })
 })
 

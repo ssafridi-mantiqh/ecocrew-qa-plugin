@@ -26,7 +26,7 @@ test('runMaestroFlow builds the command with --device, --debug-output and -e pai
     maestroBin: '/opt/maestro',
     device: 'SER1',
     flow: 'flows/maestro/user-login.yaml',
-    env: { PHONE: '8190845416', OTP: '4321' },
+    env: { PHONE: '9000000001', OTP: '4321' },
     debugDir: '/tmp/dbg',
     exec
   })

@@ -5,9 +5,9 @@
     "userAppServer": "SIT"
   },
   "city": { "name": "Kadapa" },
-  "customer": { "mobile": "8190845416" },
-  "executive": { "mobile": "9876543210" },
-  "manager": { "mobile": "9898987676" },
+  "customer": { "mobile": "9000000001" },
+  "executive": { "mobile": "9000000002" },
+  "manager": { "mobile": "9000000003" },
   "personas": {
     "superAdmin": { "email": "" },
     "subAdmin": { "email": "", "role": "Rayachoti-admin" }
