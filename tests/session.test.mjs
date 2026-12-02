@@ -172,3 +172,40 @@ test('the signed-in marker also matches the sidebar, so pages without a city sel
   const waits = calls.filter((c) => c.startsWith('waitForSelector:'))
   assert.ok(waits.length > 0 && waits.every((w) => w.includes('aside')), JSON.stringify(waits))
 })
+
+test('sign-in is retried when the sandbox is slow: a first TimeoutError does not end the run, a third one does', async () => {
+  const { openSession } = await import('../src/admin/session.mjs')
+  const timeout = () => Object.assign(new Error('Timeout 30000ms exceeded'), { name: 'TimeoutError' })
+  const make = (failures) => {
+    let attempts = 0
+    const { browser } = fakeBrowser()
+    const ctxFn = browser.newContext
+    browser.newContext = async () => {
+      const c = await ctxFn()
+      const origNewPage = c.newPage
+      c.newPage = async () => {
+        const page = await origNewPage()
+        const origWait = page.waitForSelector
+        const origClick = page.getByRole
+        page.getByRole = (role, o) => {
+          const l = origClick(role, o)
+          if (o.name === 'Sign in') { const click = l.click; l.click = async () => { attempts++; await click(); } }
+          return l
+        }
+        page.waitForSelector = async (sel, opts) => {
+          if (/aside/.test(sel) && attempts >= 1 && attempts <= failures) throw timeout()
+          return origWait(sel, opts)
+        }
+        return page
+      }
+      return c
+    }
+    return { browser, attempts: () => attempts }
+  }
+  const ok = make(1)
+  await openSession({ persona: 'superAdmin', config: await cfg(), env: { ECOCREW_SUPERADMIN_PASSWORD: 'pw' }, browser: ok.browser })
+  assert.equal(ok.attempts(), 2)
+  const dead = make(5)
+  await assert.rejects(openSession({ persona: 'superAdmin', config: await cfg(), env: { ECOCREW_SUPERADMIN_PASSWORD: 'pw' }, browser: dead.browser }), /Timeout/)
+  assert.equal(dead.attempts(), 3)
+})

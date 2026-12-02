@@ -126,3 +126,22 @@ Add configuration (2), Add executive comment (3), Add admin expense (4), Create 
 Not checked because the dialog shows no required markers (an empty save could create a blank record): Add role, Add cancellation reason, Create
 payment mode. Not checked: the Add admin dialog (Admin users > Admins tab), FAQ category (blocked even for super admin), and forms of modules left
 out for the franchise model (drivers, eco store, outward). Successful create/edit of these dialogs is not covered.
+
+## Added 2026-12-02 (late): User App slot check (VERIFIED live, open question for the owner)
+
+Chain `group-slot-limit-reaches-user-app` (needs the phone, changes data, cleans up; ran live twice, no leftovers): with a one-off override of limit 0 on the
+Evening slot two days ahead, the User App schedule screen shows that slot exactly as before (screenshots compared, state attributes identical), tapping it
+still enables 'Select Payout Option', and no notice appears. The admin form accepts a limit of 0. Not tested: whether Confirm Pickup is refused (it would
+create an order that has to be cancelled). The chain is marked `known:` until the owner says how limits are meant to behave (bugs B19 and B21).
+
+## Added 2026-12-02 (evening): confirm-order check on a zero-limit slot (VERIFIED, with a correction)
+
+Chain `group-slot-limit-blocks-order`: with the one-off override (Evening, limit 0, two days ahead, group Sanjeev Nagar) the User App **accepted** the
+pickup: the flow's own wait for "PICKUP REQUEST PLACED" completed and a push "New order: Shahid - 04 December - Evening Slot" arrived (bug B21). The
+test order was cancelled in the app (Cancel Pickup > reason "Change of plans" > Confirm) and the app showed Raise Request again; the admin's Cancelled
+list showed nothing (B23, to be rechecked). The override was deleted by the chain (Manage by date list empty).
+Correction found on the way: my first versions of the chain reported "refused" twice for wrong reasons (a login that failed before the confirm step, then the
+brief success screen already gone when read): a confirm attempt that stops early is now "inconclusive", and the verdict uses the flow's own record of the
+success screen. The chain is marked `known:` and warns that every run creates a real order that must be cancelled.
+Also seen: a sandbox deployment problem (B22) blocked all sign-ins for about an hour; an Ongoing order for the same customer that this run did not create
+(Dec 3, executive sameer, "completed by executive") suggests someone else was testing on the shared sandbox at the same time.
