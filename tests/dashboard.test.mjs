@@ -63,3 +63,19 @@ test('readDashboardTotals waits until the figures stop changing (the cards fill 
   const out = await readDashboardTotals(s, { city: 'Kadapa', timeoutMs: 5000, intervalMs: 1, stableReads: 3 })
   assert.equal(out.yearOrders, 26882, 'the half-loaded figures must not be returned')
 })
+
+const EMPTY = 'View orders map | View service map | Recent Performance (Last 7 days) | B2C | Refresh | Select warehouse | Export | Total B2C orders : 0 | Total orders value : ₹ 0 | No data | B2B | Refresh | Export | Total B2B orders : 0 | Total orders value : ₹ 0 | No data | Monthly Order details | B2C | Refresh | Select warehouse | 2026 | Export | No data | B2B | Refresh | 2026 | Export | No data'
+
+test('parseDashboardTotals reads a city with no orders: zero everywhere when the page says No data', () => {
+  assert.deepEqual(parseDashboardTotals(EMPTY), { recentOrders: 0, recentValue: 0, yearOrders: 0, yearValue: 0 })
+})
+
+test('parseDashboardTotals still waits (throws) when the yearly card has neither a Total row nor No data yet', () => {
+  const loading = 'Recent Performance (Last 7 days) | B2C | Refresh | Total B2C orders : 14 | Total orders value : ₹ 1,392.00 | Day | Monthly Order details | B2C | Refresh | Select warehouse | 2026 | Export'
+  assert.throws(() => parseDashboardTotals(loading), /has not finished loading/i)
+})
+
+test('a city with only the last-7-days figures and an empty year reads as year zero', () => {
+  const t = 'Total B2C orders : 14 | Total orders value : ₹ 1,392.00 | Day | Monthly Order details | B2C | Refresh | Select warehouse | 2026 | Export | No data | B2B | Refresh'
+  assert.deepEqual(parseDashboardTotals(t), { recentOrders: 14, recentValue: 1392, yearOrders: 0, yearValue: 0 })
+})
