@@ -63,7 +63,7 @@ export async function openSession({ persona, config, env = process.env, browser 
   const net = config.run?.network?.enabled === false ? null : createNetRecorder({ persona, apiBase: config.env.apiBase })
   net?.attach(context, page)
 
-  async function signIn() {
+  async function signInOnce() {
     const password = env[passwordVar]
     if (!email) throw new Error(`personas.${persona}.email is not set in the config`)
     if (!password) throw new Error(`${passwordVar} is not set`)
@@ -75,6 +75,17 @@ export async function openSession({ persona, config, env = process.env, browser 
     // The URL changes before the session is stored; wait for the app shell (header city selector)
     // so a following page load does not land back on sign-in.
     await page.waitForSelector(APP_SHELL, { timeout: 30000 })
+  }
+
+  // the sandbox is sometimes slow (OBSERVED: sign-in pages timing out at 30 s): try up to three times before giving up
+  async function signIn() {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await signInOnce()
+      } catch (err) {
+        if (err.name !== 'TimeoutError' || attempt >= 3) throw err
+      }
+    }
   }
 
   const session = {

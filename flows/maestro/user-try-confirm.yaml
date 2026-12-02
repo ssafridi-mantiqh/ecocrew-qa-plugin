@@ -1,0 +1,64 @@
+# User App: TRY to raise a pickup request for a given day and slot, and stop on whatever the app shows (no assertion that it was placed).
+# Params: PHONE, OTP, DAY (two-digit day of the month), SLOT (for example Evening Slot). CREATES AN ORDER if the app accepts it: cancel it afterwards.
+appId: com.ecocrew.app.sit
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- runFlow:
+    when:
+      visible: "WELCOME TO ECOCREW"
+    commands:
+      - tapOn: "Server Switch"
+      - tapOn: "SIT Server"
+      - tapOn: "Enter Mobile Number"
+      - inputText: ${PHONE}
+      - tapOn: "Continue"
+      - assertVisible: "Enter verification code"
+      - inputText: ${OTP}
+- extendedWaitUntil:
+    visible: "Explore Ecocrew"
+    timeout: 8000
+    optional: true
+- runFlow:
+    when:
+      visible: "Explore Ecocrew"
+    commands:
+      - tapOn: "Skip"
+# "Raise Request" only exists when no earlier order is waiting for tip and rating.
+- extendedWaitUntil:
+    visible: "Raise Request"
+    timeout: 30000
+- takeScreenshot: s1-home
+- tapOn: "Raise Request"
+- tapOn: "Open Camera"
+- runFlow:
+    when:
+      visible: "GOT IT"
+    commands:
+      - tapOn: "GOT IT"
+- tapOn:
+    point: "50%,91%"
+- extendedWaitUntil:
+    visible: "Add Pickup Address"
+    timeout: 15000
+- takeScreenshot: s2-photo-added
+- tapOn: "Add Pickup Address"
+- assertVisible: "When should our pickup executive arrive?"
+- tapOn: "${DAY}"
+- tapOn: ".*${SLOT}.*"
+- takeScreenshot: s3-schedule
+- tapOn: "Select Payout Option"
+- assertVisible: "Select payment acceptance mode"
+- takeScreenshot: s4-payout
+- tapOn: "Confirm Pickup"
+- assertVisible: "Pickup Charges applicable"
+- takeScreenshot: s5-charges-sheet
+- tapOn:
+    point: "6%,87%"
+- tapOn: "Confirm Pickup"
+- extendedWaitUntil:
+    visible: "PICKUP REQUEST PLACED"
+    timeout: 30000
+- takeScreenshot: s6-placed

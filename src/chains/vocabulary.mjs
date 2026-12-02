@@ -5,6 +5,7 @@ import { orderValueFromRatecard, stockSum } from './orders.mjs'
 import { findOrderIds, readOcc, readStock, discoverWarehouse } from '../admin/checks.mjs'
 import { makeSlotLimitData, addSlotLimit, findSlotLimit, deleteSlotLimit, readCalendarDay, pickDay } from '../admin/slotlimits.mjs'
 import { submitEmptyForm, submitEmptyDialog } from '../admin/forms.mjs'
+import { parseSlotState, parseSlotPick, parseConfirmOutcome, judgeConfirm, flowSawPlaced } from './slotstate.mjs'
 import { checkListBasics } from './listcheck.mjs'
 import { rbacRouteSweep } from './rbac.mjs'
 import { readFileSync } from 'node:fs'
@@ -196,7 +197,7 @@ export const VOCABULARY = {
   'submit-empty-form': hq(async (ctx, args, { session }) => submitEmptyForm(session, { path: args.path, saveLabel: args.saveLabel })),
   /** CHANGES DATA: adds a QA- override ten days ahead (Evening, limit 5) for args.group and remembers it for cleanup. Returns its label. */
   'add-slot-limit': async (ctx, args, { session }) => {
-    const data = makeSlotLimitData(ctx.state.runId, { group: args.group })
+    const data = makeSlotLimitData(ctx.state.runId, { group: args.group, daysAhead: args.daysAhead, limit: args.limit })
     ctx.transient = { ...(ctx.transient ?? {}), slotLimit: data }
     await addSlotLimit(session, data)
     return [data.label]
@@ -233,5 +234,42 @@ export const VOCABULARY = {
     return pickDay(body, date)
   },
   /** Opens the Add dialog on args.path (button args.openLabel) and presses its save button empty (args.saveLabel, default SAVE). Returns the validation messages. Creates nothing; refuses dialogs without required fields. */
-  'submit-empty-dialog': async (ctx, args, { session }) => submitEmptyDialog(session, { path: args.path, openLabel: args.openLabel, saveLabel: args.saveLabel })
+  'submit-empty-dialog': async (ctx, args, { session }) => submitEmptyDialog(session, { path: args.path, openLabel: args.openLabel, saveLabel: args.saveLabel }),
+  /**
+   * The Evening slot's state on the User App schedule screen for the day args.daysAhead from now: runs the schedule flow (nothing is
+   * confirmed, no order is created) and reads the slot button's state from the hierarchy. The customer must have no open order.
+   */
+  'read-slot-state': async (ctx, args) => {
+    const day = makeSlotLimitData(ctx.state.runId, { group: 'x', daysAhead: args.daysAhead }).date.slice(8, 10)
+    const r = await runMaestroFlow({
+      maestroBin: ctx.maestro.bin, device: ctx.maestro.device, exec: ctx.exec,
+      flow: join(fileURLToPath(new URL('../../flows/maestro/', import.meta.url)), 'user-schedule-screen.yaml'),
+      env: { PHONE: ctx.config.customer.mobile, OTP: ctx.env.ECOCREW_CUSTOMER_OTP, DAY: day, PICK: String(!!args.pick), SLOT: args.slot ?? 'Evening Slot' },
+      debugDir: join(ctx.runDir, 'maestro', `user-schedule-screen-${args.when ?? 'read'}`),
+      secrets: ctx.secrets
+    })
+    if (!r.passed) throw new Error(`Phone flow user-schedule-screen stopped at: ${r.failedStep ?? 'unknown step'} (is an earlier order still open?)`)
+    const root = await ctx.maestro.hierarchy()
+    const state = parseSlotState(root, args.slot ?? 'Evening Slot')
+    return args.pick ? { ...state, ...parseSlotPick(root) } : state
+  },
+  /**
+   * CREATES AN ORDER IF THE APP ACCEPTS IT. Tries to confirm a pickup for the day args.daysAhead and slot args.slot in the User App and
+   * returns [] when the app refused it, or one problem line when it was placed (the order then has to be cancelled by hand).
+   */
+  'try-confirm-pickup': async (ctx, args) => {
+    const day = makeSlotLimitData(ctx.state.runId, { group: 'x', daysAhead: args.daysAhead }).date.slice(8, 10)
+    const r = await runMaestroFlow({
+      maestroBin: ctx.maestro.bin, device: ctx.maestro.device, exec: ctx.exec,
+      flow: join(fileURLToPath(new URL('../../flows/maestro/', import.meta.url)), 'user-try-confirm.yaml'),
+      env: { PHONE: ctx.config.customer.mobile, OTP: ctx.env.ECOCREW_CUSTOMER_OTP, DAY: day, SLOT: args.slot ?? 'Evening Slot' },
+      debugDir: join(ctx.runDir, 'maestro', 'user-try-confirm'),
+      secrets: ctx.secrets
+    })
+    const seen = parseConfirmOutcome(await ctx.maestro.hierarchy())
+    // the success screen is brief: trust the flow's own wait for it over a screen read afterwards
+    const outcome = { ...seen, placed: seen.placed || flowSawPlaced(r.steps) }
+    ctx.state.values.confirmAttempt = { placed: outcome.placed, notices: outcome.notices, flowPassed: r.passed, stoppedAt: r.failedStep ?? null }
+    return judgeConfirm({ flowPassed: r.passed, failedStep: r.failedStep, outcome, label: `${args.slot ?? 'Evening Slot'} on day ${day}` })
+  }
 }

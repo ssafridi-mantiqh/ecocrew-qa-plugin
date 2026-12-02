@@ -1,0 +1,35 @@
+# CHANGES DATA (temporarily): a one-off group slot limit of 0 for the Evening slot two days ahead must change that slot on the User App's
+# schedule screen (it should stop looking bookable) or stop the customer from continuing. Reads the slot's state and what happens when the
+# slot is tapped, before and after, compares, then deletes the override. OBSERVED 2026-12-02: with limit 0 the slot looks identical.
+# Needs the phone; the customer must have no open order. Nothing is confirmed in the app, so no order is created.
+# Verified live 2026-12-02: the admin form accepts a limit of 0, and the app still lets the customer pick the slot and reach the payout step.
+# NOT TESTED: whether confirming the order is refused (that would create and then have to cancel a real order).
+id: group-slot-limit-reaches-user-app
+known: OBSERVED 2026-12-02 a zero-limit Evening slot looks and behaves like any other in the User App (selectable, payout option enabled, no notice); owner to say whether the limit is enforced only when the order is confirmed
+title: A group slot limit of 0 changes the slot in the User App
+connects: [groups, user-app, orders]
+needs:
+  personas: [superAdmin]
+  phone: [customer]
+  mutates: true
+steps:
+  - app: user
+    do: read-slot-state
+    args: { daysAhead: 2, slot: Evening Slot, when: before, pick: true }
+    save: before
+  - admin: superAdmin
+    do: add-slot-limit
+    args: { group: Sanjeev Nagar, daysAhead: 2, limit: 0 }
+    save: created
+  - app: user
+    do: read-slot-state
+    args: { daysAhead: 2, slot: Evening Slot, when: after, pick: true }
+    save: after
+  - expect: differs
+    left: before
+    right: after
+    explain: The Evening slot looks the same in the User App after its limit was set to 0
+cleanup:
+  - admin: superAdmin
+    do: delete-slot-limit
+    how: Open Master directory > Groups / Pincodes > Add/Manage by date, find the override labelled QA-<run>-limit and delete it
