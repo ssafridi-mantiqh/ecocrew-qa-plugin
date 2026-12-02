@@ -87,3 +87,15 @@ House no./Building name, State, Pincode, Home City, Working City (dropdown; Kada
 - **Security finding (tool, fixed):** raw Maestro debug logs in `runs/` recorded the customer OTP and the executive and manager passwords in plain text (41 locations). The earlier "secret scan clean" statements covered reports, state and network files only. Fixed: every Maestro flow's debug folder is now scrubbed right after it runs, `ecocrew-qa scrub-runs` cleaned the 144 existing files, and a test requires every flow call to pass the secrets. The throwaway passwords of the two QA executives remain in the logs of their runs (both blocked).
 
 - Form facts: Working City is a disabled field that mirrors the header city (the tool refuses to save if it differs); ID proof is a multi-select with Adhaar card, VoterID, Driving License, Pan card, Passport; profile picture and ID upload are optional.
+
+## Added 2026-12-02 (evening): cross-check of the Antigravity description, and the gaps it exposed
+
+Claims that were not true of the plugin when checked, and what was done:
+- "`--url ...` works on any deployed URL": there was no flag. Added `--url <admin> --api <api>` (both required, applied per run only).
+- "Data-changing tests are blocked on production URLs by default": there was no guard. Added one (`src/safety.mjs`): a run or chain that changes data refuses any host without a whole word sandbox/staging/stage/test/dev/qa/uat/preview/localhost unless `--allow-production-writes` is given. Unparseable urls count as production.
+- "Checks every module's route access": only two URLs were probed. New chain `rbac-every-module-route` probes every sidebar module as the sub-admin: **45 routes (20 allowed, 25 blocked), 0 mismatches** (VERIFIED live).
+- "T1 checks: search, filters, pagination": none existed. New chain `list-pages-basics`: **15 list pages, 13 with rows, 7 with a search box, 1 with a second page, 0 problems** (VERIFIED live). Filters and per-module CRUD are still not covered.
+- "T0/T1 tiers": not a concept in the tool; the read-only chains are the T0 equivalent, `list-pages-basics` the T1 beginning.
+- Not verifiable from our work: the descriptions of the Warehouse App (dismantling, selling to recyclers), the role names "City Ops" and "City Finance", and "PR preview URL" support.
+
+Still true as written: isolated per-persona browser sessions, web-only runs without a phone (chains that need none), QA-<runId>- naming for created records (executive only so far), network and console findings in every report.

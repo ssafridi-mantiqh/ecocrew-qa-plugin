@@ -3,6 +3,9 @@ import { readRateCard } from '../admin/ratecard.mjs'
 import { readItemPicker } from './picker.mjs'
 import { orderValueFromRatecard, stockSum } from './orders.mjs'
 import { findOrderIds, readOcc, readStock, discoverWarehouse } from '../admin/checks.mjs'
+import { checkListBasics } from './listcheck.mjs'
+import { rbacRouteSweep } from './rbac.mjs'
+import { readFileSync } from 'node:fs'
 import { submitEmptyExecutiveForm, fillExecutiveForm, makeExecutiveData, writeTinyPng, findExecutive, blockExecutive } from '../admin/executive.mjs'
 import { captureScopedUrls, probeCrossCity } from './isolation.mjs'
 import { readDashboardTotals } from '../admin/dashboard.mjs'
@@ -161,5 +164,30 @@ export const VOCABULARY = {
     if (!e) return ['nothing to block']
     await blockExecutive(session, e.mobile)
     return ['blocked']
-  })
+  }),
+  /**
+   * Every sidebar module the super admin sees is opened by URL as the sub-admin and compared with what the sub-admin's role allows.
+   * Returns the mismatches (should be none). Routes come from data/routes.json.
+   */
+  'rbac-route-sweep': hq(async (ctx, args) => {
+    const sup = ctx.sessions.superAdmin
+    const sub = ctx.sessions.subAdmin
+    if (!sup || !sub) throw new Error('This check needs both the super admin and the sub-admin personas')
+    const routes = JSON.parse(readFileSync(fileURLToPath(new URL('../../data/routes.json', import.meta.url)), 'utf8')).routes
+    return rbacRouteSweep({
+      routes,
+      readUniverse: async () => { await sup.goto('/dashboard'); return readSidebar(sup) },
+      readAllowed: async () => expectedSidebar(await readRoleModules(sup, args.role ?? ctx.config.personas.subAdmin?.role)),
+      probe: (path) => probeUrl(sub, path),
+      log: (m) => ctx.log?.(m)
+    })
+  }),
+  /** Basic list checks (table or empty state, page 2 differs, search finds an existing value) on each of args.paths. Returns the problems. */
+  'check-list-pages': async (ctx, args, { session }) => {
+    const problems = []
+    const stats = { pages: 0, withRows: 0, paged: 0, searched: 0 }
+    for (const path of args.paths) problems.push(...(await checkListBasics(session, path, stats)))
+    ctx.log?.(`List checks: ${stats.pages} pages, ${stats.withRows} with rows, ${stats.paged} had a second page, ${stats.searched} had a search box`)
+    return problems
+  }
 }

@@ -15,6 +15,7 @@ import { b2cSteps } from '../src/steps/b2c.mjs'
 import { finishRun } from '../src/finish.mjs'
 import { bundleFeedback } from '../src/feedback.mjs'
 import { scrubDirectory } from '../src/redact-files.mjs'
+import { applyOverrides, assertDataChangesAllowed } from '../src/safety.mjs'
 import { loadChains } from '../src/chains/load.mjs'
 import { runChains } from '../src/chains/run.mjs'
 import { VOCABULARY } from '../src/chains/vocabulary.mjs'
@@ -31,7 +32,9 @@ function loadEnvFile() {
 async function main(argv) {
   const [cmd] = argv
   loadEnvFile()
-  const config = loadConfig(existsSync(CONFIG_PATH) ? CONFIG_PATH : undefined)
+  let config = loadConfig(existsSync(CONFIG_PATH) ? CONFIG_PATH : undefined)
+  try { config = applyOverrides(config, argv) } catch (err) { console.error(err.message); return 2 }
+  const allowProduction = argv.includes('--allow-production-writes')
   if (cmd === 'init') {
     const yes = argv.includes('--yes')
     const rl = createInterface({ input: process.stdin, output: process.stdout })
@@ -47,6 +50,7 @@ async function main(argv) {
   }
   if (cmd === 'run') {
     if (argv[1] !== 'b2c') { console.error('Usage: ecocrew-qa run b2c [--yes] [--resume <runId>]'); return 2 }
+    try { assertDataChangesAllowed(config, { changesData: true, allowProduction }) } catch (err) { console.error(err.message); return 2 }
     const yes = argv.includes('--yes')
     const resumeId = argv.includes('--resume') ? argv[argv.indexOf('--resume') + 1] : null
     const state = createRunState(config)
@@ -87,6 +91,7 @@ async function main(argv) {
       console.error(err.message)
       return 2
     }
+    try { assertDataChangesAllowed(config, { changesData: chains.some((c) => c.needs?.mutates), allowProduction }) } catch (err) { console.error(err.message); return 2 }
     const state = createRunState(config)
     const runDir = join('runs', state.runId)
     const secrets = Object.entries(process.env).filter(([k]) => /^ECOCREW_.*(PASSWORD|OTP)$/.test(k)).map(([, v]) => v).filter(Boolean)

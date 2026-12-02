@@ -1,0 +1,32 @@
+# Basic checks on the main list pages as super admin: each shows a table or an empty state, page 2 differs from page 1 when there is
+# one, and searching a word from the first row finds it. A missing search box or a single page is not a problem. Read-only.
+id: list-pages-basics
+title: Main list pages show their rows, page and search work
+connects: [orders, executives, groups, rate-card, payment-modes, ngos, dashboard]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-list-pages
+    args:
+      paths:
+        - /businesses/list-active
+        - /businesses/list-pending
+        - /businesses/list-rejected
+        - /users/list-users
+        - /time-slots/list-time-slots
+        - /pickup-schedule/list-pickup-schedule/Ongoing
+        - /pickup-schedule/list-pickup-schedule/Completed
+        - /pickup-schedule/list-pickup-schedule/Cancelled
+        - /business-pickup-schedule/b2b-list-pickup-schedule/Completed
+        - /master-directory/pickup-executives/list-pickup-executives
+        - /master-directory/executive-comments
+        - /master-directory/groups-pincodes
+        - /master-directory/rate-card/list-rate-card
+        - /master-directory/payment-modes/list-payment-modes
+        - /master-directory/NGOs
+    save: problems
+  - expect: empty
+    left: problems
+    explain: A main list page has a problem
