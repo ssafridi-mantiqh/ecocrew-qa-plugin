@@ -1,0 +1,32 @@
+# CHANGES DATA (temporarily): a one-off group slot limit of 0 for the Evening slot two days ahead must change that slot on the User App's
+# schedule screen (it should stop looking bookable). Reads the slot button's state before and after, compares, then deletes the override.
+# Needs the phone; the customer must have no open order. Nothing is confirmed in the app, so no order is created.
+# UNVERIFIED until a live run: how the app marks a full slot (the chain only requires that its state changes), and whether the form accepts 0.
+id: group-slot-limit-reaches-user-app
+title: A group slot limit of 0 changes the slot in the User App
+connects: [groups, user-app, orders]
+needs:
+  personas: [superAdmin]
+  phone: [customer]
+  mutates: true
+steps:
+  - app: user
+    do: read-slot-state
+    args: { daysAhead: 2, slot: Evening Slot, when: before }
+    save: before
+  - admin: superAdmin
+    do: add-slot-limit
+    args: { group: Sanjeev Nagar, daysAhead: 2, limit: 0 }
+    save: created
+  - app: user
+    do: read-slot-state
+    args: { daysAhead: 2, slot: Evening Slot, when: after }
+    save: after
+  - expect: differs
+    left: before
+    right: after
+    explain: The Evening slot looks the same in the User App after its limit was set to 0
+cleanup:
+  - admin: superAdmin
+    do: delete-slot-limit
+    how: Open Master directory > Groups / Pincodes > Add/Manage by date, find the override labelled QA-<run>-limit and delete it
