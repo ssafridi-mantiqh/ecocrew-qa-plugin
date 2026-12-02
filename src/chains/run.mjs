@@ -44,6 +44,12 @@ function emptyOp(left, explain) {
   return 'none found'
 }
 
+function differsOp(left, right, explain) {
+  if (left === undefined || right === undefined || left === null || right === null) throw new Error(`${explain}: a value did not load`)
+  if (JSON.stringify(left) === JSON.stringify(right)) throw new Error(`${explain}. both are ${JSON.stringify(left)}`)
+  return 'the two values differ'
+}
+
 function compare(step, vars) {
   const left = vars[step.left]
   const right = step.right !== undefined ? vars[step.right] : undefined
@@ -51,6 +57,7 @@ function compare(step, vars) {
   if (step.expect === 'subset-of') return subsetOf(left, right, step.explain)
   if (step.expect === 'equals') return equalsOp(left, right, step)
   if (step.expect === 'empty') return emptyOp(left, step.explain)
+  if (step.expect === 'differs') return differsOp(left, right, step.explain)
   return visibility(step.expect, left, step)
 }
 

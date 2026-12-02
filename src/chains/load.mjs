@@ -8,7 +8,7 @@ export const MODULES = [
   'ngos', 'orders', 'stock', 'dashboard', 'settlements', 'user-app', 'pickup-app', 'warehouse-app'
 ]
 
-export const EXPECT_OPERATORS = ['same-items', 'equals', 'subset-of', 'visible', 'not-visible', 'empty']
+export const EXPECT_OPERATORS = ['same-items', 'equals', 'subset-of', 'visible', 'not-visible', 'empty', 'differs']
 
 const verbsOf = (vocabulary) => (Array.isArray(vocabulary) ? vocabulary : Object.keys(vocabulary))
 
