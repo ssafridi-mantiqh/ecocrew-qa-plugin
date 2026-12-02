@@ -37,7 +37,7 @@ test('readRoleModules opens the edit dialog, opens the module list, reads the tr
     goto: async () => {},
     page: {
       waitForSelector: async () => {}, waitForTimeout: async () => {},
-      locator: () => ({ first: () => dialog }),
+      locator: () => ({ count: async () => 0, first: () => dialog }),
       getByRole: (_r, { name }) => ({ click: async () => clicked.push(`button:${name}`) }),
       keyboard: { press: async (k) => keys.push(k) },
       evaluate: async (fn, arg) => {
@@ -56,7 +56,7 @@ test('readRoleModules opens the edit dialog, opens the module list, reads the tr
 })
 
 test('readRoleModules names the role when it does not exist on any page', async () => {
-  const s = { goto: async () => {}, page: { waitForSelector: async () => {}, waitForTimeout: async () => {}, evaluate: async (fn) => false } }
+  const s = { goto: async () => {}, page: { waitForSelector: async () => {}, waitForTimeout: async () => {}, locator: () => ({ count: async () => 0 }), evaluate: async (fn) => false } }
   await assert.rejects(readRoleModules(s, 'No-such-role'), /Role "No-such-role" was not found/)
 })
 
@@ -131,7 +131,7 @@ function fakeRoleSession({ toggle = true, hasSave = true } = {}) {
     goto: async () => {},
     page: {
       waitForSelector: async () => {}, waitForTimeout: async () => {},
-      locator: () => ({ first: () => dialog }),
+      locator: () => ({ count: async () => 0, first: () => dialog }),
       getByRole: (_r, { name }) => ({ click: async () => { log.push(`button:${name}`) } }),
       keyboard: { press: async (k) => log.push(`key:${k}`) },
       evaluate: async (fn, arg) => {
@@ -197,4 +197,45 @@ test('probeUrl retries once when the page load times out, and returns "timeout" 
   assert.equal(calls, 2)
   const dead = { goto: async () => { throw timeout() }, page: { url: () => 'x', waitForTimeout: async () => {}, evaluate: async () => '' } }
   assert.equal(await probeUrl(dead, '/p'), 'timeout')
+})
+
+test('opening a role waits for a slow-loading roles table instead of giving up on the first empty read', async () => {
+  let looks = 0
+  const dialog = { waitFor: async () => {}, getByText: () => ({ count: async () => 1, first: () => ({ click: async () => {} }) }) }
+  const s = {
+    goto: async () => {},
+    page: {
+      waitForSelector: async () => {}, waitForTimeout: async () => {}, keyboard: { press: async () => {} },
+      locator: () => ({ count: async () => 0, first: () => dialog }),
+      evaluate: async (fn, arg) => {
+        if (fn.name === 'CLICK_EDIT') { looks++; return looks >= 4 }
+        if (fn.name === 'CLICK_NEXT') return false
+        if (fn.name === 'TREE_ROWS') return [{ name: 'Dashboard', checked: true, disabled: false }]
+        return null
+      }
+    }
+  }
+  const out = await readRoleModules(s, 'Rayachoti-admin')
+  assert.deepEqual(out.granted, ['Dashboard'])
+  assert.ok(looks >= 4)
+})
+
+test('opening a role types its name into the Roles search box when there is one, so it is found whichever page it would be on', async () => {
+  const log = []
+  const dialog = { waitFor: async () => {}, getByText: () => ({ count: async () => 1, first: () => ({ click: async () => {} }) }) }
+  const s = {
+    goto: async () => {},
+    page: {
+      waitForSelector: async () => {}, waitForTimeout: async () => {}, keyboard: { press: async (k) => log.push(`key:${k}`) },
+      locator: (sel) => (/search/i.test(sel) ? { count: async () => 1, first: () => ({ fill: async (v) => log.push(`search:${v}`) }) } : { count: async () => 0, first: () => dialog }),
+      evaluate: async (fn) => {
+        if (fn.name === 'CLICK_EDIT') { log.push('edit'); return log.includes('search:Rayachoti-admin') }
+        if (fn.name === 'TREE_ROWS') return [{ name: 'Dashboard', checked: true, disabled: false }]
+        return false
+      }
+    }
+  }
+  const out = await readRoleModules(s, 'Rayachoti-admin')
+  assert.deepEqual(out.granted, ['Dashboard'])
+  assert.ok(log.indexOf('search:Rayachoti-admin') < log.indexOf('edit'), 'the search must happen before the row is looked up')
 })

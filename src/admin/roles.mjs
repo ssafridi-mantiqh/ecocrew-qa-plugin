@@ -95,13 +95,23 @@ async function openRoleTree(s, role) {
   await s.goto('/admin-users')
   await s.page.waitForSelector('main tbody tr', { timeout: 30000 })
   await s.page.waitForTimeout(1500)
+  // the Roles tab has a Search box: use it so the role is found whichever page it would be on
+  const search = s.page.locator('main .eco-admin-search-input')
+  if ((await search.count()) > 0) {
+    await search.first().fill(role)
+    await s.page.keyboard.press('Enter')
+    await s.page.waitForTimeout(2500)
+  }
   let opened = false
-  for (let pages = 0; pages < 20 && !opened; pages++) {
+  // the first page may still be loading: look a few times before concluding the role is not there
+  for (let look = 0; look < 12 && !opened; look++) {
     opened = await s.page.evaluate(CLICK_EDIT, role)
-    if (!opened) {
-      if (!(await s.page.evaluate(CLICK_NEXT))) break
-      await s.page.waitForTimeout(1500)
-    }
+    if (!opened) await s.page.waitForTimeout(1500)
+  }
+  for (let pages = 0; pages < 20 && !opened; pages++) {
+    if (!(await s.page.evaluate(CLICK_NEXT))) break
+    await s.page.waitForTimeout(1500)
+    opened = await s.page.evaluate(CLICK_EDIT, role)
   }
   if (!opened) throw new Error(`Role "${role}" was not found in Admin users > Roles`)
   const dialog = s.page.locator('[role="dialog"]').first()
