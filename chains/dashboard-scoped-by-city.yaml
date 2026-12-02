@@ -1,9 +1,8 @@
-# The dashboard's B2C totals follow the selected city. The dashboard metrics are under development (confirmed by the owner
-# 2026-12-02): today the API returns identical figures whatever warehouse or city is sent (11 of 14 analytics endpoints checked;
-# only actual-report varies). While `known` is set a mismatch is reported as a known issue; delete the `known` line when the
-# feature ships and this chain becomes a real check. Compare two cities that both have warehouses.
+# The dashboard's B2C totals follow the selected city. History: on 2026-12-02 morning the API returned identical figures for any warehouse
+# (11 of 14 endpoints), the owner said the dashboard was under development, and this chain carried `known:`. By the evening the dashboard
+# was scoped (Kadapa 14 orders in the last 7 days, Tirupati 0 with "No data"), so `known:` was removed: this is now a real regression check.
+# Compare two cities with different order counts.
 id: dashboard-scoped-by-city
-known: dashboard metrics are under development, so identical figures per city are expected for now
 title: Dashboard B2C totals differ between two cities
 connects: [dashboard, cities, orders]
 needs:

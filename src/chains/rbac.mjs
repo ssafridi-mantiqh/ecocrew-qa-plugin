@@ -43,3 +43,14 @@ export async function rbacRouteSweep({ readUniverse, readAllowed, probe, routes,
   for (const { path } of plan) results[path] = await probe(path)
   return judgeRouteSweep(plan, results, allowed)
 }
+
+/** Splits paths into those whose module the role allows (kept) and the rest (skipped), using the same label matching as the sweep. */
+export function filterPathsByRole(paths, routes, allowedLabels) {
+  const allowed = new Set(allowedLabels.map(routeKey))
+  const labelsByPath = new Map()
+  for (const [name, path] of Object.entries(routes)) if (path) labelsByPath.set(path, [...(labelsByPath.get(path) ?? []), routeKey(name)])
+  const kept = []
+  const skipped = []
+  for (const p of paths) (labelsByPath.get(p)?.some((k) => allowed.has(k)) ? kept : skipped).push(p)
+  return { kept, skipped }
+}
