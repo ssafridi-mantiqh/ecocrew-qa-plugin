@@ -113,3 +113,7 @@ ignores SAVE without an ID proof file. Not checked by this pattern: forms that o
 create/edit flows are still not covered except for the executive.
 
 Role-edit live run notes (2026-12-02): the first attempts failed because the sandbox's roles list had changed (new roles pushed Rayachoti-admin to page 2) and the Roles tab uses a non-antd pager. The reader now types the role name into the Roles search box. Someone else also changed the Rayachoti-admin role between runs (29 sidebar entries earlier, 33 later): the sandbox is shared and changes under the tests.
+
+## Added 2026-12-02 (late): group slot-limit chain (VERIFIED live, one open question)
+
+Chain `group-slot-limit-shows-in-calendar` (changes data, cleans up): adds a one-off override in Groups / Pincodes > Manage by date (QA-<run>-limit, ten days ahead, Evening, limit 5, group Sanjeev Nagar), confirms it is listed, then deletes it and checks the row is gone. Run live three times: add, list and delete all work and the list is empty afterwards (nothing left behind). The group calendar cell (still "limit 20") and the month limits API entry for that day did **not** change after the override: the chain reports that as a known issue (B19) until the owner says whether overrides should show there or apply only at booking. The User App slot screen is not checked (it needs the phone and a deliberate availability change, e.g. limit 0).

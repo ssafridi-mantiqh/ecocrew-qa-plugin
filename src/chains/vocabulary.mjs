@@ -3,7 +3,7 @@ import { readRateCard } from '../admin/ratecard.mjs'
 import { readItemPicker } from './picker.mjs'
 import { orderValueFromRatecard, stockSum } from './orders.mjs'
 import { findOrderIds, readOcc, readStock, discoverWarehouse } from '../admin/checks.mjs'
-import { makeSlotLimitData, addSlotLimit, findSlotLimit, deleteSlotLimit, readCalendarDay } from '../admin/slotlimits.mjs'
+import { makeSlotLimitData, addSlotLimit, findSlotLimit, deleteSlotLimit, readCalendarDay, pickDay } from '../admin/slotlimits.mjs'
 import { submitEmptyForm } from '../admin/forms.mjs'
 import { checkListBasics } from './listcheck.mjs'
 import { rbacRouteSweep } from './rbac.mjs'
@@ -219,5 +219,17 @@ export const VOCABULARY = {
     if (!d) return ['nothing to delete']
     await deleteSlotLimit(session, d.label)
     return ['deleted']
+  },
+  /**
+   * The month API's entry for the override's day (what the group calendar is built from). Reads the request the Groups page sends,
+   * resends it and returns that day's entry. args.when 'before' computes the day from the run id (nothing created yet).
+   */
+  'read-day-limits-api': async (ctx, args, { session }) => {
+    const date = (ctx.transient?.slotLimit ?? makeSlotLimitData(ctx.state.runId, { group: args.group })).date
+    const found = await captureScopedUrls(session, ['/master-directory/groups-pincodes'], ['/manage-limits-by-date/by-month'])
+    const url = found.get('/manage-limits-by-date/by-month')
+    if (!url) throw new Error('The Groups page did not request the month limits, so the day cannot be read')
+    const body = await session.page.evaluate(async (u) => { try { return await (await fetch(u, { credentials: 'include' })).json() } catch { return null } }, url)
+    return pickDay(body, date)
   }
 }
