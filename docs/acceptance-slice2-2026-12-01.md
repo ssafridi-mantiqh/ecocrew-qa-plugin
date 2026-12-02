@@ -72,7 +72,7 @@ admin pages send as the Kadapa sub-admin and resending them with another city's 
 `/manage-limits-by-date/by-month/12`. Responses are byte-identical to what the super admin gets for the same ids; a nonexistent warehouse id
 returns an empty result. So the server filters by whatever the client sends and does not limit by the admin's own city. The admin UI itself
 only sends the sub-admin's own ids, so a franchise user would need to craft a request. `/city` also returns the full 11-city list (with ids)
-to the sub-admin. Sandbox only; the owner should say whether API-level scoping is intended or still to come (then add `known:`).
+to the sub-admin. Sandbox only. **Owner confirmed 2026-12-02 that API-level scoping is still to come**, so the chain is marked `known:` (reported as a known issue, exit 0) until scoping ships; delete the `known:` line then and it becomes a real security regression check.
 
 Executive form (explored, nothing saved), route `/pickup-executives/add-pickExec`: Full Name, Mobile number, Email, Address,
 House no./Building name, State, Pincode, Home City, Working City (dropdown; Kadapa for the sub-admin), Fund Id (UPI ID), Identity proof
