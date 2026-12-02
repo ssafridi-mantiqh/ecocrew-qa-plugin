@@ -1,0 +1,25 @@
+# OBSERVED 2026-12-02: Configuration Type is marked required but shows no message.
+# Opens the dialog, presses its save button empty and compares the validation messages. Creates nothing: the check refuses dialogs without
+# required-field markers and fails loudly if the dialog closes after the press.
+id: configuration-dialog-requires-fields
+title: The Add configuration dialog asks for its required fields
+connects: [dashboard]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - app: expected
+    do: list
+    args:
+      items:
+        - Please enter name
+        - Please enter Rewarding EcoPoints
+    save: expected
+  - admin: superAdmin
+    do: submit-empty-dialog
+    args: { path: /master-directory/configuration, openLabel: 'Add', saveLabel: SAVE }
+    save: shown
+  - expect: same-items
+    left: expected
+    right: shown
+    explain: The dialog's required-field messages changed

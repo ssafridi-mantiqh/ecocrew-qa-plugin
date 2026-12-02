@@ -117,3 +117,12 @@ Role-edit live run notes (2026-12-02): the first attempts failed because the san
 ## Added 2026-12-02 (late): group slot-limit chain (VERIFIED live, one open question)
 
 Chain `group-slot-limit-shows-in-calendar` (changes data, cleans up): adds a one-off override in Groups / Pincodes > Manage by date (QA-<run>-limit, ten days ahead, Evening, limit 5, group Sanjeev Nagar), confirms it is listed, then deletes it and checks the row is gone. Run live three times: add, list and delete all work and the list is empty afterwards (nothing left behind). The group calendar cell (still "limit 20") and the month limits API entry for that day did **not** change after the override: the chain reports that as a known issue (B19) until the owner says whether overrides should show there or apply only at booking. The User App slot screen is not checked (it needs the phone and a deliberate availability change, e.g. limit 0).
+
+## Added 2026-12-02 (late): dialog form checks (VERIFIED live)
+
+Guarded `submit-empty-dialog` (same rules as `submit-empty-form`: refuses dialogs without required-field markers, fails loudly if the dialog closes
+after the press, closes the dialog afterwards). Six chains pass live and created nothing: Add City (5 messages), Add rate card category (2),
+Add configuration (2), Add executive comment (3), Add admin expense (4), Create pickup expense (5).
+Not checked because the dialog shows no required markers (an empty save could create a blank record): Add role, Add cancellation reason, Create
+payment mode. Not checked: the Add admin dialog (Admin users > Admins tab), FAQ category (blocked even for super admin), and forms of modules left
+out for the franchise model (drivers, eco store, outward). Successful create/edit of these dialogs is not covered.
