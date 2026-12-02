@@ -32,3 +32,18 @@ test('the skill points the agent at run-all and the hand-off line', () => {
   assert.ok(skill.includes('run-all'))
   assert.ok(skill.includes('Needs a stronger model'))
 })
+
+test('the Antigravity trial instructions exist, name all three trials, the feedback file and real commands', () => {
+  const doc = readFileSync(new URL('../docs/ANTIGRAVITY_TRIAL.md', import.meta.url), 'utf8')
+  for (const word of ['Trial 1', 'Trial 2', 'Trial 3', 'agent_feedback.json', 'ecocrew-qa feedback', 'chains run-all', 'chains map', 'doctor', 'Needs a stronger model', 'Do not help']) assert.ok(doc.includes(word), `trial doc does not mention "${word}"`)
+})
+
+test('the trial feedback example in the doc matches the schema fields', () => {
+  const doc = readFileSync(new URL('../docs/ANTIGRAVITY_TRIAL.md', import.meta.url), 'utf8')
+  for (const key of ['stuckPoints', 'unclearInstructions', 'retries', 'missingChecks', 'stepTimings']) assert.ok(doc.includes(key), key)
+})
+
+test('the README admits which chains still name Kadapa-specific values', () => {
+  assert.ok(readme.includes('Portability'))
+  for (const word of ['Sanjeev Nagar', 'Tirupati']) assert.ok(readme.includes(word))
+})

@@ -75,6 +75,10 @@ Write one YAML file in `chains/` (see any existing one). Steps are `admin: <pers
 
 B2B order flow; UPI or Donation paid to the executive and the customer choosing UPI on a phone; payout visibility after the customer submits; an executive getting a new order before the warehouse unloads (needs a second customer); the Warehouse App beyond unloading; successful create or edit flows for most forms (only the executive and the slot override have one); filters on list pages; Eco store, Drives, Fleet and Driver (left out of the franchise model). See the acceptance doc for the full list.
 
+## Portability (read before testing another city)
+
+The city, the sub-admin role and the customer come from your config. A few chains still name Kadapa's setup directly in their YAML: the slot-limit chains use the group `Sanjeev Nagar`, and `dashboard-scoped-by-city` and `franchise-cannot-read-other-cities` compare Kadapa with `Tirupati`. For another city, edit those names in the chain files (the group is the one your customer's address belongs to; the comparison city is any city with a different number of orders). Parameterising them is on the to-do list.
+
 ## Agent skill
 
 For Antigravity or any agent: `skills/ecocrew-qa/SKILL.md`. A cheap model can start the commands and relay the report; hand over to a stronger model only when the last line says so.
