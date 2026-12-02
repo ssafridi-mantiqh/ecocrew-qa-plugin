@@ -3,7 +3,7 @@ import { readRateCard } from '../admin/ratecard.mjs'
 import { readItemPicker } from './picker.mjs'
 import { orderValueFromRatecard, stockSum } from './orders.mjs'
 import { findOrderIds, readOcc, readStock, discoverWarehouse } from '../admin/checks.mjs'
-import { submitEmptyExecutiveForm } from '../admin/executive.mjs'
+import { submitEmptyExecutiveForm, fillExecutiveForm, makeExecutiveData, findExecutive, blockExecutive } from '../admin/executive.mjs'
 import { captureScopedUrls, probeCrossCity } from './isolation.mjs'
 import { readDashboardTotals } from '../admin/dashboard.mjs'
 import { readPaymentModes, readNgos } from '../admin/payments.mjs'
@@ -124,5 +124,40 @@ export const VOCABULARY = {
   /** Pure: the list given in args.items (an expected value to compare against). */
   list: async (ctx, args) => args.items,
   /** Presses SAVE on the empty add-executive form and returns the validation messages. Creates nothing. */
-  'submit-empty-executive-form': hq(async (ctx, args, { session }) => submitEmptyExecutiveForm(session))
+  'submit-empty-executive-form': hq(async (ctx, args, { session }) => submitEmptyExecutiveForm(session)),
+  /**
+   * CHANGES DATA: creates a QA- executive for the configured city through the add form (the header city must already be it).
+   * The password is kept in memory only and added to the secrets so it is scrubbed from every report.
+   */
+  'create-executive': async (ctx, args, { session }) => {
+    const data = makeExecutiveData(ctx.state.runId, { city: ctx.config.city.name })
+    ;(ctx.secrets ??= []).push(data.password)
+    ctx.transient = { ...(ctx.transient ?? {}), executive: data }
+    await fillExecutiveForm(session, data, { save: true })
+    return [data.name]
+  },
+  /** Names of the created executive found in the list ([] when it is missing). */
+  'find-created-executive': async (ctx, args, { session }) => {
+    const hit = await findExecutive(session, ctx.transient.executive.mobile)
+    return hit ? [hit.name] : []
+  },
+  /** Signs the created executive in to the Pickup App; returns ['signed in'] or throws with the step that stopped. */
+  'pickup-login-as-created': async (ctx) => {
+    const e = ctx.transient.executive
+    const r = await runMaestroFlow({
+      maestroBin: ctx.maestro.bin, device: ctx.maestro.device, exec: ctx.exec,
+      flow: join(fileURLToPath(new URL('../../flows/maestro/', import.meta.url)), 'pickup-login-check.yaml'),
+      env: { PHONE: e.mobile, PASSWORD: e.password },
+      debugDir: join(ctx.runDir, 'maestro', 'pickup-login-check')
+    })
+    if (!r.passed) throw new Error(`The new executive could not sign in to the Pickup App (stopped at: ${r.failedStep ?? 'unknown step'})`)
+    return ['signed in']
+  },
+  /** CLEANUP: blocks the created executive (executives cannot be deleted). Does nothing when none was created. */
+  'block-created-executive': hq(async (ctx, args, { session }) => {
+    const e = ctx.transient?.executive
+    if (!e) return ['nothing to block']
+    await blockExecutive(session, e.mobile)
+    return ['blocked']
+  })
 }
