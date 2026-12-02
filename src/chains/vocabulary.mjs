@@ -5,7 +5,7 @@ import { orderValueFromRatecard, stockSum } from './orders.mjs'
 import { findOrderIds, readOcc, readStock, discoverWarehouse } from '../admin/checks.mjs'
 import { makeSlotLimitData, addSlotLimit, findSlotLimit, deleteSlotLimit, readCalendarDay, pickDay } from '../admin/slotlimits.mjs'
 import { submitEmptyForm, submitEmptyDialog } from '../admin/forms.mjs'
-import { parseSlotState, parseSlotPick, parseConfirmOutcome, judgeConfirm } from './slotstate.mjs'
+import { parseSlotState, parseSlotPick, parseConfirmOutcome, judgeConfirm, flowSawPlaced } from './slotstate.mjs'
 import { checkListBasics } from './listcheck.mjs'
 import { rbacRouteSweep } from './rbac.mjs'
 import { readFileSync } from 'node:fs'
@@ -266,7 +266,9 @@ export const VOCABULARY = {
       debugDir: join(ctx.runDir, 'maestro', 'user-try-confirm'),
       secrets: ctx.secrets
     })
-    const outcome = parseConfirmOutcome(await ctx.maestro.hierarchy())
+    const seen = parseConfirmOutcome(await ctx.maestro.hierarchy())
+    // the success screen is brief: trust the flow's own wait for it over a screen read afterwards
+    const outcome = { ...seen, placed: seen.placed || flowSawPlaced(r.steps) }
     ctx.state.values.confirmAttempt = { placed: outcome.placed, notices: outcome.notices, flowPassed: r.passed, stoppedAt: r.failedStep ?? null }
     return judgeConfirm({ flowPassed: r.passed, failedStep: r.failedStep, outcome, label: `${args.slot ?? 'Evening Slot'} on day ${day}` })
   }
