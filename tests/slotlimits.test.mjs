@@ -65,13 +65,14 @@ import { fileURLToPath } from 'node:url'
 
 test('deleteSlotLimit presses the row Delete action and confirms with Yes; it fails when the label is not listed', async () => {
   const log = []
+  let gone = false
   const s = {
     goto: async () => {},
     page: {
       waitForSelector: async () => {}, waitForTimeout: async () => {},
-      locator: (sel) => ({ getByRole: (_r, o) => ({ click: async () => log.push(`${sel}>${o.name}`), waitFor: async () => {} }) }),
+      locator: (sel) => ({ getByRole: (_r, o) => ({ click: async () => { log.push(`${sel}>${o.name}`); gone = true }, waitFor: async () => {} }) }),
       evaluate: async (fn, arg) => {
-        if (fn.name === 'LIMIT_ROWS') return [['QA-x-limit', '2026-12-12', '5', 'c', 'Evening Slot', '']]
+        if (fn.name === 'LIMIT_ROWS') return gone ? [] : [['QA-x-limit', '2026-12-12', '5', 'c', 'Evening Slot', '']]
         if (fn.name === 'CLICK_ROW_ACTION') { log.push(`row:${arg.label}:${arg.action}`); return arg.label === 'QA-x-limit' }
         return null
       }
@@ -80,6 +81,7 @@ test('deleteSlotLimit presses the row Delete action and confirms with Yes; it fa
   await deleteSlotLimit(s, 'QA-x-limit')
   assert.ok(log.some((l) => l.startsWith('row:QA-x-limit:delete')))
   assert.ok(log.some((l) => /popconfirm.*>Yes|dialog.*>Yes|Yes/.test(l)))
+  gone = false
   await assert.rejects(deleteSlotLimit(s, 'Other'), /No override labelled "Other"/)
 })
 
@@ -94,4 +96,26 @@ test('the slot limit chain ships, changes data and deletes the override in its c
   assert.equal(c.needs.mutates, true)
   assert.equal(c.cleanup[0].do, 'delete-slot-limit')
   assert.ok(c.cleanup[0].how)
+})
+
+import { pickDay } from '../src/admin/slotlimits.mjs'
+
+test('pickDay returns the entry for a date from the month API body, and fails clearly when the date is missing', () => {
+  const body = { '2026-12-11': [{ g: 1 }], '2026-12-12': [{ g: 1, limit: 5 }] }
+  assert.deepEqual(pickDay(body, '2026-12-12'), [{ g: 1, limit: 5 }])
+  assert.throws(() => pickDay(body, '2026-12-20'), /No entry for 2026-12-20/)
+  assert.throws(() => pickDay(null, '2026-12-12'), /did not return a month/i)
+})
+
+test('deleteSlotLimit checks the override is gone afterwards and throws if it is still listed', async () => {
+  let deleted = false
+  const s = {
+    goto: async () => {},
+    page: {
+      waitForSelector: async () => {}, waitForTimeout: async () => {},
+      locator: () => ({ getByRole: () => ({ click: async () => { deleted = false /* the click does not remove it */ } }) }),
+      evaluate: async (fn) => (fn.name === 'CLICK_ROW_ACTION' ? true : fn.name === 'LIMIT_ROWS' ? (deleted ? [] : [['QA-x-limit', '2026-12-12', '5', 'c', 'Evening Slot', '']]) : null)
+    }
+  }
+  await assert.rejects(deleteSlotLimit(s, 'QA-x-limit'), /still listed after delete/)
 })
