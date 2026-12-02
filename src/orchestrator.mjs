@@ -44,6 +44,7 @@ export async function executeSteps(steps, ctx, { resumeFrom } = {}) {
   if (start === -1) throw new Error(`Cannot resume: no step named "${resumeFrom}"`)
 
   let confirmed = false
+  let declined = false // nothing was changed, so there is nothing to clean up
   let stopped = null // detail to give every remaining step once the run has stopped
 
   for (let i = 0; i < steps.length; i++) {
@@ -52,7 +53,7 @@ export async function executeSteps(steps, ctx, { resumeFrom } = {}) {
       record(ctx, skipped(step, `Skipped (resumed from ${resumeFrom})`))
       continue
     }
-    if (stopped) {
+    if (stopped && (!step.always || declined)) {
       record(ctx, skipped(step, stopped))
       continue
     }
@@ -61,11 +62,13 @@ export async function executeSteps(steps, ctx, { resumeFrom } = {}) {
       confirmed = true
       if (!(await ctx.confirm(`This run will create or change sandbox data: ${changing.join('; ')}. Continue?`))) {
         stopped = 'Not confirmed by the tester'
+        declined = true
         record(ctx, skipped(step, stopped))
         continue
       }
     }
     const started = Date.now()
+    for (const s of Object.values(ctx.sessions ?? {})) s.net?.setStep(step.id)
     try {
       if (step.usesAdmin) {
         for (const session of Object.values(ctx.sessions)) await prepareSession(session, ctx.config.city.name)
@@ -84,7 +87,7 @@ export async function executeSteps(steps, ctx, { resumeFrom } = {}) {
       const message = clean(err?.message ?? err, secrets)
       ctx.state.errors.push(`${step.id}: ${message}`)
       record(ctx, { id: step.id, title: step.title, status: 'fail', label: 'OBSERVED', detail: message, evidence: [], durationMs: Date.now() - started })
-      stopped = `Skipped after ${step.id} failed`
+      stopped = stopped ?? `Skipped after ${step.id} failed`
     }
   }
   return ctx.state

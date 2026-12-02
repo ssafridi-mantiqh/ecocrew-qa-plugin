@@ -25,5 +25,13 @@ const GENERIC = ['Look at the screen of the app the step uses and at the admin P
 
 /** Help lines for a failed step, ending with the exact command that continues the run. */
 export function humanHelp(stepId, runId) {
+  if (stepId.includes(':')) {
+    const chain = stepId.split(':')[0]
+    return [
+      'Read the failure above: it names the two things that were compared or the page that did not load.',
+      'If the phone was needed, check the cable and that the app is on the screen the chain expects, then run it again. Anything marked "Left behind" in the report must be removed by hand.',
+      `Run it again with: ecocrew-qa chains run --id ${chain} --yes`
+    ]
+  }
   return [...(HELP[stepId] ?? GENERIC), `Continue with: ecocrew-qa run b2c --resume ${runId}`]
 }

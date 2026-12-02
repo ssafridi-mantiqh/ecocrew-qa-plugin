@@ -185,3 +185,22 @@ test('if the city check still fails after signing in again, the step fails with 
   assert.match(ctx.state.steps[0].detail, /Timeout/)
   assert.ok(!calls.includes('run:a'))
 })
+
+test('every step tags the network recorders of all sessions with its id before it runs', async () => {
+  const { ctx } = makeCtx()
+  const seen = []
+  for (const [name, s] of Object.entries(ctx.sessions)) s.net = { setStep: (id) => seen.push(`${name}:${id}`) }
+  await executeSteps([{ id: 'a', title: 'A', mutates: false, usesAdmin: false, run: async () => ({ label: 'VERIFIED' }) }], ctx)
+  assert.deepEqual(seen, ['superAdmin:a', 'subAdmin:a'])
+})
+
+test('a step marked always still runs after an earlier step failed (cleanup), and the run is still reported as failed', async () => {
+  const { ctx } = makeCtx()
+  const ran = []
+  const boom = { id: 'boom', title: 'Boom', mutates: false, usesAdmin: false, run: async () => { throw new Error('x') } }
+  const skipMe = { id: 'skip', title: 'Skip', mutates: false, usesAdmin: false, run: async () => { ran.push('skip'); return { label: 'VERIFIED' } } }
+  const cleanup = { id: 'cleanup', title: 'Cleanup', mutates: false, usesAdmin: false, always: true, run: async () => { ran.push('cleanup'); return { label: 'VERIFIED' } } }
+  await executeSteps([boom, skipMe, cleanup], ctx)
+  assert.deepEqual(ran, ['cleanup'])
+  assert.deepEqual(ctx.state.steps.map((s) => s.status), ['fail', 'skip', 'pass'])
+})

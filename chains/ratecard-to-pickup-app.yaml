@@ -1,0 +1,22 @@
+# Every visible rate-card item (and category) is something the Pickup App offers, and nothing else is.
+# A hidden category such as Papers is not on sale, so it is neither expected nor offered.
+# Needs the Pickup App on the Complete Pickup screen (an order in progress; the item list is read from the phone).
+id: ratecard-to-pickup-app
+title: Rate card items are the items an executive can pick
+connects: [rate-card, pickup-app]
+needs:
+  personas: [superAdmin]
+  phone: [executive]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: read-ratecard
+    args: { withCategories: true }
+    save: ratecardItems
+  - app: pickup
+    do: read-item-picker
+    save: pickerItems
+  - expect: same-items
+    left: ratecardItems
+    right: pickerItems
+    explain: Rate card and Pickup App item list differ

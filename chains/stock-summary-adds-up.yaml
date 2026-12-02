@@ -1,0 +1,24 @@
+# The warehouse stock summary's total equals the sum of its category values.
+id: stock-summary-adds-up
+title: Warehouse stock total equals the sum of its categories
+connects: [warehouses, stock]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: read-stock
+    save: stock
+  - app: calc
+    do: stock-total
+    args: { stock: stock }
+    save: shown
+  - app: calc
+    do: stock-sum
+    args: { stock: stock }
+    save: summed
+  - expect: equals
+    left: shown
+    right: summed
+    approx: 0.01
+    explain: Stock total differs from the sum of its categories

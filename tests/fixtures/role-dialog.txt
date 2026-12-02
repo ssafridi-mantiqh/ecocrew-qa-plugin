@@ -1,0 +1,12 @@
+Edit role
+Role
+Admin type
+Accessible modules
+Franchise
+Active businesses
+Pending businesses
+Rejected businesses
++ 22 more
+Discard
+Save
+Close

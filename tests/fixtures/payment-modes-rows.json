@@ -1,0 +1,53 @@
+{
+  "head": [
+    "Sl No.",
+    "Payment mode",
+    "Description",
+    "Status",
+    "Actions"
+  ],
+  "rows": [
+    [
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    [
+      "1",
+      "Cash",
+      "Pay through cash.",
+      "ON",
+      ""
+    ],
+    [
+      "2",
+      "Donation",
+      "Donations that will help local ngo with financial aid.",
+      "ON",
+      ""
+    ],
+    [
+      "3",
+      "Google Pay",
+      "Online",
+      "OFF",
+      ""
+    ],
+    [
+      "4",
+      "PhonePe",
+      "Online",
+      "OFF",
+      ""
+    ],
+    [
+      "5",
+      "Upi",
+      "Direct payment to User's UPI",
+      "ON",
+      ""
+    ]
+  ]
+}
