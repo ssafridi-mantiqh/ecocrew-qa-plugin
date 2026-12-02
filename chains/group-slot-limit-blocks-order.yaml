@@ -1,0 +1,27 @@
+# CHANGES DATA, MAY CREATE AN ORDER: with a one-off group limit of 0 on the Evening slot two days ahead, the User App must refuse to confirm
+# a pickup for that slot. The limit override is deleted in the cleanup. If the app ACCEPTS the pickup (the chain fails and says so), an
+# order exists for the Kadapa customer: cancel it in the User App (Track Pickup > Cancel Pickup) before the next run, because the customer
+# cannot place another order while one is open. Needs the phone.
+id: group-slot-limit-blocks-order
+title: A group slot limit of 0 stops the order being confirmed
+connects: [groups, user-app, orders]
+needs:
+  personas: [superAdmin]
+  phone: [customer]
+  mutates: true
+steps:
+  - admin: superAdmin
+    do: add-slot-limit
+    args: { group: Sanjeev Nagar, daysAhead: 2, limit: 0 }
+    save: created
+  - app: user
+    do: try-confirm-pickup
+    args: { daysAhead: 2, slot: Evening Slot }
+    save: problems
+  - expect: empty
+    left: problems
+    explain: The app confirmed a pickup for a slot whose group limit is 0
+cleanup:
+  - admin: superAdmin
+    do: delete-slot-limit
+    how: Open Master directory > Groups / Pincodes > Add/Manage by date, find the override labelled QA-<run>-limit and delete it
