@@ -62,7 +62,7 @@ export function expectedSidebar(parsed) {
   return [...shown]
 }
 
-/** 'blocked' (not granted), 'signed-out' (sign-in page) or 'loads'. */
+/** 'blocked' (not granted), 'signed-out' (sign-in page) or 'loads'. probeUrl may also return 'timeout'. */
 export function classifyPage({ url, text }) {
   if (url.includes('/auth/sign-in')) return 'signed-out'
   if (/not (been )?granted/i.test(text)) return 'blocked'
@@ -169,11 +169,15 @@ function PAGE_TEXT() { return (document.querySelector('main') || document.body).
 
 /** Types a module URL directly and reports whether it loads, is blocked, or signed the admin out. */
 export async function probeUrl(s, path) {
-  try {
-    await s.goto(path)
-  } catch (err) {
-    if (err.code === 'AUTH') return 'signed-out'
-    throw err
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await s.goto(path)
+      break
+    } catch (err) {
+      if (err.code === 'AUTH') return 'signed-out'
+      if (err.name !== 'TimeoutError') throw err
+      if (attempt >= 2) return 'timeout' // the sandbox is sometimes slow: one retry, then say so
+    }
   }
   await s.page.waitForTimeout(1500)
   return classifyPage({ url: s.page.url(), text: await s.page.evaluate(PAGE_TEXT) })
