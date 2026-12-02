@@ -99,3 +99,15 @@ Claims that were not true of the plugin when checked, and what was done:
 - Not verifiable from our work: the descriptions of the Warehouse App (dismantling, selling to recyclers), the role names "City Ops" and "City Finance", and "PR preview URL" support.
 
 Still true as written: isolated per-persona browser sessions, web-only runs without a phone (chains that need none), QA-<runId>- naming for created records (executive only so far), network and console findings in every report.
+
+## Added 2026-12-02 (night): form checks (VERIFIED live)
+
+Generic guarded check `submit-empty-form`: presses SAVE on an empty form and compares the validation messages; it refuses forms that have no
+required-field markers (an empty save could create a blank record) and throws if the page leaves the form. Nothing was created.
+Chains: `executive-form-requires-fields` (10 messages), `warehouse-form-requires-fields` (4), `manager-form-requires-fields` (9),
+`ngo-form-requires-fields` (7). All pass.
+OBSERVED (product, forms mark fields required without checking them): Warehouse marks Landmark/Description, City and State required but shows
+no message (City is prefilled); Manager marks Upload profile image and Pincode required but shows no message; the executive form silently
+ignores SAVE without an ID proof file. Not checked by this pattern: forms that open as dialogs (role, admin, city, rate card), the outward form
+(no required fields, so an empty save could create a record), and FAQ category (blocked even for the super admin). Filters and successful
+create/edit flows are still not covered except for the executive.
