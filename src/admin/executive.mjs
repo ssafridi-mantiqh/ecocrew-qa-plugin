@@ -1,4 +1,14 @@
 /** Master directory > Pickup executives: the add form. */
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+/** A 1x1 PNG in a temp folder: the add form silently refuses to save without an ID proof file. */
+export function writeTinyPng() {
+  const path = join(mkdtempSync(join(tmpdir(), 'qa-id-')), 'id-proof.png')
+  writeFileSync(path, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'))
+  return path
+}
 
 /** The validation messages the live form shows when SAVE is pressed with nothing filled in (seen 2026-12-02). */
 export const REQUIRED_MESSAGES = [
@@ -44,8 +54,12 @@ export function makeExecutiveData(runId, { city }, rng = Math.random) {
   }
 }
 
-/** Fills the add-executive form; presses SAVE only when options.save is true. */
-export async function fillExecutiveForm(s, data, { save = false } = {}) {
+/**
+ * Fills the add-executive form; presses SAVE only when options.save is true. OBSERVED 2026-12-02: without an ID proof file SAVE
+ * does nothing at all (no message, no request), so a file is required to save and a save that leaves the form open is an error.
+ */
+export async function fillExecutiveForm(s, data, { save = false, idFile = null, saveWaitMs = 15000 } = {}) {
+  if (save && !idFile) throw new Error('An ID proof file is needed to save (the form silently ignores SAVE without one)')
   await s.goto('/pickup-executives/add-pickExec')
   await s.page.waitForTimeout(3000)
   const fields = { name: data.name, phone: data.mobile, email: data.email, address: data.address, state: data.state, pincode: data.pincode, city: data.homeCity, upiNumber: data.upi, pass: data.password }
@@ -55,9 +69,15 @@ export async function fillExecutiveForm(s, data, { save = false } = {}) {
   if (shown !== data.workingCity) throw new Error(`Working City shows "${shown}" but "${data.workingCity}" was expected (select the city in the header first)`)
   await s.page.locator('.ant-select', { has: s.page.locator('#pickup-executive_idProofName') }).first().click()
   await s.page.locator(`.ant-select-item-option[title="${data.idProof}"]`).first().click()
+  if (idFile) {
+    await s.page.locator('input[type=file]').nth(0).setInputFiles(idFile)
+    await s.page.waitForTimeout(2000) // the upload must register before SAVE, or SAVE is ignored
+  }
   if (save) {
     await s.page.getByRole('button', { name: 'SAVE' }).click()
-    await s.page.waitForTimeout(3000)
+    const deadline = Date.now() + saveWaitMs
+    while (s.page.url().includes('/add-pickExec') && Date.now() < deadline) await s.page.waitForTimeout(500)
+    if (s.page.url().includes('/add-pickExec')) throw new Error('SAVE did not save: the form is still open after the wait, so the executive was not created')
   }
 }
 
@@ -104,8 +124,8 @@ export async function blockExecutive(s, mobile) {
   for (let pages = 0; pages < 30; pages++) {
     if (await s.page.evaluate(CLICK_ROW_BUTTON, { mobile, button: 'Block' })) {
       await s.page.waitForTimeout(1000)
-      const confirm = s.page.getByRole('button', { name: /^(Yes|OK|Confirm|Block)$/ })
-      if ((await confirm.count()) > 0) await confirm.first().click()
+      // Block opens an "Are you sure want to change the status? No / Yes" popover
+      await s.page.locator('.ant-popconfirm').getByRole('button', { name: 'Yes' }).click()
       await s.page.waitForTimeout(2000)
       return
     }

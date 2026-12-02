@@ -178,3 +178,12 @@ test('known issues do not fail the run: the title counts them and the exit code 
   assert.match(renderReport(st), /## Known issues/)
   assert.match(renderReport(st), /under development/)
 })
+
+test('the Left behind section does not claim a cleanup failed (some records simply cannot be removed)', () => {
+  const st = baseState()
+  recordStep(st, step('doctor'))
+  st.leftovers = [{ chain: 'new-executive-to-login', step: 'new-executive-to-login:leaves', how: 'A blocked executive stays' }]
+  const text = renderReport(st)
+  assert.doesNotMatch(text, /cleanup step did not finish/)
+  assert.match(text, /remain/)
+})

@@ -56,8 +56,9 @@ test('makeExecutiveData builds a recognisable QA executive: QA- name, example.co
   assert.equal(d.idProof, 'Adhaar card')
 })
 
-function fakeFormPage(workingCity = 'Kadapa') {
+function fakeFormPage(workingCity = 'Kadapa', { leavesFormAfterSave = true } = {}) {
   const log = []
+  let saved = false
   const loc = (sel) => ({
     fill: async (v) => log.push(`fill:${sel}=${v}`),
     click: async () => log.push(`click:${sel}`),
@@ -66,9 +67,10 @@ function fakeFormPage(workingCity = 'Kadapa') {
     waitFor: async () => {}
   })
   const page = {
-    locator: (sel, opts) => loc(opts?.has ? `${sel}[has]` : sel),
-    getByRole: (_r, { name }) => ({ click: async () => log.push(`button:${name}`) }),
-    waitForTimeout: async () => {}, url: () => 'https://x/pickup-executives/add-pickExec'
+    locator: (sel, opts) => (sel === 'input[type=file]' ? { nth: () => ({ setInputFiles: async (f) => log.push(`upload:${f}`) }) } : loc(opts?.has ? `${sel}[has]` : sel)),
+    getByRole: (_r, { name }) => ({ click: async () => { log.push(`button:${name}`); if (name === 'SAVE') saved = true } }),
+    waitForTimeout: async (ms) => { log.push(`wait:${ms}`) },
+    url: () => (saved && leavesFormAfterSave ? 'https://x/master-directory/pickup-executives/list-pickup-executives' : 'https://x/pickup-executives/add-pickExec')
   }
   return { s: { goto: async (p) => log.push(`goto:${p}`), page }, log }
 }
@@ -76,7 +78,7 @@ const DATA = { name: 'QA-x-Executive', mobile: '9000012345', email: 'qa-x@exampl
 
 test('fillExecutiveForm fills every field and picks the ID proof, and does not press SAVE unless asked', async () => {
   const { s, log } = fakeFormPage()
-  await fillExecutiveForm(s, DATA, { save: false })
+  await fillExecutiveForm(s, DATA, { save: false, idFile: '/tmp/id.png' })
   for (const id of ['name', 'phone', 'email', 'address', 'state', 'pincode', 'city', 'upiNumber', 'pass']) assert.ok(log.some((l) => l.startsWith(`fill:#pickup-executive_${id}=`)), id)
   assert.ok(log.some((l) => /click:.*Adhaar card/.test(l)))
   assert.ok(!log.some((l) => /click:.*Kadapa/.test(l)), 'the working city is a disabled field and must not be clicked')
@@ -85,13 +87,13 @@ test('fillExecutiveForm fills every field and picks the ID proof, and does not p
 
 test('fillExecutiveForm presses SAVE after the fields when save is true', async () => {
   const { s, log } = fakeFormPage()
-  await fillExecutiveForm(s, DATA, { save: true })
+  await fillExecutiveForm(s, DATA, { save: true, idFile: '/tmp/id.png' })
   assert.equal(log.at(-1), 'button:SAVE')
 })
 
 test('fillExecutiveForm refuses to continue when the form shows another working city, and never saves', async () => {
   const { s, log } = fakeFormPage('Pune')
-  await assert.rejects(fillExecutiveForm(s, DATA, { save: true }), /Working City shows "Pune" but "Kadapa" was expected/)
+  await assert.rejects(fillExecutiveForm(s, DATA, { save: true, idFile: '/tmp/id.png' }), /Working City shows "Pune" but "Kadapa" was expected/)
   assert.ok(!log.includes('button:SAVE'))
 })
 
@@ -107,7 +109,7 @@ function listSession(rows) {
     goto: async () => {}, ensureCity: async () => {},
     page: {
       waitForSelector: async () => {}, waitForTimeout: async () => {},
-      getByRole: (_r, o) => ({ click: async () => clicked.push(String(o.name)), count: async () => 1, first() { return this } }),
+      locator: (sel) => ({ getByRole: (_r, o) => ({ click: async () => clicked.push(`${sel}>${o.name}`), waitFor: async () => {} }) }),
       evaluate: async (fn, arg) => {
         if (fn.name === 'CLICK_NEXT') { if (pageNo < rows.length - 1) { pageNo++; return true } return false }
         if (fn.name === 'EXECUTIVE_ROWS') return rows[pageNo]
@@ -134,6 +136,7 @@ test('blockExecutive presses Block on the row with that mobile and confirms if a
   const { s, clicked } = listSession(ROWS)
   await blockExecutive(s, '9000012345')
   assert.ok(clicked.includes('row:9000012345:Block'))
+  assert.ok(clicked.includes('.ant-popconfirm>Yes'), 'the Are-you-sure popover must be confirmed with Yes, not the row Block button')
   await assert.rejects(blockExecutive(listSession(ROWS).s, '9111111111'), /No executive with mobile 9111111111/)
 })
 
@@ -152,4 +155,38 @@ test('the create chain ships: it changes data, cleans up by blocking, and says t
   assert.equal(c.needs.mutates, true)
   assert.ok(c.leaves)
   assert.equal(c.cleanup[0].do, 'block-created-executive')
+})
+
+test('fillExecutiveForm attaches the ID proof file before SAVE (without it the form silently does nothing)', async () => {
+  const { s, log } = fakeFormPage()
+  await fillExecutiveForm(s, DATA, { save: true, idFile: '/tmp/id.png' })
+  assert.ok(log.indexOf('upload:/tmp/id.png') >= 0 && log.indexOf('upload:/tmp/id.png') < log.indexOf('button:SAVE'))
+})
+
+test('fillExecutiveForm throws when SAVE leaves the form open: the executive was not created', async () => {
+  const { s } = fakeFormPage('Kadapa', { leavesFormAfterSave: false })
+  await assert.rejects(fillExecutiveForm(s, DATA, { save: true, idFile: '/tmp/id.png', saveWaitMs: 50 }), /did not save/)
+})
+
+test('fillExecutiveForm refuses to save without an ID proof file', async () => {
+  const { s, log } = fakeFormPage()
+  await assert.rejects(fillExecutiveForm(s, DATA, { save: true }), /ID proof file/)
+  assert.ok(!log.includes('button:SAVE'))
+})
+
+import { writeTinyPng } from '../src/admin/executive.mjs'
+import { existsSync as exists, readFileSync as read } from 'node:fs'
+
+test('writeTinyPng writes a valid PNG into a temp folder and returns its path', () => {
+  const p = writeTinyPng()
+  assert.ok(exists(p) && p.endsWith('.png'))
+  assert.equal(read(p).subarray(1, 4).toString(), 'PNG')
+})
+
+test('fillExecutiveForm waits for the attached file to register before pressing SAVE', async () => {
+  const { s, log } = fakeFormPage()
+  await fillExecutiveForm(s, DATA, { save: true, idFile: '/tmp/id.png' })
+  const between = log.slice(log.indexOf('upload:/tmp/id.png'), log.indexOf('button:SAVE'))
+  const waited = between.filter((l) => l.startsWith('wait:')).reduce((sum, l) => sum + Number(l.slice(5)), 0)
+  assert.ok(waited >= 1500, `only waited ${waited} ms after the upload`)
 })
