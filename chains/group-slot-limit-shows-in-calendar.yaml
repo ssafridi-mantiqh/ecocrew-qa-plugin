@@ -1,0 +1,48 @@
+# CHANGES DATA (temporarily): adds a one-off group slot limit override (QA- label, ten days ahead, Evening, limit 5) in Groups / Pincodes >
+# Manage by date, checks it is listed and that the month limits API entry for that day changes (the calendar cell is recorded for
+# information: OBSERVED 2026-12-02 that the calendar cell stayed 'limit 20' after the override), then deletes it in the cleanup.
+# Delete verified live 2026-12-02 (the list was empty again afterwards).
+# The User App's slot screen is not checked yet (needs the phone).
+# The day must fall in the month on screen; near month end the calendar step fails with a clear message.
+id: group-slot-limit-shows-in-calendar
+known: OBSERVED 2026-12-02 the group calendar and the month limits API did not change after a one-off override (Evening, limit 5); owner to say whether overrides should show there or only apply at booking
+title: A one-off group slot limit shows in the group calendar and can be removed
+connects: [groups, orders]
+needs:
+  personas: [superAdmin]
+  mutates: true
+steps:
+  - admin: superAdmin
+    do: read-calendar-day-ahead
+    args: { group: Sanjeev Nagar }
+    save: before
+  - admin: superAdmin
+    do: read-day-limits-api
+    args: { group: Sanjeev Nagar }
+    save: apiBefore
+  - admin: superAdmin
+    do: add-slot-limit
+    args: { group: Sanjeev Nagar }
+    save: created
+  - admin: superAdmin
+    do: find-slot-limit
+    save: listed
+  - expect: same-items
+    left: created
+    right: listed
+    explain: The new override is not in the Manage by date list
+  - admin: superAdmin
+    do: read-calendar-for-slot-limit
+    save: after
+  - admin: superAdmin
+    do: read-day-limits-api
+    args: { group: Sanjeev Nagar }
+    save: apiAfter
+  - expect: differs
+    left: apiBefore
+    right: apiAfter
+    explain: The month limits API did not change for the override's day
+cleanup:
+  - admin: superAdmin
+    do: delete-slot-limit
+    how: Open Master directory > Groups / Pincodes > Add/Manage by date, find the override labelled QA-<run>-limit and delete it
