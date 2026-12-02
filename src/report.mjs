@@ -28,6 +28,15 @@ export function runOutcome(state) {
   return { title: 'PASSED', exitCode: 0 }
 }
 
+/** Last line of every report: whether a cheap model can stop here or should hand over to a stronger one. */
+function strongerModelLine(state) {
+  const reasons = []
+  if (state.steps.some((s) => s.status === 'fail')) reasons.push('a step failed')
+  if (state.network?.findings?.some((f) => f.severity === 'error')) reasons.push('the admin made a backend error call')
+  if (state.differences?.length) reasons.push('admin views differ')
+  return reasons.length ? `Needs a stronger model: yes, because ${reasons.join(' and ')}` : 'Needs a stronger model: no, the run was clean'
+}
+
 /** Renders the run as Markdown. `secrets` are exact values that must never appear. */
 export function renderReport(state, { secrets = [] } = {}) {
   const lines = []
@@ -56,11 +65,37 @@ export function renderReport(state, { secrets = [] } = {}) {
     for (const h of humanHelp(failedStep.id, state.runId)) lines.push(`- ${h}`)
     lines.push('')
   }
+  if (state.leftovers?.length) {
+    lines.push('## Left behind')
+    lines.push('')
+    lines.push('A cleanup step did not finish. Remove these by hand (records are named QA-<run>-...):')
+    for (const l of state.leftovers) lines.push(`- ${l.chain} (${l.step}): ${cell(l.how)}`)
+    lines.push('')
+  }
   lines.push('## Differences between admin views')
   lines.push('')
   if (!state.differences?.length) lines.push('None')
   else for (const d of state.differences) for (const m of d.messages) lines.push(`- ${d.step}: ${m}`)
   lines.push('')
+  if (state.network) {
+    const { findings, byEndpoint } = state.network
+    const errors = findings.filter((f) => f.severity === 'error')
+    const warns = findings.filter((f) => f.severity === 'warn')
+    lines.push('## Backend and network findings')
+    lines.push('')
+    if (!errors.length && !warns.length) lines.push('No backend problems seen')
+    else lines.push(`${errors.length} error${errors.length === 1 ? '' : 's'}, ${warns.length} warning${warns.length === 1 ? '' : 's'}`)
+    for (const f of [...errors, ...warns, ...findings.filter((x) => x.severity === 'info')]) {
+      lines.push(`- [${f.severity}] ${f.kind} ${f.endpoint} (${f.persona}, step ${f.step}): ${cell(f.detail)}`)
+    }
+    const slow = [...byEndpoint].sort((a, b) => b.maxMs - a.maxMs).slice(0, 5)
+    if (slow.length) {
+      lines.push('')
+      lines.push('Slowest endpoints:')
+      for (const r of slow) lines.push(`- ${r.endpoint}: ${r.calls} calls, median ${r.p50Ms} ms, max ${r.maxMs} ms, ${r.errors} failed`)
+    }
+    lines.push('')
+  }
   lines.push('## Values read')
   lines.push('')
   const v = state.values ?? {}
@@ -73,6 +108,7 @@ export function renderReport(state, { secrets = [] } = {}) {
   if (!notes.length) lines.push('None')
   for (const s of notes) lines.push(`- [${s.label}] ${s.title}: ${s.detail}`)
   lines.push('')
+  lines.push(strongerModelLine(state))
   return scrubText(lines.join('\n'), secrets)
 }
 

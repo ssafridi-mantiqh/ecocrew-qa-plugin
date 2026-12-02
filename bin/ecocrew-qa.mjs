@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { existsSync } from 'node:fs'
+import { collectNetwork } from '../src/netrecorder.mjs'
 import { loadConfig } from '../src/config.mjs'
 import { realExec } from '../src/adb.mjs'
 import { doctor } from '../src/doctor.mjs'
@@ -8,11 +9,16 @@ import { runPreflight } from '../src/preflight.mjs'
 import { runInterview, saveConfig } from '../src/interview.mjs'
 import { createInterface } from 'node:readline/promises'
 import { join } from 'node:path'
-import { createRunState, saveState, loadState } from '../src/state.mjs'
+import { createRunState, loadState } from '../src/state.mjs'
 import { executeSteps, firstUnfinished } from '../src/orchestrator.mjs'
 import { b2cSteps } from '../src/steps/b2c.mjs'
-import { writeReport, runOutcome } from '../src/report.mjs'
-import { humanHelp } from '../src/hints.mjs'
+import { finishRun } from '../src/finish.mjs'
+import { bundleFeedback } from '../src/feedback.mjs'
+import { loadChains } from '../src/chains/load.mjs'
+import { runChains } from '../src/chains/run.mjs'
+import { VOCABULARY } from '../src/chains/vocabulary.mjs'
+import { parseChainsArgs, selectChains, formatModuleMap, formatChainList } from '../src/chains/cli.mjs'
+import { fileURLToPath } from 'node:url'
 import { makeConfirm } from '../src/confirm.mjs'
 
 const CONFIG_PATH = process.env.ECOCREW_QA_CONFIG || 'ecocrew.qa.config.json'
@@ -59,15 +65,57 @@ async function main(argv) {
       const ctx = { config, state, sessions: rt.sessions, maestro: rt.maestro, exec: rt.exec, env: process.env, secrets, runDir, confirm, log: console.log }
       if (resumeFrom === undefined && resumeId) return 0
       await executeSteps(b2cSteps, ctx, { resumeFrom })
-      saveState(state, runDir, secrets)
-      const path = writeReport(state, runDir, { secrets })
-      const stuck = state.steps.find((s) => s.status === 'fail')
-      if (stuck) console.log(`\nStopped at "${stuck.title}". What to do:\n${humanHelp(stuck.id, state.runId).map((h) => `  - ${h}`).join('\n')}`)
-      console.log(`\nReport: ${path}`)
-      return runOutcome(state).exitCode
+      return finishRun({ state, runDir, config, rt, secrets })
     } finally {
       rl.close()
       await rt.close()
+    }
+  }
+  if (cmd === 'chains') {
+    let args
+    let chains
+    try {
+      args = parseChainsArgs(argv)
+      chains = loadChains(fileURLToPath(new URL('../chains/', import.meta.url)), VOCABULARY)
+      if (args.action === 'map') { console.log(formatModuleMap(chains)); return 0 }
+      if (args.resume) throw new Error('--resume is not supported for chains yet: run the chain again')
+      const picked = selectChains(chains, args)
+      if (args.action === 'list') { console.log(formatChainList(picked)); return 0 }
+      chains = picked
+    } catch (err) {
+      console.error(err.message)
+      return 2
+    }
+    const state = createRunState(config)
+    const runDir = join('runs', state.runId)
+    const secrets = Object.entries(process.env).filter(([k]) => /^ECOCREW_.*(PASSWORD|OTP)$/.test(k)).map(([, v]) => v).filter(Boolean)
+    const needPhone = chains.some((c) => c.needs?.phone?.length)
+    const rt = await openRuntime({ config, env: process.env, needPhone })
+    const rl = createInterface({ input: process.stdin, output: process.stdout })
+    try {
+      const ctx = { config, state, sessions: rt.sessions, maestro: rt.maestro, exec: rt.exec, env: process.env, secrets, runDir, confirm: makeConfirm({ rl, yes: args.yes }), log: console.log }
+      await runChains(ctx, chains, VOCABULARY)
+      return finishRun({ state, runDir, config, rt, secrets })
+    } finally {
+      rl.close()
+      await rt.close()
+    }
+  }
+  if (cmd === 'feedback') {
+    const runId = argv[1]
+    if (!runId) { console.error('Usage: ecocrew-qa feedback <runId>  (put your agent_feedback.json in runs/<runId>/ first)'); return 2 }
+    const runDir = join('runs', runId)
+    if (!existsSync(runDir)) { console.error(`No run folder ${runDir}`); return 2 }
+    const secrets = Object.entries(process.env).filter(([k]) => /^ECOCREW_.*(PASSWORD|OTP)$/.test(k)).map(([, v]) => v).filter(Boolean)
+    const failed = loadState(join(runDir, 'run_state.json')).steps.some((s) => s.status === 'fail')
+    try {
+      const out = join('feedback-bundles', runId)
+      const res = bundleFeedback({ runDir, outDir: out, secrets, failed })
+      console.log(`Bundle written to ${out}: ${res.files.join(', ')}. Send that folder to the maintainers.`)
+      return 0
+    } catch (err) {
+      console.error(err.message)
+      return 1
     }
   }
   if (cmd === 'doctor') {
@@ -89,12 +137,19 @@ async function main(argv) {
       for (const b of r.blocking) console.log(`✗ blocking: ${b}`)
       for (const w of r.warnings) console.log(`! warning: ${w}`)
       console.log(`userApp: ${r.userApp}`)
+      if (config.run.network?.enabled !== false) {
+        const n = collectNetwork(rt.sessions, config.run.network)
+        const calls = n.byEndpoint.reduce((sum, e) => sum + e.calls, 0)
+        console.log(`network: ${calls} API calls, ${n.findings.filter((f) => f.severity === 'error').length} errors, ${n.findings.filter((f) => f.severity === 'warn').length} warnings`)
+        for (const f of n.findings.filter((x) => x.severity !== 'info')) console.log(`  [${f.severity}] ${f.kind} ${f.endpoint}: ${f.detail}`)
+        if (process.env.ECOCREW_NETWORK_DUMP) console.log(JSON.stringify(n.byEndpoint))
+      }
       return r.blocking.length ? 1 : 0
     } finally {
       await rt.close()
     }
   }
-  console.error('Usage: ecocrew-qa init [--yes] | doctor | preflight | run b2c [--yes] [--resume <runId>]')
+  console.error('Usage: ecocrew-qa init [--yes] | doctor | preflight | run b2c [--yes] [--resume <runId>] | chains list|map|run ... | feedback <runId>')
   return 2
 }
 

@@ -144,3 +144,27 @@ test('a passed run has no "What to do next" section', () => {
   recordStep(st, step('doctor'))
   assert.doesNotMatch(renderReport(st), /What to do next/)
 })
+
+test('the report summarises backend findings from the network log', () => {
+  const st = baseState()
+  recordStep(st, step('assign'))
+  st.network = {
+    findings: [{ severity: 'error', kind: 'server-error', endpoint: '/orders/:id', persona: 'superAdmin', step: 'assign', detail: 'GET 500 in 90 ms' }],
+    byEndpoint: [{ endpoint: '/orders/:id', calls: 3, p50Ms: 90, maxMs: 120, errors: 1 }]
+  }
+  const text = renderReport(st)
+  assert.match(text, /## Backend and network findings/)
+  assert.match(text, /1 error/)
+  assert.match(text, /server-error.*\/orders\/:id.*assign/)
+  assert.match(text, /Slowest endpoints/)
+})
+
+test('the report says no backend problems were seen when the log is clean, and says nothing when recording was off', () => {
+  const clean = baseState()
+  recordStep(clean, step('doctor'))
+  clean.network = { findings: [], byEndpoint: [] }
+  assert.match(renderReport(clean), /No backend problems seen/)
+  const off = baseState()
+  recordStep(off, step('doctor'))
+  assert.doesNotMatch(renderReport(off), /Backend and network findings/)
+})

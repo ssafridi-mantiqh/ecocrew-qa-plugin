@@ -68,9 +68,10 @@ function fakeBrowser({ signedIn = false } = {}) {
     waitForURL: async () => { calls.push('waitForURL') },
     waitForSelector: async (sel) => { calls.push(`waitForSelector:${sel}`); return st.signedIn ? undefined : never() },
     evaluate: async () => 'Kadapa',
-    waitForTimeout: async () => {}
+    waitForTimeout: async () => {},
+    on: () => {}
   }
-  return { calls, browser: { newContext: async () => ({ newPage: async () => page, close: async () => {} }) } }
+  return { calls, browser: { newContext: async () => ({ newPage: async () => page, close: async () => {}, on: () => {} }) } }
 }
 
 const cfg = async () => {
@@ -93,7 +94,7 @@ test('openSession waits for the app shell after signing in, before returning', a
   const { calls, browser } = fakeBrowser()
   await openSession({ persona: 'superAdmin', config: await cfg(), env: { ECOCREW_SUPERADMIN_PASSWORD: 'pw' }, browser })
   const iClick = calls.indexOf('click:Sign in')
-  const iShell = calls.lastIndexOf('waitForSelector:.ant-select-selection-item')
+  const iShell = calls.lastIndexOf('waitForSelector:.ant-select-selection-item, aside')
   assert.ok(iClick >= 0 && iShell > iClick, `app shell was not awaited after sign-in: ${calls}`)
 })
 
@@ -151,4 +152,23 @@ test('ensureCityOn targets the dropdown option, never a locator that also matche
   }
   await ensureCityOn(page, 'Kadapa')
   assert.equal(state.city, 'Kadapa')
+})
+
+test('openSession attaches a network recorder unless run.network.enabled is false', async () => {
+  const { openSession } = await import('../src/admin/session.mjs')
+  const on = await openSession({ persona: 'superAdmin', config: await cfg(), env: { ECOCREW_SUPERADMIN_PASSWORD: 'pw' }, browser: fakeBrowser({ signedIn: true }).browser })
+  assert.equal(typeof on.net.setStep, 'function')
+  const config = await cfg()
+  config.run.network.enabled = false
+  const off = await openSession({ persona: 'superAdmin', config, env: { ECOCREW_SUPERADMIN_PASSWORD: 'pw' }, browser: fakeBrowser({ signedIn: true }).browser })
+  assert.equal(off.net, null)
+})
+
+test('the signed-in marker also matches the sidebar, so pages without a city selector (Admin users) load', async () => {
+  const { openSession } = await import('../src/admin/session.mjs')
+  const { calls, browser } = fakeBrowser({ signedIn: true })
+  const s = await openSession({ persona: 'superAdmin', config: await cfg(), env: { ECOCREW_SUPERADMIN_PASSWORD: 'pw' }, browser })
+  await s.goto('/admin-users')
+  const waits = calls.filter((c) => c.startsWith('waitForSelector:'))
+  assert.ok(waits.length > 0 && waits.every((w) => w.includes('aside')), JSON.stringify(waits))
 })

@@ -1,0 +1,25 @@
+# What the role grants is what the sub-admin sees, and modules the role lacks are not reachable by typing their URL.
+id: role-to-visible-modules
+title: Role modules match the sub-admin's sidebar and hidden modules stay blocked
+connects: [roles, dashboard]
+needs:
+  personas: [superAdmin, subAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: read-role
+    save: granted
+  - admin: subAdmin
+    do: read-sidebar
+    save: sidebar
+  - expect: same-items
+    left: granted
+    right: sidebar
+    explain: Role modules and sidebar differ
+  - admin: subAdmin
+    do: probe-urls
+    args: { paths: ["/admin-users", "/eco-feeds/feeds-category"] }
+    save: leaked
+  - expect: empty
+    left: leaked
+    explain: Pages the role does not grant still load by URL

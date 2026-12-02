@@ -1,0 +1,180 @@
+/** Admin users > Roles (edit dialog tree), the signed-in admin's sidebar, and direct-URL access checks. */
+
+/**
+ * Rows are {name, checked, disabled} read from the role dialog's module tree. The rows after "Warehouse" are the
+ * cities and warehouses the role may see (scope), not modules.
+ */
+export function parseTreeRows(rows) {
+  const at = rows.findIndex((r) => r.name === 'Warehouse')
+  const modules = at === -1 ? rows : rows.slice(0, at + 1)
+  const scopeRows = at === -1 ? [] : rows.slice(at + 1)
+  return {
+    granted: modules.filter((r) => r.checked && !r.disabled).map((r) => r.name),
+    notGranted: modules.filter((r) => !r.checked && !r.disabled).map((r) => r.name),
+    hqOnly: rows.filter((r) => r.disabled).map((r) => r.name),
+    scope: scopeRows.filter((r) => r.checked && !r.disabled).map((r) => r.name)
+  }
+}
+
+const WAREHOUSE_PARENTS = ['Warehouse']
+
+/** Sidebar labels without the warehouse names listed under Warehouse; each label once; glued labels split. */
+export function parseSidebarItems(items) {
+  const out = []
+  let afterWarehouse = false
+  for (const raw of items) {
+    for (const part of raw.trim().replace(/([a-z])([A-Z])/g, '$1\n$2').split('\n')) {
+      const item = part.trim()
+      if (afterWarehouse || out.includes(item)) continue
+      out.push(item)
+      if (WAREHOUSE_PARENTS.includes(item)) afterWarehouse = true
+    }
+  }
+  return out
+}
+
+/** Tree label -> the label the sidebar uses. Children that the sidebar folds into one entry map to that entry. */
+const ALIASES = {
+  'B2B Pickup orders': 'B2B pickups',
+  Ratecard: 'Rate card',
+  'Payment mode': 'Payment modes',
+  Faqs: 'FAQs',
+  'Customer issues users': 'Customer issues',
+  'Customer issues business': 'Customer issues',
+  'Customer issues Pickups / Delivery agents': 'Customer issues',
+  'Customer issues warehouse manager': 'Customer issues',
+  'Customer issues driver': 'Customer issues'
+}
+
+/** Groups the sidebar shows whenever one of their children is granted (the tree does not check the group itself). */
+const PARENTS = {
+  'Cancellation reason': ['Cancel Pickup orders', 'Cancel eco store'],
+  'Master directory': ['Cancellation reason', 'Cancel Pickup orders', 'Cancel eco store', 'Pickup executive', 'Executive comments', 'Warehouse / Manager', 'Eco store', 'FAQs', 'Rate card', 'Payment modes', 'NGOs', 'Configuration', 'Outward client', 'Drives', 'Groups / Pincodes', 'Festive offers', 'Fleet', 'City', 'Razorpay ledgers'],
+  Settlements: ['Pickup expenses', 'Warehouse expenses', 'Admin expenses', 'NGO payments', 'Referrals']
+}
+
+/** What the sidebar should show for a parsed role: renamed modules, implied parent groups, Dashboard, and Warehouse when scoped. */
+export function expectedSidebar(parsed) {
+  const shown = new Set(['Dashboard'])
+  for (const name of parsed.granted) if (name !== 'Franchise') shown.add(ALIASES[name] ?? name)
+  for (const [parent, children] of Object.entries(PARENTS)) if (children.some((c) => shown.has(c))) shown.add(parent)
+  if ((parsed.scope ?? []).length) shown.add('Warehouse')
+  return [...shown]
+}
+
+/** 'blocked' (not granted), 'signed-out' (sign-in page) or 'loads'. */
+export function classifyPage({ url, text }) {
+  if (url.includes('/auth/sign-in')) return 'signed-out'
+  if (/not (been )?granted/i.test(text)) return 'blocked'
+  return 'loads'
+}
+
+function CLICK_EDIT(role) {
+  const row = [...document.querySelectorAll('main tbody tr')].find((r) => r.querySelectorAll('td')[1]?.innerText.trim() === role)
+  const button = row?.querySelector('td:last-child button')
+  if (!button) return false
+  button.click()
+  return true
+}
+function CLICK_NEXT() {
+  const next = document.querySelector('.ant-pagination-next:not(.ant-pagination-disabled)')
+  if (!next) return false
+  next.click()
+  return true
+}
+function TREE_ROWS() {
+  const dialog = document.querySelector('[role="dialog"]')
+  return [...dialog.querySelectorAll('.eco-admin-tree-row')].map((r) => {
+    const box = r.querySelector('input[type="checkbox"]')
+    return { name: r.innerText.replace(/\s+/g, ' ').trim(), checked: !!box?.checked, disabled: !!box?.disabled }
+  })
+}
+
+/** Opens a role's edit dialog and its module list. Returns the dialog locator. */
+async function openRoleTree(s, role) {
+  await s.goto('/admin-users')
+  await s.page.waitForSelector('main tbody tr', { timeout: 30000 })
+  await s.page.waitForTimeout(1500)
+  let opened = false
+  for (let pages = 0; pages < 20 && !opened; pages++) {
+    opened = await s.page.evaluate(CLICK_EDIT, role)
+    if (!opened) {
+      if (!(await s.page.evaluate(CLICK_NEXT))) break
+      await s.page.waitForTimeout(1500)
+    }
+  }
+  if (!opened) throw new Error(`Role "${role}" was not found in Admin users > Roles`)
+  const dialog = s.page.locator('[role="dialog"]').first()
+  await dialog.waitFor()
+  await s.page.waitForTimeout(1000)
+  // the module tree only renders once the chip field is opened: click "+ N more", or the field label when nothing is hidden
+  const more = dialog.getByText(/\+ \d+ more/)
+  await (((await more.count()) > 0 ? more : dialog.getByText('Accessible modules')).first()).click()
+  await s.page.waitForTimeout(1000)
+  return dialog
+}
+
+/** The modules a role grants, read from its edit dialog. The dialog is left without saving. */
+export async function readRoleModules(s, role) {
+  await openRoleTree(s, role)
+  const rows = await s.page.evaluate(TREE_ROWS)
+  await s.page.keyboard.press('Escape')
+  await s.page.keyboard.press('Escape')
+  return parseTreeRows(rows)
+}
+
+function SET_MODULE({ name, checked }) {
+  const dialog = document.querySelector('[role="dialog"]')
+  const row = [...dialog.querySelectorAll('.eco-admin-tree-row')].find((r) => r.innerText.replace(/\s+/g, ' ').trim() === name)
+  const box = row?.querySelector('input[type="checkbox"]')
+  if (!box || box.disabled) return { found: false, changed: false }
+  if (box.checked === checked) return { found: true, changed: false }
+  box.click()
+  return { found: true, changed: true }
+}
+
+/**
+ * Ticks or unticks one module of a role and saves, only when that changes something. Changes data: the caller
+ * must put the module back (see chains/role-edit-takes-effect.yaml, which restores it in its cleanup).
+ */
+export async function setRoleModule(s, role, moduleName, checked) {
+  await openRoleTree(s, role)
+  const res = await s.page.evaluate(SET_MODULE, { name: moduleName, checked })
+  if (!res.found) {
+    await s.page.keyboard.press('Escape')
+    await s.page.keyboard.press('Escape')
+    throw new Error(`Module "${moduleName}" was not found (or is HQ-only) in the role's module list`)
+  }
+  if (res.changed) {
+    await s.page.getByRole('button', { name: 'Save' }).click()
+    await s.page.waitForTimeout(2500)
+  } else {
+    await s.page.keyboard.press('Escape')
+    await s.page.keyboard.press('Escape')
+  }
+  return { changed: res.changed }
+}
+
+function SIDEBAR_ITEMS() {
+  return [...document.querySelectorAll('aside li')].map((l) => l.innerText.replace(/\s+/g, ' ').trim()).filter(Boolean)
+}
+
+/** The labels the signed-in admin's sidebar shows (warehouse names left out). */
+export async function readSidebar(s) {
+  await s.page.waitForSelector('aside li', { timeout: 30000 }).catch(() => {})
+  return parseSidebarItems(await s.page.evaluate(SIDEBAR_ITEMS))
+}
+
+function PAGE_TEXT() { return (document.querySelector('main') || document.body).innerText }
+
+/** Types a module URL directly and reports whether it loads, is blocked, or signed the admin out. */
+export async function probeUrl(s, path) {
+  try {
+    await s.goto(path)
+  } catch (err) {
+    if (err.code === 'AUTH') return 'signed-out'
+    throw err
+  }
+  await s.page.waitForTimeout(1500)
+  return classifyPage({ url: s.page.url(), text: await s.page.evaluate(PAGE_TEXT) })
+}

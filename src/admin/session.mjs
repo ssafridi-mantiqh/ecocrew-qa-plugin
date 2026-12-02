@@ -1,3 +1,4 @@
+import { createNetRecorder } from '../netrecorder.mjs'
 /** One logged-in Web Admin browser context per persona (isolated cookies), with city control. */
 
 export const needsLogin = (url) => url.includes('/auth/sign-in')
@@ -31,7 +32,7 @@ export async function ensureCityOn(page, name, { attempts = 3, settleMs = 1500 }
   throw new Error(`Selected city is "${last}" but "${name}" was expected`)
 }
 
-const APP_SHELL = '.ant-select-selection-item'
+const APP_SHELL = '.ant-select-selection-item, aside'
 
 /**
  * The app redirects to sign-in on the client a moment after the page loads, so the URL alone cannot say
@@ -59,6 +60,8 @@ export async function openSession({ persona, config, env = process.env, browser 
   const passwordVar = PASSWORD_VAR[persona]
   const context = await browser.newContext()
   const page = await context.newPage()
+  const net = config.run?.network?.enabled === false ? null : createNetRecorder({ persona, apiBase: config.env.apiBase })
+  net?.attach(context, page)
 
   async function signIn() {
     const password = env[passwordVar]
@@ -78,6 +81,7 @@ export async function openSession({ persona, config, env = process.env, browser 
     persona,
     page,
     context,
+    net,
     async ensureLoggedIn() {
       if (page.url() === 'about:blank') await page.goto(`${base}/dashboard`)
       if (needsLogin(page.url()) || (await settle(page)) === 'signin') await signIn()

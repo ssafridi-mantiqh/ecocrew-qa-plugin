@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "agent_feedback.json: what an agent writes after using ecocrew-qa, so maintainers can improve it",
+  "type": "object",
+  "required": ["stuckPoints", "unclearInstructions", "retries", "missingChecks", "stepTimings"],
+  "properties": {
+    "stuckPoints": { "type": "array", "items": { "type": "string" }, "description": "Where the agent could not continue without help" },
+    "unclearInstructions": { "type": "array", "items": { "type": "string" }, "description": "README, skill or help text that was ambiguous or missing" },
+    "retries": { "type": "array", "items": { "type": "string" }, "description": "Steps it had to run again, and why" },
+    "missingChecks": { "type": "array", "items": { "type": "string" }, "description": "Checks it wished the tool had" },
+    "stepTimings": { "type": "array", "items": { "type": "object", "properties": { "step": { "type": "string" }, "seconds": { "type": "number" } }, "required": ["step", "seconds"] } }
+  }
+}
