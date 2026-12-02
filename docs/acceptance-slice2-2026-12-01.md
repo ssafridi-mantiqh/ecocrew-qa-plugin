@@ -147,3 +147,12 @@ Also seen: a sandbox deployment problem (B22) blocked all sign-ins for about an 
 (Dec 3, executive sameer, "completed by executive") suggests someone else was testing on the shared sandbox at the same time.
 
 Correction (2026-12-02, owner): the cancelled test order IS visible in Pickup cancelled; bug B23 is withdrawn. My automated check reads the list under the wrong city after a page reload (tool limitation).
+
+## Added 2026-12-02 (night): run-all and breadth smoke
+
+`chains run-all` (read-only chains, no phone): first full run, 19 chains, one report with a per-chain summary: **17 pass, 1 known issue (franchise isolation), 1 fail
+(dashboard-scoped-by-city)**. The failure was explained and fixed the same night: the dashboard feature had shipped since the morning (it is now scoped by city:
+Kadapa 14 B2C orders in the last 7 days, Tirupati 0 with "No data"), so the chain's `known:` marker was removed and its parser now reads the empty "No data" state;
+the chain passes as a real regression check. New breadth chains: `module-pages-smoke` (12 more list pages as super admin, pass) and `list-pages-basics-subadmin`
+(the 15 pages the role allows right now, read from the role; 3 skipped). The Rayachoti-admin role changed three times during the day (29, 33, 27 sidebar entries): other
+people edit the shared sandbox, so chains read the current role. Still not covered: see README "Not covered yet".
