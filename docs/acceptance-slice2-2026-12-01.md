@@ -12,7 +12,7 @@ Labels: VERIFIED (seen in a live run), UNIT-TESTED (only with fakes), NOT RUN.
 | payment-modes-to-user-app | VERIFIED pass | active modes Donation + UPI equal the User App payout options; the NGO shown is a visible NGO |
 | ratecard-price-to-order-amount | VERIFIED pass | value ₹40 = 5 kg × ₹8 |
 | stock-summary-adds-up | VERIFIED pass | stock total ₹1432 = sum of categories |
-| role-edit-takes-effect | UNIT-TESTED only | live run edits the real sub-admin role: held for approval |
+| role-edit-takes-effect | VERIFIED pass (2026-12-02) | Feeds turned on for Rayachoti-admin, shown in the sub-admin sidebar (34 entries), turned back off; role verified back at 33 entries, no leftovers |
 | New executive to login; group slot to User App | NOT BUILT | deferred (create/edit forms not explored) |
 | Dashboard numbers after an order | NOT BUILT | deferred |
 
@@ -111,3 +111,5 @@ no message (City is prefilled); Manager marks Upload profile image and Pincode r
 ignores SAVE without an ID proof file. Not checked by this pattern: forms that open as dialogs (role, admin, city, rate card), the outward form
 (no required fields, so an empty save could create a record), and FAQ category (blocked even for the super admin). Filters and successful
 create/edit flows are still not covered except for the executive.
+
+Role-edit live run notes (2026-12-02): the first attempts failed because the sandbox's roles list had changed (new roles pushed Rayachoti-admin to page 2) and the Roles tab uses a non-antd pager. The reader now types the role name into the Roles search box. Someone else also changed the Rayachoti-admin role between runs (29 sidebar entries earlier, 33 later): the sandbox is shared and changes under the tests.
