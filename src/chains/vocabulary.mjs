@@ -3,6 +3,7 @@ import { readRateCard } from '../admin/ratecard.mjs'
 import { readItemPicker } from './picker.mjs'
 import { orderValueFromRatecard, stockSum } from './orders.mjs'
 import { findOrderIds, readOcc, readStock, discoverWarehouse } from '../admin/checks.mjs'
+import { makeSlotLimitData, addSlotLimit, findSlotLimit, deleteSlotLimit, readCalendarDay } from '../admin/slotlimits.mjs'
 import { submitEmptyForm } from '../admin/forms.mjs'
 import { checkListBasics } from './listcheck.mjs'
 import { rbacRouteSweep } from './rbac.mjs'
@@ -192,5 +193,31 @@ export const VOCABULARY = {
     return problems
   },
   /** Presses the save button on the empty form at args.path (args.saveLabel, default SAVE) and returns the validation messages. Creates nothing; refuses forms without required fields. */
-  'submit-empty-form': hq(async (ctx, args, { session }) => submitEmptyForm(session, { path: args.path, saveLabel: args.saveLabel }))
+  'submit-empty-form': hq(async (ctx, args, { session }) => submitEmptyForm(session, { path: args.path, saveLabel: args.saveLabel })),
+  /** CHANGES DATA: adds a QA- override ten days ahead (Evening, limit 5) for args.group and remembers it for cleanup. Returns its label. */
+  'add-slot-limit': async (ctx, args, { session }) => {
+    const data = makeSlotLimitData(ctx.state.runId, { group: args.group })
+    ctx.transient = { ...(ctx.transient ?? {}), slotLimit: data }
+    await addSlotLimit(session, data)
+    return [data.label]
+  },
+  /** The label of the created override if it is listed ([] otherwise). */
+  'find-slot-limit': async (ctx, args, { session }) => {
+    const d = ctx.transient.slotLimit
+    return (await findSlotLimit(session, d.label)) ? [d.label] : []
+  },
+  /** The group calendar cell for the created override's day ({day, first, second, limit}). */
+  'read-calendar-for-slot-limit': async (ctx, args, { session }) => readCalendarDay(session, Number(ctx.transient.slotLimit.date.slice(8, 10))),
+  /** The group calendar cell for the day ten days ahead, read before anything is created (the 'before' value). */
+  'read-calendar-day-ahead': async (ctx, args, { session }) => {
+    const d = makeSlotLimitData(ctx.state.runId, { group: args.group })
+    return readCalendarDay(session, Number(d.date.slice(8, 10)))
+  },
+  /** CLEANUP: deletes the created override. Does nothing when none was created. */
+  'delete-slot-limit': async (ctx, args, { session }) => {
+    const d = ctx.transient?.slotLimit
+    if (!d) return ['nothing to delete']
+    await deleteSlotLimit(session, d.label)
+    return ['deleted']
+  }
 }
