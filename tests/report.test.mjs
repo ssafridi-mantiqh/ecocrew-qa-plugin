@@ -11,8 +11,8 @@ const step = (id, status = 'pass', label = 'VERIFIED', detail = '', evidence = [
 const baseState = () => {
   const c = loadConfig(undefined, {})
   c.city.name = 'Kadapa'
-  c.personas.superAdmin.email = 'admin@ecocrew.in'
-  c.personas.subAdmin = { email: 'shahid@ecocrew.in', role: 'Rayachoti-admin' }
+  c.personas.superAdmin.email = 'superadmin@example.com'
+  c.personas.subAdmin = { email: 'subadmin@example.com', role: 'Rayachoti-admin' }
   return createRunState(c)
 }
 
