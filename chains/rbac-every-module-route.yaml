@@ -1,0 +1,16 @@
+# Route-level RBAC for every module: each sidebar module the super admin sees is opened by URL as the sub-admin. Pages the role allows
+# must load; the rest must show "You have not been granted access". Read-only. Routes come from data/routes.json (generated from the
+# product's route table: regenerate when routes change).
+id: rbac-every-module-route
+title: The sub-admin reaches exactly the modules its role allows, by URL
+connects: [roles, dashboard]
+needs:
+  personas: [superAdmin, subAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: rbac-route-sweep
+    save: mismatches
+  - expect: empty
+    left: mismatches
+    explain: The sub-admin's reachable pages do not match its role

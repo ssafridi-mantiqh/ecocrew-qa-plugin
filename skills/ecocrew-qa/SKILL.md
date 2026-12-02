@@ -51,3 +51,9 @@ B2B, eco store, serviceability, role editing, multiple warehouses, and the rules
 - After a run, write `runs/<runId>/agent_feedback.json` (shape in `schemas/agent_feedback.schema.json`: stuckPoints,
   unclearInstructions, retries, missingChecks, stepTimings) and run `ecocrew-qa feedback <runId>`. The bundle in
   `feedback-bundles/<runId>/` has the redacted report, state and network summary and no raw device logs. Send it to the maintainers.
+
+## Pointing the tool at another environment, and the production guard
+
+- `--url <adminUrl> --api <apiBase>` overrides the environment for one run (both are required together).
+- A run or chain that creates or changes data is refused on any url whose host lacks a whole word such as sandbox, staging, test, dev, qa, uat,
+  preview or localhost. `--allow-production-writes` overrides it; do not use it unless the owner said so. Read-only chains run anywhere.
