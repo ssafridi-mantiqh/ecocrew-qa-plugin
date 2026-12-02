@@ -51,7 +51,7 @@ test('parseListRow on each entry of list-rows.json', () => {
   const parsed = rows.map(parseListRow)
   for (const p of parsed) {
     assert.equal(p.customer, 'Shahid')
-    assert.equal(p.mobile, '8190845416')
+    assert.equal(p.mobile, '9000000001')
     assert.equal(p.date, '2026-12-02')
     assert.equal(p.executive, 'sameer')
   }
@@ -59,7 +59,7 @@ test('parseListRow on each entry of list-rows.json', () => {
 })
 
 test('parseListRow gives executive null for an unassigned order', () => {
-  const p = parseListRow('1 Shahid 8190845416 2026-12-02 Tomorrow - - 34/14, Sundupalli Road, Rayachoti 516269, Andhra Pradesh - - - Order placed View')
+  const p = parseListRow('1 Shahid 9000000001 2026-12-02 Tomorrow - - 34/14, Sundupalli Road, Rayachoti 516269, Andhra Pradesh - - - Order placed View')
   assert.equal(p.executive, null)
   assert.equal(p.status, STATUS.PLACED)
 })

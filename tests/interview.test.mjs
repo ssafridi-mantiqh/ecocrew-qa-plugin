@@ -9,9 +9,9 @@ import { loadConfig } from '../src/config.mjs'
 const existing = () => {
   const c = loadConfig(undefined, {})
   c.city.name = 'Kadapa'
-  c.customer.mobile = '8190845416'
-  c.personas.superAdmin.email = 'admin@ecocrew.in'
-  c.personas.subAdmin = { email: 'shahid@ecocrew.in', role: 'Rayachoti-admin' }
+  c.customer.mobile = '9000000001'
+  c.personas.superAdmin.email = 'superadmin@example.com'
+  c.personas.subAdmin = { email: 'subadmin@example.com', role: 'Rayachoti-admin' }
   return c
 }
 
@@ -57,7 +57,7 @@ test('answers replace values and are normalised', async () => {
 test("a 'sub <role>' answer keeps the sub-admin email and sets the role", async () => {
   const { ask } = scripted(['', '', '', 'sub Franchise City Admin'])
   const c = await runInterview({ ask, existing: existing(), yes: false })
-  assert.deepEqual(c.personas.subAdmin, { email: 'shahid@ecocrew.in', role: 'Franchise City Admin' })
+  assert.deepEqual(c.personas.subAdmin, { email: 'subadmin@example.com', role: 'Franchise City Admin' })
 })
 
 test('missing emails are asked as follow-up questions only when they are blank', async () => {
