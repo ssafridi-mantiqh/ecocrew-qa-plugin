@@ -1,0 +1,31 @@
+# OBSERVED 2026-12-02: the form marks Upload profile image and Pincode as required but shows no message for them.
+# Presses SAVE on the empty form and compares the validation messages. Creates nothing (the check refuses forms without required fields).
+id: manager-form-requires-fields
+title: The add-manager form asks for its required fields
+connects: [managers]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - app: expected
+    do: list
+    args:
+      items:
+        - Please enter full name
+        - Please enter your correct mobile number
+        - Please enter your email address!
+        - Please select warehouse
+        - Please enter password
+        - Please enter address
+        - Please enter state
+        - Please enter city
+        - Please select identity proof
+    save: expected
+  - admin: superAdmin
+    do: submit-empty-form
+    args: { path: /warehouse-and-manager/manager-add-edit }
+    save: shown
+  - expect: same-items
+    left: expected
+    right: shown
+    explain: The form's required-field messages changed
