@@ -7,7 +7,7 @@ Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocr
 | `admin-expense-dialog-requires-fields` | The Add admin expense dialog asks for its required fields | settlements | read-only, as superAdmin |
 | `city-dialog-requires-fields` | The Add City dialog asks for its required fields | cities | read-only, as superAdmin |
 | `configuration-dialog-requires-fields` | The Add configuration dialog asks for its required fields | dashboard | read-only, as superAdmin |
-| `dashboard-scoped-by-city` | Dashboard B2C totals differ between two cities | dashboard, cities, orders | read-only, as superAdmin, KNOWN ISSUE |
+| `dashboard-scoped-by-city` | Dashboard B2C totals differ between two cities | dashboard, cities, orders | read-only, as superAdmin |
 | `executive-comment-dialog-requires-fields` | The Add executive comment dialog asks for its required fields | executives | read-only, as superAdmin |
 | `executive-form-requires-fields` | The add-executive form asks for every required field | executives | read-only, as superAdmin |
 | `franchise-cannot-read-other-cities` | A franchise sub-admin cannot read another city's data by sending its warehouse ids | roles, orders, groups, warehouses, cities | read-only, as superAdmin + subAdmin, KNOWN ISSUE |
@@ -35,7 +35,6 @@ Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocr
 
 A failing check in these is reported as a known issue and does not fail the run.
 
-- `dashboard-scoped-by-city`: dashboard metrics are under development, so identical figures per city are expected for now
 - `franchise-cannot-read-other-cities`: API-level city scoping is not in place yet (owner, 2026-12-02), so a franchise admin can still read other cities through the API
 - `group-slot-limit-blocks-order`: VERIFIED 2026-12-02 the app confirms a pickup for a slot with limit 0 (order placed, then cancelled by hand); owner to say whether limit 0 means no limit or limits are not enforced. WARNING: every run of this chain creates a real order that must be cancelled in the User App
 - `group-slot-limit-reaches-user-app`: OBSERVED 2026-12-02 a zero-limit Evening slot looks and behaves like any other in the User App (selectable, payout option enabled, no notice); owner to say whether the limit is enforced only when the order is confirmed
