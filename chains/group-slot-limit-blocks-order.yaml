@@ -3,7 +3,7 @@
 # order exists for the Kadapa customer: cancel it in the User App (Track Pickup > Cancel Pickup) before the next run, because the customer
 # cannot place another order while one is open. Needs the phone.
 id: group-slot-limit-blocks-order
-known: VERIFIED 2026-12-02 the app confirms a pickup for a slot with limit 0 (order placed, then cancelled by hand); owner to say whether limit 0 means no limit or limits are not enforced. WARNING: every run of this chain creates a real order that must be cancelled in the User App
+known: "VERIFIED 2026-12-02 the app confirms a pickup for a slot with limit 0 (order placed, then cancelled by hand); owner to say whether limit 0 means no limit or limits are not enforced. WARNING: every run of this chain creates a real order that must be cancelled in the User App"
 title: A group slot limit of 0 stops the order being confirmed
 connects: [groups, user-app, orders]
 needs:
