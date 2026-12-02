@@ -3,6 +3,7 @@ import { readRateCard } from '../admin/ratecard.mjs'
 import { readItemPicker } from './picker.mjs'
 import { orderValueFromRatecard, stockSum } from './orders.mjs'
 import { findOrderIds, readOcc, readStock, discoverWarehouse } from '../admin/checks.mjs'
+import { checkListBasics } from './listcheck.mjs'
 import { rbacRouteSweep } from './rbac.mjs'
 import { readFileSync } from 'node:fs'
 import { submitEmptyExecutiveForm, fillExecutiveForm, makeExecutiveData, writeTinyPng, findExecutive, blockExecutive } from '../admin/executive.mjs'
@@ -180,5 +181,13 @@ export const VOCABULARY = {
       probe: (path) => probeUrl(sub, path),
       log: (m) => ctx.log?.(m)
     })
-  })
+  }),
+  /** Basic list checks (table or empty state, page 2 differs, search finds an existing value) on each of args.paths. Returns the problems. */
+  'check-list-pages': async (ctx, args, { session }) => {
+    const problems = []
+    const stats = { pages: 0, withRows: 0, paged: 0, searched: 0 }
+    for (const path of args.paths) problems.push(...(await checkListBasics(session, path, stats)))
+    ctx.log?.(`List checks: ${stats.pages} pages, ${stats.withRows} with rows, ${stats.paged} had a second page, ${stats.searched} had a search box`)
+    return problems
+  }
 }
