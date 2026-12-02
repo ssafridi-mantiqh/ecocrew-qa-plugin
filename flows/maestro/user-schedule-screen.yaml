@@ -1,5 +1,5 @@
 # User App: go as far as the "When should our pickup executive arrive?" screen and stop there. Nothing is confirmed, so no order is created.
-# Params: PHONE, OTP, DAY (two-digit day of the month to select, for example 04). The chain reads the dates and slots from the phone's hierarchy afterwards.
+# Params: PHONE, OTP, DAY (two-digit day of the month to select, for example 04), PICK (true: also tap the slot), SLOT (for example Evening Slot). The chain reads the dates and slots from the phone's hierarchy afterwards.
 appId: com.ecocrew.app.sit
 ---
 - launchApp:
@@ -49,3 +49,9 @@ appId: com.ecocrew.app.sit
 - takeScreenshot: schedule-screen
 - tapOn: "${DAY}"
 - takeScreenshot: schedule-screen-day-selected
+- runFlow:
+    when:
+      true: ${PICK == 'true'}
+    commands:
+      - tapOn: ".*${SLOT}.*"
+      - takeScreenshot: schedule-screen-slot-picked

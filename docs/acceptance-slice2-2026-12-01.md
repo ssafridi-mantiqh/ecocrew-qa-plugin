@@ -126,3 +126,10 @@ Add configuration (2), Add executive comment (3), Add admin expense (4), Create 
 Not checked because the dialog shows no required markers (an empty save could create a blank record): Add role, Add cancellation reason, Create
 payment mode. Not checked: the Add admin dialog (Admin users > Admins tab), FAQ category (blocked even for super admin), and forms of modules left
 out for the franchise model (drivers, eco store, outward). Successful create/edit of these dialogs is not covered.
+
+## Added 2026-12-02 (late): User App slot check (VERIFIED live, open question for the owner)
+
+Chain `group-slot-limit-reaches-user-app` (needs the phone, changes data, cleans up; ran live twice, no leftovers): with a one-off override of limit 0 on the
+Evening slot two days ahead, the User App schedule screen shows that slot exactly as before (screenshots compared, state attributes identical), tapping it
+still enables 'Select Payout Option', and no notice appears. The admin form accepts a limit of 0. Not tested: whether Confirm Pickup is refused (it would
+create an order that has to be cancelled). The chain is marked `known:` until the owner says how limits are meant to behave (bugs B19 and B21).
