@@ -168,3 +168,13 @@ test('the report says no backend problems were seen when the log is clean, and s
   recordStep(off, step('doctor'))
   assert.doesNotMatch(renderReport(off), /Backend and network findings/)
 })
+
+test('known issues do not fail the run: the title counts them and the exit code stays 0', () => {
+  const st = baseState()
+  recordStep(st, step('doctor'))
+  recordStep(st, { ...step('chain:3', 'known', 'OBSERVED', 'totals identical (known: under development)') })
+  assert.match(renderReport(st).split('\n')[0], /PASSED with 1 known issue/)
+  assert.equal(runOutcome(st).exitCode, 0)
+  assert.match(renderReport(st), /## Known issues/)
+  assert.match(renderReport(st), /under development/)
+})

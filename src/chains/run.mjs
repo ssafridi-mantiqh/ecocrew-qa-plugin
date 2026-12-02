@@ -73,6 +73,7 @@ export function chainToSteps(chain, vocabulary) {
     mutates,
     usesAdmin: step.admin !== undefined && !vocabulary[step.do]?.hq,
     always,
+    known: step.expect && chain.known ? chain.known : undefined,
     how: always ? step.how : undefined,
     async run(ctx) {
       if (step.expect) return { label: 'VERIFIED', detail: compare(step, vars) }

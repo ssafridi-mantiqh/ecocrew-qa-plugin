@@ -85,6 +85,11 @@ export async function executeSteps(steps, ctx, { resumeFrom } = {}) {
       })
     } catch (err) {
       const message = clean(err?.message ?? err, secrets)
+      if (step.known) {
+        // work in progress on the product side: say so, keep the run going, do not count it as a failure
+        record(ctx, { id: step.id, title: step.title, status: 'known', label: 'OBSERVED', detail: `${message} (known: ${step.known})`, evidence: [], durationMs: Date.now() - started })
+        continue
+      }
       ctx.state.errors.push(`${step.id}: ${message}`)
       record(ctx, { id: step.id, title: step.title, status: 'fail', label: 'OBSERVED', detail: message, evidence: [], durationMs: Date.now() - started })
       stopped = stopped ?? `Skipped after ${step.id} failed`

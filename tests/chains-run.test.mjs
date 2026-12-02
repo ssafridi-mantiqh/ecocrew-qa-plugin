@@ -141,3 +141,10 @@ test('a step result summarises a large value instead of printing all of it', asy
   await runChains(ctx, [chain({ steps: [{ admin: 'superAdmin', do: 'left' }] })], vocab(big, []))
   assert.ok(ctx.state.steps[0].detail.length <= 220, ctx.state.steps[0].detail.length)
 })
+
+test('a chain with a known reason reports a failed expectation as a known issue, not a failure', async () => {
+  const { ctx } = makeCtx()
+  await runChains(ctx, [chain({ known: 'under development' })], vocab(['a'], ['b']))
+  assert.equal(statuses(ctx).at(-1), 'known')
+  assert.match(ctx.state.steps.at(-1).detail, /known: under development/)
+})

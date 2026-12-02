@@ -43,16 +43,19 @@ Labels: VERIFIED (seen in a live run), UNIT-TESTED (only with fakes), NOT RUN.
 
 Network recorder durations read 0; the rate-card reader missed table page 2 and expected empty categories; the picker reader read from a scrolled list; the session could not open pages without a city selector; the role tree needs the "+ N more" chip opened; a correct block was misread as a leak; `network.json` was written before its folder existed.
 
-## Added 2026-12-02: dashboard scope chain (VERIFIED finding)
+## Added 2026-12-02: dashboard scope chain (KNOWN: feature under development)
 
-Chain `dashboard-scoped-by-city` (new operator `differs`) FAILS on the sandbox, repeatably (two chain runs plus manual checks): the
-dashboard's settled B2C totals are identical for Kadapa and Tirupati (recent 46 orders / ₹57,281; year 26,882 orders / ₹76,86,029).
-Direct evidence: `GET /analysis/monthly-order-details-b2c?year=2026&warehouseIds=<id>` returned the same 3640-byte body (same hash)
-for Kadapa's warehouse, Tirupati's warehouse, a warehouse id that does not exist, and no filter. So the sandbox backend ignores
-`warehouseIds` on that endpoint; the admin sends it correctly (checked in the request URLs; `/analysis/monthly-order-details-b2b`
-sends `cityId`, not checked for scoping). Impact if the same holds in production: a franchise sub-admin's dashboard shows every
-city's B2C numbers. Caveat: sandbox backend version only. Other dashboard endpoints (collection, top material, executive report) were not
-checked for scoping.
+Chain `dashboard-scoped-by-city` (new operator `differs`, new chain field `known:`) compares the dashboard's settled B2C totals for
+Kadapa and Tirupati. They are identical (recent 46 orders / ₹57,281; year 26,882 orders / ₹76,86,029). The owner confirmed on
+2026-12-02 that the dashboard metrics are under development, so this is reported as a **known issue** (does not fail the run; exit 0)
+until the `known:` line is removed from the chain.
 
-Tool lesson from the same work: the dashboard cards fill in one after another (a first read showed 455 orders for the year, the settled
-page 26,882), so readers must wait for stable figures; `readDashboardTotals` now requires three identical reads.
+Evidence behind it (sandbox, VERIFIED): the admin sends `warehouseIds` / `cityId` correctly, but of 14 dashboard endpoints re-sent with
+Kadapa's warehouse, Tirupati's warehouse and a bogus warehouse id, 11 returned byte-identical responses
+(monthly-order-details-b2c and -b2b, weekly-pickup-analysis, get-cancelled-orders, collection-analysis, monthly-bulk-analysis,
+individual-sales-analysis, top-material-analysis, vendor-analysis, profit-reports-and-stock, pickup-expense), `actual-report` varied
+with the scope, and `slot-analysis` and `pickup-executive/monthly-report` send no scope parameter. When the dashboard work lands, remove
+`known:` and re-run: the chain then becomes a real regression check.
+
+Tool lesson: the dashboard cards fill in one after another (a first read showed 455 orders for the year, the settled page 26,882), so
+readers must wait for stable figures; `readDashboardTotals` now requires three identical reads.
