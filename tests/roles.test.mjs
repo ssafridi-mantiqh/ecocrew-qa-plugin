@@ -188,3 +188,13 @@ test('set-role-module is a data-changing hq verb and the role-edit chain restore
   assert.equal(chain.cleanup[0].args.checked, false)
   assert.ok(chain.cleanup[0].how)
 })
+
+test('probeUrl retries once when the page load times out, and returns "timeout" if it times out twice', async () => {
+  const timeout = () => Object.assign(new Error('Timeout 30000ms exceeded'), { name: 'TimeoutError' })
+  let calls = 0
+  const flaky = { goto: async () => { calls++; if (calls === 1) throw timeout() }, page: { url: () => 'https://x/p', waitForTimeout: async () => {}, evaluate: async () => 'Roles | Admins' } }
+  assert.equal(await probeUrl(flaky, '/p'), 'loads')
+  assert.equal(calls, 2)
+  const dead = { goto: async () => { throw timeout() }, page: { url: () => 'x', waitForTimeout: async () => {}, evaluate: async () => '' } }
+  assert.equal(await probeUrl(dead, '/p'), 'timeout')
+})
