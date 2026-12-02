@@ -1,0 +1,30 @@
+# The add-executive form refuses an empty submit and asks for every required field. Creates nothing.
+id: executive-form-requires-fields
+title: The add-executive form asks for every required field
+connects: [executives]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - app: expected
+    do: list
+    args:
+      items:
+        - Please enter name
+        - Please enter phone no.
+        - Please enter email
+        - Please enter address
+        - Please enter state
+        - Please enter Pincode
+        - Please enter home city
+        - Please enter valid upi id
+        - Please select identity proof
+        - Please enter password
+    save: expected
+  - admin: superAdmin
+    do: submit-empty-executive-form
+    save: shown
+  - expect: same-items
+    left: expected
+    right: shown
+    explain: The add-executive form's required-field messages changed
