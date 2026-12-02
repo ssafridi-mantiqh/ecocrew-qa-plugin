@@ -39,6 +39,7 @@ export function validateChain(chain, vocabulary) {
   if (!Array.isArray(chain?.steps)) errors.push('steps must be a list')
   else chain.steps.forEach((s, i) => errors.push(...validateStep(s, i + 1, verbs, 'steps')))
   if (chain?.known !== undefined && !String(chain.known).trim()) errors.push('known must say why (for example: dashboard is under development)')
+  if (chain?.leaves !== undefined && !String(chain.leaves).trim()) errors.push('leaves must say what remains (for example: a blocked QA- executive)')
   if (chain?.needs?.mutates && !(Array.isArray(chain.cleanup) && chain.cleanup.length)) errors.push('a chain with needs.mutates must have a cleanup')
   ;(chain?.cleanup ?? []).forEach((s, i) => {
     errors.push(...validateStep(s, i + 1, verbs, 'cleanup'))

@@ -1,0 +1,29 @@
+# CHANGES DATA: a franchise sub-admin adds an executive through the form, the executive shows up in the list and can sign in to the
+# Pickup App. Cleanup blocks the executive: the product has no delete, so a blocked QA- record stays (listed as Left behind).
+# Needs the phone. The sub-admin's header city must be the configured city (the runner selects it).
+id: new-executive-to-login
+title: A new executive appears in the list and can sign in to the Pickup App
+connects: [executives, pickup-app]
+leaves: A blocked executive named QA-<run>-Executive stays in Master directory > Pickup executives (executives cannot be deleted)
+needs:
+  personas: [subAdmin]
+  phone: [executive]
+  mutates: true
+steps:
+  - admin: subAdmin
+    do: create-executive
+    save: created
+  - admin: subAdmin
+    do: find-created-executive
+    save: inList
+  - expect: same-items
+    left: created
+    right: inList
+    explain: The new executive is not in the executive list
+  - app: pickup
+    do: pickup-login-as-created
+    # this step fails the chain itself when the executive cannot sign in (it names the Maestro step that stopped)
+cleanup:
+  - admin: subAdmin
+    do: block-created-executive
+    how: Open Master directory > Pickup executives, find the executive named QA-<run>-Executive and press Block (there is no delete)

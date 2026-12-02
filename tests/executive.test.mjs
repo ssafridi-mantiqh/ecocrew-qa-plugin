@@ -94,3 +94,62 @@ test('fillExecutiveForm refuses to continue when the form shows another working 
   await assert.rejects(fillExecutiveForm(s, DATA, { save: true }), /Working City shows "Pune" but "Kadapa" was expected/)
   assert.ok(!log.includes('button:SAVE'))
 })
+
+import { findExecutive, blockExecutive } from '../src/admin/executive.mjs'
+import { runChains } from '../src/chains/run.mjs'
+import { loadConfig } from '../src/config.mjs'
+import { createRunState } from '../src/state.mjs'
+
+function listSession(rows) {
+  const clicked = []
+  let pageNo = 0
+  const s = {
+    goto: async () => {}, ensureCity: async () => {},
+    page: {
+      waitForSelector: async () => {}, waitForTimeout: async () => {},
+      getByRole: (_r, o) => ({ click: async () => clicked.push(String(o.name)), count: async () => 1, first() { return this } }),
+      evaluate: async (fn, arg) => {
+        if (fn.name === 'CLICK_NEXT') { if (pageNo < rows.length - 1) { pageNo++; return true } return false }
+        if (fn.name === 'EXECUTIVE_ROWS') return rows[pageNo]
+        if (fn.name === 'CLICK_ROW_BUTTON') { clicked.push(`row:${arg.mobile}:${arg.button}`); return rows.flat().some((r) => r[2] === arg.mobile) }
+        return null
+      }
+    }
+  }
+  return { s, clicked }
+}
+const ROWS = [[['1', 'sameer', '9876543210', 'a@b', 'Active', 'ON', 'ON', 'View Block']], [['2', 'QA-x-Executive', '9000012345', 'q@example.com', 'Active', 'ON', 'ON', 'View Block']]]
+
+test('findExecutive looks through every page of the list and returns name, mobile and status', async () => {
+  const { s } = listSession(ROWS)
+  assert.deepEqual(await findExecutive(s, '9000012345'), { name: 'QA-x-Executive', mobile: '9000012345', status: 'Active' })
+})
+
+test('findExecutive returns null when no row has that mobile', async () => {
+  const { s } = listSession(ROWS)
+  assert.equal(await findExecutive(s, '9111111111'), null)
+})
+
+test('blockExecutive presses Block on the row with that mobile and confirms if asked; it fails when the row is missing', async () => {
+  const { s, clicked } = listSession(ROWS)
+  await blockExecutive(s, '9000012345')
+  assert.ok(clicked.includes('row:9000012345:Block'))
+  await assert.rejects(blockExecutive(listSession(ROWS).s, '9111111111'), /No executive with mobile 9111111111/)
+})
+
+test('a chain with a leaves note records it as left behind even when everything passed', async () => {
+  const config = loadConfig(undefined, {}); config.city.name = 'Kadapa'
+  const ctx = { config, state: createRunState(config), sessions: { superAdmin: { ensureCity: async () => {} } }, secrets: [], env: {}, runDir: '/tmp/x', log: () => {}, confirm: async () => true }
+  const chain = { id: 'ex', title: 'Ex', connects: ['executives'], needs: { personas: ['superAdmin'], mutates: true }, leaves: 'a blocked QA- executive (executives cannot be deleted)',
+    steps: [{ admin: 'superAdmin', do: 'go' }], cleanup: [{ admin: 'superAdmin', do: 'go', how: 'Block it' }] }
+  await runChains(ctx, [chain], { go: async () => 1 })
+  assert.equal(ctx.state.leftovers.length, 1)
+  assert.match(ctx.state.leftovers[0].how, /cannot be deleted/)
+})
+
+test('the create chain ships: it changes data, cleans up by blocking, and says the blocked record stays', () => {
+  const c = loadChains(fileURLToPath(new URL('../chains/', import.meta.url)), VOCABULARY).find((x) => x.id === 'new-executive-to-login')
+  assert.equal(c.needs.mutates, true)
+  assert.ok(c.leaves)
+  assert.equal(c.cleanup[0].do, 'block-created-executive')
+})

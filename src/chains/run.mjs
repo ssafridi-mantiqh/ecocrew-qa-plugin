@@ -99,6 +99,8 @@ export async function runChains(ctx, chains, vocabulary) {
     const steps = chainToSteps(chain, vocabulary)
     const before = ctx.state.steps.length
     await executeSteps(steps, { ...ctx, confirm })
+    // records the product cannot remove (a chain's `leaves` note) are always reported, even when everything passed
+    if (chain.leaves && ctx.state.steps.slice(before).some((r) => r.status === 'pass' && !r.id.includes('cleanup'))) (ctx.state.leftovers ??= []).push({ chain: chain.id, step: `${chain.id}:leaves`, how: chain.leaves })
     // a cleanup step that did not pass means something may be left behind: say how a person removes it
     for (const r of ctx.state.steps.slice(before)) {
       const cleanup = steps.find((s) => s.id === r.id && s.always)

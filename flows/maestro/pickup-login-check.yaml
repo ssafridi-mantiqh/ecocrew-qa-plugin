@@ -1,0 +1,22 @@
+# Pickup App: sign in with the given executive and stop. Passes when the login screen is left (no error), fails when it stays.
+# Params: PHONE, PASSWORD. Used by the new-executive chain; the executive has no order, so no home element is asserted.
+appId: com.ecocrew.pickup.sit
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- extendedWaitUntil:
+    visible: "Enter Mobile Number"
+    timeout: 20000
+- tapOn: "Enter Mobile Number"
+- inputText: ${PHONE}
+- tapOn: "Password"
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: "Sign in"
+- runFlow: dismiss-battery.yaml
+- extendedWaitUntil:
+    notVisible: "Enter Mobile Number"
+    timeout: 30000
+- takeScreenshot: login-ok

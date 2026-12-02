@@ -60,3 +60,57 @@ export async function fillExecutiveForm(s, data, { save = false } = {}) {
     await s.page.waitForTimeout(3000)
   }
 }
+
+function EXECUTIVE_ROWS() {
+  return [...document.querySelectorAll('main tbody tr.ant-table-row')].map((r) => [...r.querySelectorAll('td')].map((td) => td.innerText.replace(/\s+/g, ' ').trim()))
+}
+function CLICK_NEXT() {
+  const next = document.querySelector('.ant-pagination-next:not(.ant-pagination-disabled)')
+  if (!next) return false
+  next.click()
+  return true
+}
+function CLICK_ROW_BUTTON({ mobile, button }) {
+  const row = [...document.querySelectorAll('main tbody tr.ant-table-row')].find((r) => r.querySelectorAll('td')[2]?.innerText.trim() === mobile)
+  const target = row && [...row.querySelectorAll('td:last-child button, td:last-child a')].find((b) => b.innerText.trim() === button)
+  if (!target) return false
+  target.click()
+  return true
+}
+
+const LIST = '/master-directory/pickup-executives/list-pickup-executives'
+
+async function openList(s) {
+  await s.goto(LIST)
+  await s.page.waitForSelector('main tbody tr.ant-table-row', { timeout: 30000 })
+  await s.page.waitForTimeout(1500)
+}
+
+/** The list row for this mobile as {name, mobile, status}, looking through every page, or null. */
+export async function findExecutive(s, mobile) {
+  await openList(s)
+  for (let pages = 0; pages < 30; pages++) {
+    const hit = (await s.page.evaluate(EXECUTIVE_ROWS)).find((c) => c[2] === mobile)
+    if (hit) return { name: hit[1], mobile: hit[2], status: hit[4] }
+    if (!(await s.page.evaluate(CLICK_NEXT))) return null
+    await s.page.waitForTimeout(1500)
+  }
+  return null
+}
+
+/** Presses Block on the row with this mobile and confirms the dialog if one appears. Executives cannot be deleted. */
+export async function blockExecutive(s, mobile) {
+  await openList(s)
+  for (let pages = 0; pages < 30; pages++) {
+    if (await s.page.evaluate(CLICK_ROW_BUTTON, { mobile, button: 'Block' })) {
+      await s.page.waitForTimeout(1000)
+      const confirm = s.page.getByRole('button', { name: /^(Yes|OK|Confirm|Block)$/ })
+      if ((await confirm.count()) > 0) await confirm.first().click()
+      await s.page.waitForTimeout(2000)
+      return
+    }
+    if (!(await s.page.evaluate(CLICK_NEXT))) break
+    await s.page.waitForTimeout(1500)
+  }
+  throw new Error(`No executive with mobile ${mobile} was found in the list`)
+}

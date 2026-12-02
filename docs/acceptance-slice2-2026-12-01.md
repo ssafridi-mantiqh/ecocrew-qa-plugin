@@ -77,3 +77,9 @@ to the sub-admin. Sandbox only; the owner should say whether API-level scoping i
 Executive form (explored, nothing saved), route `/pickup-executives/add-pickExec`: Full Name, Mobile number, Email, Address,
 House no./Building name, State, Pincode, Home City, Working City (dropdown; Kadapa for the sub-admin), Fund Id (UPI ID), Identity proof
 (type + upload), Upload Profile Pic, Password; DISCARD / SAVE. No warehouse field.
+
+## Added 2026-12-02: executive chains
+
+- `executive-form-requires-fields` (read-only): VERIFIED pass. Pressing SAVE on the empty add-executive form shows exactly the 10 required-field messages and creates nothing.
+- `new-executive-to-login` (changes data): built and UNIT-TESTED (309 tests); the form fill was verified on the live form by a dry run that never pressed SAVE (all fields took their values, Working City showed Kadapa, ID proof selected, no validation errors). The live run is NOT RUN: it creates a QA- executive for the Kadapa franchise, checks the list, signs in to the Pickup App, then blocks it. Executives have no delete (list actions are View and Block), so a blocked QA- record stays and is reported under "Left behind". Unverified until the live run: the SAVE result, the Block confirmation dialog, and what the Pickup App shows after a new executive's first sign-in.
+- Form facts: Working City is a disabled field that mirrors the header city (the tool refuses to save if it differs); ID proof is a multi-select with Adhaar card, VoterID, Driving License, Pan card, Passport; profile picture and ID upload are optional.
