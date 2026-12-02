@@ -1,0 +1,25 @@
+# The dialog asks for a category name although only Category Image is marked required.
+# Opens the dialog, presses its save button empty and compares the validation messages. Creates nothing: the check refuses dialogs without
+# required-field markers and fails loudly if the dialog closes after the press.
+id: ratecard-category-dialog-requires-fields
+title: The Add rate card category dialog asks for its required fields
+connects: [rate-card]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - app: expected
+    do: list
+    args:
+      items:
+        - Please input your category name
+        - Please upload category image
+    save: expected
+  - admin: superAdmin
+    do: submit-empty-dialog
+    args: { path: /master-directory/rate-card/list-rate-card, openLabel: 'Add', saveLabel: Save }
+    save: shown
+  - expect: same-items
+    left: expected
+    right: shown
+    explain: The dialog's required-field messages changed

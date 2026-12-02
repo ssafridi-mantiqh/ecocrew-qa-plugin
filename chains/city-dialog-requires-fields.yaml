@@ -1,0 +1,28 @@
+# OBSERVED 2026-12-02: the dialog marks Search Radius (in meters) as required but shows no message for it.
+# Opens the dialog, presses its save button empty and compares the validation messages. Creates nothing: the check refuses dialogs without
+# required-field markers and fails loudly if the dialog closes after the press.
+id: city-dialog-requires-fields
+title: The Add City dialog asks for its required fields
+connects: [cities]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - app: expected
+    do: list
+    args:
+      items:
+        - Please select state!
+        - Please select city!
+        - Please enter account holder name!
+        - Please enter latitude!
+        - Please enter longitude!
+    save: expected
+  - admin: superAdmin
+    do: submit-empty-dialog
+    args: { path: /master-directory/city, openLabel: 'Add City', saveLabel: Save }
+    save: shown
+  - expect: same-items
+    left: expected
+    right: shown
+    explain: The dialog's required-field messages changed
