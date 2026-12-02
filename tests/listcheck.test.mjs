@@ -71,3 +71,21 @@ test('checkListBasics counts what it actually exercised: pages, pages with rows,
   await checkListBasics(fakeList({ pages: [P1], search: false }), '/b', stats)
   assert.deepEqual(stats, { pages: 2, withRows: 2, paged: 1, searched: 1 })
 })
+
+test('checkListBasics signs in again and retries once when the session has expired mid-run', async () => {
+  const s = fakeList({ pages: [P1] })
+  const goto = s.goto
+  let first = true
+  let logins = 0
+  s.goto = async (p) => { if (first) { first = false; throw Object.assign(new Error('Signed out'), { code: 'AUTH' }) } return goto(p) }
+  s.ensureLoggedIn = async () => { logins++ }
+  assert.deepEqual(await checkListBasics(s, '/x'), [])
+  assert.equal(logins, 1)
+})
+
+test('checkListBasics reports "signed out" if the retry after signing in fails too', async () => {
+  const s = fakeList({ pages: [P1] })
+  s.goto = async () => { throw Object.assign(new Error('Signed out'), { code: 'AUTH' }) }
+  s.ensureLoggedIn = async () => {}
+  assert.deepEqual(await checkListBasics(s, '/x'), ['/x: signed out'])
+})

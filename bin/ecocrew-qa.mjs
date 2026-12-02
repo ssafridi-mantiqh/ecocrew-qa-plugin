@@ -15,6 +15,7 @@ import { b2cSteps } from '../src/steps/b2c.mjs'
 import { finishRun } from '../src/finish.mjs'
 import { bundleFeedback } from '../src/feedback.mjs'
 import { scrubDirectory } from '../src/redact-files.mjs'
+import { selectForRunAll } from '../src/chains/runall.mjs'
 import { applyOverrides, assertDataChangesAllowed } from '../src/safety.mjs'
 import { loadChains } from '../src/chains/load.mjs'
 import { runChains } from '../src/chains/run.mjs'
@@ -84,8 +85,9 @@ async function main(argv) {
       chains = loadChains(fileURLToPath(new URL('../chains/', import.meta.url)), VOCABULARY)
       if (args.action === 'map') { console.log(formatModuleMap(chains)); return 0 }
       if (args.resume) throw new Error('--resume is not supported for chains yet: run the chain again')
-      const picked = selectChains(chains, args)
+      const picked = args.action === 'run-all' ? selectForRunAll(chains, args) : selectChains(chains, args)
       if (args.action === 'list') { console.log(formatChainList(picked)); return 0 }
+      if (!picked.length) throw new Error('No chains match: nothing to run')
       chains = picked
     } catch (err) {
       console.error(err.message)
@@ -100,6 +102,8 @@ async function main(argv) {
     const rl = createInterface({ input: process.stdin, output: process.stdout })
     try {
       const ctx = { config, state, sessions: rt.sessions, maestro: rt.maestro, exec: rt.exec, env: process.env, secrets, runDir, confirm: makeConfirm({ rl, yes: args.yes }), log: console.log }
+      state.chainsRun = chains.map((c) => c.id)
+      if (args.action === 'run-all') console.log(`Running ${chains.length} chains: ${chains.map((c) => c.id).join(', ')}`)
       await runChains(ctx, chains, VOCABULARY)
       return finishRun({ state, runDir, config, rt, secrets })
     } finally {
