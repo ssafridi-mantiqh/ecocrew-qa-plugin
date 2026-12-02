@@ -3,6 +3,7 @@ import { readRateCard } from '../admin/ratecard.mjs'
 import { readItemPicker } from './picker.mjs'
 import { orderValueFromRatecard, stockSum } from './orders.mjs'
 import { findOrderIds, readOcc, readStock, discoverWarehouse } from '../admin/checks.mjs'
+import { readDashboardTotals } from '../admin/dashboard.mjs'
 import { readPaymentModes, readNgos } from '../admin/payments.mjs'
 import { parsePayoutOptions } from './payout.mjs'
 import { runMaestroFlow } from '../maestro.mjs'
@@ -94,5 +95,7 @@ export const VOCABULARY = {
   /** Pure: the total shown on the stock summary of vars[args.stock]. */
   'stock-total': async (ctx, args, { vars }) => vars[args.stock]?.total,
   /** CHANGES DATA: ticks or unticks args.module on the role (args.role, else the configured sub-admin role) and saves. */
-  'set-role-module': hq(async (ctx, args, { session }) => setRoleModule(session, args.role ?? ctx.config.personas.subAdmin?.role, args.module, args.checked))
+  'set-role-module': hq(async (ctx, args, { session }) => setRoleModule(session, args.role ?? ctx.config.personas.subAdmin?.role, args.module, args.checked)),
+  /** The B2C dashboard totals for args.city (a city name). */
+  'read-dashboard-totals': async (ctx, args, { session }) => readDashboardTotals(session, { city: args.city })
 }

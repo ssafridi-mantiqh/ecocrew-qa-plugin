@@ -1,0 +1,22 @@
+# The dashboard's B2C totals follow the selected city. OBSERVED 2026-12-01: Kadapa, Tirupati and the all-city default sent
+# different warehouseIds to /analysis/monthly-order-details-b2c and got identical totals back, so a franchise admin may be
+# seeing every city's numbers. This chain fails while that is true. Compare two cities that both have warehouses.
+id: dashboard-scoped-by-city
+title: Dashboard B2C totals differ between two cities
+connects: [dashboard, cities, orders]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: read-dashboard-totals
+    args: { city: Kadapa }
+    save: kadapa
+  - admin: superAdmin
+    do: read-dashboard-totals
+    args: { city: Tirupati }
+    save: tirupati
+  - expect: differs
+    left: kadapa
+    right: tirupati
+    explain: Dashboard B2C totals are identical for Kadapa and Tirupati, so the dashboard is not scoped by city
