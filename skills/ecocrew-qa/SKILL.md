@@ -57,3 +57,9 @@ B2B, eco store, serviceability, role editing, multiple warehouses, and the rules
 - `--url <adminUrl> --api <apiBase>` overrides the environment for one run (both are required together).
 - A run or chain that creates or changes data is refused on any url whose host lacks a whole word such as sandbox, staging, test, dev, qa, uat,
   preview or localhost. `--allow-production-writes` overrides it; do not use it unless the owner said so. Read-only chains run anywhere.
+
+## Run everything
+
+- `ecocrew-qa chains run-all` runs every read-only chain that needs no phone (one report, one summary table). Add `--with-phone` for the read-only phone chains and `--with-changes` for the chains that create or change sandbox data (ask the person first).
+- Read the report's first line and its "Chain summary" table. `known` rows are work in progress on the product side: report them, do not try to fix them.
+- If a chain says the result is inconclusive, fix what it names (login, open order, phone state) and run only that chain again with `chains run --id <chain>`.
