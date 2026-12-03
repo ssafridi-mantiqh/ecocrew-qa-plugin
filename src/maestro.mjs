@@ -25,6 +25,8 @@ export async function runMaestroFlow({ maestroBin, device, flow, env = {}, debug
   const { stdout, code } = await exec(maestroBin, args)
   scrubDirectory(debugDir, secrets) // the debug output records every value typed into the phone
   const parsed = parseMaestroOutput(stdout)
+  // exit 127 is how a missing program shows up: say so, rather than leaving callers to guess at "an earlier order"
+  if (code === 127 && parsed.failedStep === null) parsed.failedStep = 'Maestro could not be started (install Maestro 2.13.0 and set MAESTRO_BIN to its path)'
   return {
     passed: code === 0 && parsed.failedStep === null,
     steps: parsed.steps,
