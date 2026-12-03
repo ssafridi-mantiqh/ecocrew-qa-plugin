@@ -5,6 +5,10 @@ import { loadConfig, chooseProfile, personaNames, validateConfig } from '../src/
 import { resolveHome } from '../src/home.mjs'
 import { resolveApiBase } from '../src/apiguard.mjs'
 import { partitionByPersonas } from '../src/chains/personas.mjs'
+import { parseTerm, searchCity, summarizeFindings } from '../src/admin/diagnose.mjs'
+import { dumpScreen, describeScreen } from '../src/adb_ui.mjs'
+import { listDevices } from '../src/adb.mjs'
+import { pickSerial } from '../src/runtime.mjs'
 import { checkRequirements } from '../src/needs.mjs'
 import { buildInventory } from '../src/registry/inventory.mjs'
 import { readSidebar, readSidebarGroups } from '../src/admin/roles.mjs'
@@ -165,6 +169,29 @@ async function main(argv) {
       await rt.close()
     }
   }
+  if (cmd === 'diagnose') {
+    let want
+    try { want = parseTerm(argv) } catch (err) { console.error(err.message); return 2 }
+    const problems = validateConfig(config, process.env, { profile: 'web', personas: ['superAdmin'] })
+    if (problems.length) { console.error(problems.join('\n')); return 2 }
+    const rt = await openRuntime({ config, env: process.env, needPhone: false, sessionsDir: home.sessionsDir(), personas: ['superAdmin'] })
+    try {
+      const s = rt.sessions.superAdmin
+      const cities = argv.includes('--all-cities') ? await (async () => { await s.goto('/dashboard'); return s.cityOptions() })() : [config.city.name || (await s.currentCity())]
+      const results = []
+      for (const city of cities) { console.log(`Searching ${city}...`); results.push(...await searchCity(s, city, want, console.log)) }
+      console.log(summarizeFindings(want, results).join('\n'))
+      console.log('Read-only: nothing was changed.')
+      return 0
+    } finally { await rt.close() }
+  }
+  if (cmd === 'screen') {
+    try {
+      const serial = pickSerial(await listDevices(realExec), config.device?.serial)
+      console.log(describeScreen(await dumpScreen({ exec: realExec, serial })).join('\n'))
+      return 0
+    } catch (err) { console.error(err.message); return 1 }
+  }
   if (cmd === 'discover') {
     const problems = validateConfig(config, process.env, { profile: 'web', personas: ['superAdmin'] })
     if (problems.length) { console.error(problems.join('\n')); return 2 }
@@ -261,7 +288,7 @@ async function main(argv) {
       await rt.close()
     }
   }
-  console.error('Usage: ecocrew-qa init [--yes] [--profile web] | doctor [--profile web|full] | preflight | run b2c [--yes] [--resume <runId>] | chains list|map|run ... | discover | needs [--module <m>|--tag <t>|--id <chain>] | bug [--from <runId>] [--existing <csv>] [--include-known] | feedback <runId> | scrub-runs')
+  console.error('Usage: ecocrew-qa init [--yes] [--profile web] | doctor [--profile web|full] | preflight | run b2c [--yes] [--resume <runId>] | chains list|map|run ... | diagnose --order <id>|--phone <mobile> [--all-cities] | screen | discover | needs [--module <m>|--tag <t>|--id <chain>] | bug [--from <runId>] [--existing <csv>] [--include-known] | feedback <runId> | scrub-runs')
   return 2
 }
 

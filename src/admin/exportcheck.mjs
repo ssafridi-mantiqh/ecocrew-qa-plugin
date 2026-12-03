@@ -31,6 +31,11 @@ export function parseCardTotals(text) {
   return orders && value ? { orders: toNumber(orders[1]), value: toNumber(value[1]) } : null
 }
 
+/** True when the widget itself says there is no data (its Export button then has nothing to export). */
+export function cardHasNoData(text) {
+  return /\bNo data\b/i.test(String(text))
+}
+
 const near = (a, b) => Math.abs(a - b) < 0.005
 
 /** Problems found in one exported file. */
@@ -73,7 +78,7 @@ function CARD_TEXT(button) {
  */
 export async function checkDashboardExports(s, { outDir, max = 20 } = {}) {
   const problems = []
-  const stats = { exported: [], skipped: [] }
+  const stats = { exported: [], skipped: [], silentNoData: [] }
   mkdirSync(outDir, { recursive: true })
   await s.goto('/dashboard')
   const buttons = s.page.locator('main button', { hasText: /^\s*Export\s*$/ })
@@ -85,8 +90,9 @@ export async function checkDashboardExports(s, { outDir, max = 20 } = {}) {
     const cardText = await button.evaluate(CARD_TEXT)
     const widget = `export ${i + 1} (${cardText.replace(/Refresh|Export|Select warehouse/g, '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'widget'})`
     if (await button.isDisabled()) { stats.skipped.push(`${widget}: button disabled (no data)`); continue }
+    const noData = cardHasNoData(cardText)
     try {
-      const [download] = await Promise.all([s.page.waitForEvent('download', { timeout: 25000 }), button.click()])
+      const [download] = await Promise.all([s.page.waitForEvent('download', { timeout: noData ? 6000 : 25000 }), button.click()])
       const file = join(outDir, `${i + 1}-${download.suggestedFilename().replace(/[^\w. -]/g, '_')}`)
       await download.saveAs(file)
       const { readFileSync, statSync } = await import('node:fs')
@@ -95,8 +101,14 @@ export async function checkDashboardExports(s, { outDir, max = 20 } = {}) {
       stats.exported.push(`${widget}: ${download.suggestedFilename()}, ${size} bytes, ${table ? `${table.rows.length} rows${table.total ? ' + total' : ''}` : 'no table'}`)
       problems.push(...judgeExport({ widget, filename: download.suggestedFilename(), size, table, card: parseCardTotals(cardText) }))
     } catch (err) {
-      stats.skipped.push(`${widget}: no download within 25 s`)
-      problems.push(`${widget}: Export produced no file within 25 s`)
+      if (noData) {
+        // the widget shows "No data": nothing to export. The button stays enabled and says nothing (OBSERVED), which is a note, not a failure
+        stats.skipped.push(`${widget}: widget shows "No data"; the button did nothing and gave no message`)
+        stats.silentNoData.push(widget)
+      } else {
+        stats.skipped.push(`${widget}: no download within 25 s`)
+        problems.push(`${widget}: the widget has data but Export produced no file within 25 s`)
+      }
     }
     await s.page.waitForTimeout(500)
   }
