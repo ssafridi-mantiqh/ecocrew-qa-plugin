@@ -25,6 +25,7 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { checkServedPincodes } from '../admin/serviceability.mjs'
 import { checkB2bListsConsistent, checkB2bDetailMatchesList, checkB2bSearchByMobile } from '../admin/b2b.mjs'
+import { checkEcoStoreTabs, checkEcoStoreDetails, checkEcoCancelReasons } from '../admin/ecostore.mjs'
 import { cancelCustomerOrders } from '../admin/ordercancel.mjs'
 import { readRoleModules, readSidebar, probeUrl, expectedSidebar, setRoleModule } from '../admin/roles.mjs'
 
@@ -156,6 +157,12 @@ export const VOCABULARY = {
   /** Opens each of args.paths and checks its title and highlighted sidebar item, then Back/Forward across the first pairs. Read-only. */
   'check-navigation': async (ctx, args, { session }) => checkNavigation(session, args.paths.slice(0, args.limit ?? 30), JSON.parse(readFileSync(fileURLToPath(new URL('../../data/routes.json', import.meta.url)), 'utf8')).routes, { pairs: args.pairs ?? 4 }),
   /** Checks each of args.paths for inputs with no label/placeholder/aria-label and that Tab moves through the controls. Read-only. */
+  /** Eco store orders: every status tab holds only its status, matches the API's count and rows, shares no order with another tab. Read-only; NotApplicable when all tabs are empty. */
+  'check-ecostore-tabs': async (ctx, args, { session }) => checkEcoStoreTabs(session),
+  /** Eco store orders: the first orders of each tab open a details page that matches the list row (customer, mobile, product, status, progress bar). Read-only. */
+  'check-ecostore-details': async (ctx, args, { session }) => checkEcoStoreDetails(session, { perTab: args?.perTab ?? 2 }),
+  /** Cancel eco store reasons (Admin and User): not empty, no blank, deleted or duplicate reason, table matches the API. Read-only. */
+  'check-ecostore-cancel-reasons': async (ctx, args, { session }) => checkEcoCancelReasons(session),
   'check-served-pincodes': async (ctx, args, { session }) => checkServedPincodes(session, { pincode: ctx.config.customer?.pincode ?? null }),
   /** B2B pickups: Ongoing/Completed/Cancelled agree with each other and their badges, and each page shows its API rows. Uses the first city that has B2B orders. Read-only. */
   'check-b2b-lists-consistent': async (ctx, args, { session }) => checkB2bListsConsistent(session),
