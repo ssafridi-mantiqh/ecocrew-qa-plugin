@@ -1,16 +1,27 @@
 ---
 name: ecocrew-qa
-description: Use when a tester wants to run or debug the Ecocrew B2C order flow end to end on the sandbox (User, Pickup and Warehouse apps plus Web Admin as super admin and as a city sub-admin), or to check why such a run failed.
+description: Use when a tester wants to test the Ecocrew Web Admin on any deployed URL (smoke, roles, lists, forms, resilience, connected-module chains), run the B2C order flow end to end with the phone apps, list bugs from a run, or check why a run failed.
 ---
 
-# Ecocrew QA: B2C order flow
+# Ecocrew QA: Web Admin testing and the order flow
 
-You drive a small command-line tool. The tool does the repeatable work; you ask the questions, confirm before anything changes, and recover from surprises on the phone.
+You drive a small command-line tool. The tool does the repeatable work; you ask the questions, confirm before anything changes, hand every human decision to the human, and recover from surprises.
 
-## Before you start
-1. Run `ecocrew-qa doctor`. Fix every line marked `✗` (a missing phone, app, Maestro 2.13.0 or environment variable). A Do Not Disturb warning is only a warning: banners can cover taps, so ask the tester to turn it on.
-2. If `ecocrew.qa.config.json` is missing, run `ecocrew-qa init` and ask the tester the questions **one at a time**: web admin URL, API base, User App server, who to test as, city, customer mobile, device, edge cases, customer payout (Donation or UPI), executive payment (Cash, UPI or Donation), weight, slot. Do not guess answers.
-3. Passwords and the customer login code come from environment variables (see the README). **Never ask for them in chat, never type them into a file, never echo them.** If one is missing, tell the tester which variable to set.
+## Start here: ask, then choose
+1. **Target.** Ask for the Web Admin URL (or a saved environment name) and which logins the tester has. **A Super Admin login alone is enough**; a city sub-admin or any other role is optional and enables more chains. Use `--url <adminUrl>` (the API base is detected; add `--api <apiBase>` only if asked) or `--env <name>`.
+2. **Profile.** Web Admin only is the default (`--profile web`: no phone, no Maestro). The phone apps need `--profile full` (chosen automatically for `run b2c` and `--with-phone`).
+3. Run `ecocrew-qa doctor --profile web` (or plain `doctor` for the phone setup). Fix every line marked `✗`. A Do Not Disturb warning is only a warning.
+4. If there is no config, run `ecocrew-qa init --profile web` (URL, optional environment name, Super Admin email, optional other login, optional city) and ask the questions **one at a time**; do not guess answers.
+5. Passwords and the customer login code come from environment variables (see the README). **Never ask for them in chat, never type them into a file, never echo them.** If one is missing, tell the tester which variable to set.
+6. **Pick what to test.** Run `ecocrew-qa chains map` and `chains list`, show the modules and suites (`--tag` values such as `generic`, `rbac`, `resilience`, `lists`), and ask **which module, suite or everything** (`chains run-all`). Do not default to the biggest run.
+7. **Requirement gate.** Run `ecocrew-qa needs --module <m>` (or `--tag`, `--id`) first. It lists, per chain, what is missing: a login that is not configured (the chain is skipped, not failed), a password, a mobile number, the service group. Ask the tester for what only they know; never invent it.
+8. **Confirm writes once.** Anything that changes data (`changes data` in `chains list`, `run b2c`, `--with-changes`) needs the tester's yes first, naming the target.
+
+## Human gates: stop and ask
+When a report says **NEEDS HUMAN** (exit code 3) or prints "A person has to decide", do **not** continue by yourself and never add `--yes` to get past it. Tell the tester what it wants, then continue only with their answer:
+- **upload**: the form needs a file (for example an ID proof). Show what the tool would upload; if the tester agrees add `--approve <gateId>`, or if they give their own file add `--file <gateId>=<path>`, and run the same command again.
+- **input**: a value only they know (for example the customer's service group): they set it in the config (`customer.group`, `city.comparisonName`) and you run again.
+- Other gates (destructive, credential, external write, production) work the same way: explain, wait for the human, resume with the command the report prints.
 
 ## Running
 - `ecocrew-qa preflight` is read-only: it reports a wrong city, an open order, a missing slot limit, or a User App that still needs its earlier order closed out. Report its output as it is.
@@ -18,7 +29,7 @@ You drive a small command-line tool. The tool does the repeatable work; you ask 
 - If a run stops, `ecocrew-qa run b2c --resume <runId>` continues from the first unfinished step. Do not start a new run while an order is still open: preflight will refuse.
 
 ## Reading the result
-- `runs/<runId>/report.md` is the report. Quote the first line (PASSED or FAILED at <step>), the failed step's detail, and the "Differences between admin views" section.
+- Everything is kept under `~/.ecocrew-qa/` (`ECOCREW_QA_HOME` changes it; inside the repo a local `ecocrew.qa.config.json` keeps the old folder layout). `runs/<runId>/report.md` is the report; `coverage.md` shows which modules were checked, skipped (and why) or have no chain. Quote the first line (PASSED or FAILED at <step>), the failed step's detail, and the "Differences between admin views" section.
 - `runs/<runId>/run_state.json` holds the values read (order id, pickup code, unload OTP, stock before and after).
 - `runs/<runId>/maestro/<flow>/` holds the phone screenshots and logs of each flow.
 - Label what you say: **VERIFIED** (the report shows it), **OBSERVED** (seen but not proven), **HYPOTHESIS** (your explanation). Do not call a bug fixed or a flow working without the report.
@@ -32,6 +43,10 @@ The tool reports the failed Maestro step and its folder. To look at the phone yo
 - Option labels contain hidden characters (a trailing tab, a leading emoji). Match them with a wildcard such as `Normal order.*` or `.*No tip`.
 - A login screen mid-run means the session ended; the flows log in again by themselves when they relaunch.
 - After a manual fix, resume with `--resume`; do not redo steps the report shows as passed.
+
+## Bugs from a run, and the spreadsheet
+- After a run with failures run `ecocrew-qa bug [--from <runId>] [--existing <csv of the team sheet>]`. It writes `runs/<runId>/bugs.csv` with the team's columns (`ID, Priority, Title, Module / App, Status, Steps to reproduce, Expected, Actual, Evidence (chain / where), Notes`). Priorities are suggestions; say so.
+- **The tool never sends anything to Google.** You do that part: show the rows to the tester, ask which spreadsheet and tab (the team sheet has one tab per tester), get their approval for the external write, then append with your own Sheets plugin. If you have no Sheets access, hand over the CSV for manual import.
 
 ## What this does not cover yet
 B2B, eco store, serviceability, role editing, multiple warehouses, and the rules "customer cannot cancel after assignment" and "executive cannot get a new order until the warehouse unloads". Executive payment by UPI or Donation, and customer payout by UPI, have not been run on a phone. Say so rather than claiming coverage.
@@ -54,7 +69,7 @@ B2B, eco store, serviceability, role editing, multiple warehouses, and the rules
 
 ## Pointing the tool at another environment, and the production guard
 
-- `--url <adminUrl> --api <apiBase>` overrides the environment for one run (both are required together).
+- `--url <adminUrl>` points one run at another deployment; the API base is detected from the admin's own traffic and shown in the report (add `--api <apiBase>` to set it yourself). `--env <name>` uses a saved environment. If the configured and detected API bases differ, the report says so: do not guess which is right.
 - A run or chain that creates or changes data is refused on any url whose host lacks a whole word such as sandbox, staging, test, dev, qa, uat,
   preview or localhost. `--allow-production-writes` overrides it; do not use it unless the owner said so. Read-only chains run anywhere.
 
