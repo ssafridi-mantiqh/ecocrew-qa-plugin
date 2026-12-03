@@ -49,7 +49,7 @@ test('the README explains how chains take city and group names from config (no s
 })
 
 test('the README and skill document the v0.2 features', () => {
-  for (const word of ['ECOCREW_QA_HOME', '--profile web', 'ecocrew-qa needs', 'ecocrew-qa bug', '--env', '--approve', '--file', 'NEEDS HUMAN', '--tag', 'coverage.md']) assert.ok(readme.includes(word), `README does not mention "${word}"`)
+  for (const word of ['ECOCREW_QA_HOME', '--profile web', 'ecocrew-qa needs', 'ecocrew-qa bug', 'ecocrew-qa discover', '--env', '--approve', '--file', 'NEEDS HUMAN', '--tag', 'coverage.md']) assert.ok(readme.includes(word), `README does not mention "${word}"`)
   for (const word of ['NEEDS HUMAN', 'ecocrew-qa bug', 'ecocrew-qa needs', '--approve', 'never sends anything to Google']) assert.ok(skill.includes(word), `SKILL.md does not mention "${word}"`)
 })
 
