@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 
 export const DEFAULTS = Object.freeze({
+  environments: {},
   env: {
     adminUrl: 'https://ecocrew-sandbox.mantiqh.in',
     apiBase: 'https://ecocrew.mantiqh.in/sandbox',
@@ -59,14 +60,39 @@ export function withDefaults(partial) {
   return merge(structuredClone(DEFAULTS), partial ?? {})
 }
 
-/** Returns human-readable problems; an empty array means the config and environment are usable. */
-export function validateConfig(config, env = process.env) {
+/** Admin personas that can sign in: the Super Admin always, plus every other persona that has an email. */
+export function personaNames(config) {
+  const others = Object.entries(config.personas ?? {}).filter(([k, v]) => k !== 'superAdmin' && v?.email).map(([k]) => k)
+  return ['superAdmin', ...others]
+}
+
+/** The environment variable holding a persona's password: ECOCREW_SUPERADMIN_PASSWORD, ECOCREW_SUBADMIN_PASSWORD, ECOCREW_<NAME>_PASSWORD. */
+export function passwordVarFor(persona) {
+  if (persona === 'superAdmin') return SECRETS.superAdmin
+  if (persona === 'subAdmin') return SECRETS.subAdmin
+  return `ECOCREW_${persona.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase()}_PASSWORD`
+}
+
+/** web = Web Admin only; full = also the phone apps. --profile wins; phone chains or `run b2c` mean full. */
+export function chooseProfile({ argv = [], needsPhone = false } = {}) {
+  const i = argv.indexOf('--profile')
+  if (i >= 0) {
+    const p = argv[i + 1]
+    if (p !== 'web' && p !== 'full') throw new Error(`--profile must be web or full (got "${p}")`)
+    return p
+  }
+  return needsPhone || (argv[0] === 'run' && argv[1] === 'b2c') ? 'full' : 'web'
+}
+
+/** Returns human-readable problems; an empty array means the config and environment are usable for the profile. */
+export function validateConfig(config, env = process.env, { profile = 'full', personas = null } = {}) {
   const errors = []
-  const required = [SECRETS.superAdmin, SECRETS.customerOtp, SECRETS.executive, SECRETS.manager]
-  if (config.personas?.subAdmin) required.push(SECRETS.subAdmin)
+  const required = (personas ?? personaNames({ ...config, personas: { ...config.personas, superAdmin: { email: 'x' } } })).map(passwordVarFor)
+  if (profile === 'full') required.push(SECRETS.customerOtp, SECRETS.executive, SECRETS.manager)
   for (const name of required) {
     if (!env[name]) errors.push(`${name} is not set`)
   }
+  if (profile !== 'full') return errors
   const payout = config.run?.customerPayout
   if (payout !== 'Donation' && payout !== 'UPI') {
     errors.push(`run.customerPayout must be Donation or UPI (got "${payout}"); Cash is chosen by the executive, not the customer`)

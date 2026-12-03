@@ -45,5 +45,5 @@ test('the report shows a Chain summary table when the run recorded which chains 
 
 test('parseChainsArgs knows run-all and its flags', () => {
   assert.deepEqual(parseChainsArgs(['chains', 'run-all', '--with-phone', '--with-changes', '--yes']),
-    { action: 'run-all', module: null, id: null, yes: true, resume: null, withPhone: true, withChanges: true })
+    { action: 'run-all', module: null, tag: null, id: null, yes: true, resume: null, withPhone: true, withChanges: true })
 })

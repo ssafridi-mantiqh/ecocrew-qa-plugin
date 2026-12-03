@@ -15,16 +15,49 @@ export function assertDataChangesAllowed(config, { changesData, allowProduction 
   }
 }
 
+/** True unless a whole word of the API host or path (".../sandbox") says sandbox, staging, test... Empty means "not known yet". */
+function apiLooksProduction(apiBase) {
+  try {
+    const u = new URL(apiBase)
+    return !`${u.hostname}${u.pathname}`.toLowerCase().split(/[./\-_]/).some((w) => SAFE_WORDS.has(w))
+  } catch { return true }
+}
+
+/** The second production check: once the API base is known (configured or detected), data-changing runs must not hit a production API. */
+export function assertApiBaseAllowed(apiBase, { changesData, allowProduction = false }) {
+  if (!changesData || allowProduction || !apiBase) return
+  if (apiLooksProduction(apiBase)) {
+    throw new Error(`The API ${apiBase} looks like production and this run creates or changes data. Use a sandbox API, or add --allow-production-writes if you really mean it.`)
+  }
+}
+
+/** A finding text when the configured API base differs from the one the admin actually calls; null when equal or nothing to compare. */
+export function compareApiBase(configured, detected) {
+  const t = (u) => String(u ?? '').replace(/\/+$/, '')
+  if (!t(configured) || !t(detected) || t(configured) === t(detected)) return null
+  return `API base mismatch: configured ${t(configured)} but the admin calls (detected) ${t(detected)}. Check which one is right before trusting results.`
+}
+
 const valueOf = (argv, flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] ?? null : null)
 const trim = (u) => String(u).replace(/\/+$/, '')
 
-/** A copy of the config with --url (admin) and --api (API base) applied for this run only. */
+/** A copy of the config with --env, --url and --api applied for this run only. --url alone clears apiBase so the session detects it. */
 export function applyOverrides(config, argv) {
   const url = valueOf(argv, '--url')
   const api = valueOf(argv, '--api')
-  if (url && !api) throw new Error('--url needs --api too: the API host cannot be guessed from the admin url')
+  const envName = valueOf(argv, '--env')
   const out = { ...config, env: { ...config.env } }
-  if (url) out.env.adminUrl = trim(url)
+  if (envName) {
+    const known = Object.keys(config.environments ?? {})
+    const e = config.environments?.[envName]
+    if (!e) throw new Error(`Unknown environment "${envName}". Known: ${known.join(', ') || '(none; add environments to your config)'}`)
+    out.env.adminUrl = trim(e.adminUrl)
+    out.env.apiBase = e.apiBase ? trim(e.apiBase) : ''
+  }
+  if (url) {
+    out.env.adminUrl = trim(url)
+    if (!api && !envName) out.env.apiBase = ''
+  }
   if (api) out.env.apiBase = trim(api)
   return out
 }

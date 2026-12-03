@@ -12,8 +12,9 @@ export function selectForRunAll(chains, { withPhone = false, withChanges = false
 const RANK = { fail: 3, known: 2, pass: 1 }
 
 /** [{chain, result: 'pass'|'known'|'fail'|'not run', steps}] for the chains that were meant to run (fail > known > pass). */
-export function summarizeChainResults(steps, chainIds) {
+export function summarizeChainResults(steps, chainIds, skipped = []) {
   return chainIds.map((id) => {
+    if (skipped.some((s) => s.id === id)) return { chain: id, result: 'skipped', steps: 0 }
     const mine = steps.filter((s) => s.id.startsWith(`${id}:`))
     if (!mine.length) return { chain: id, result: 'not run', steps: 0 }
     const worst = mine.reduce((w, s) => ((RANK[s.status] ?? 0) > (RANK[w] ?? 0) ? s.status : w), 'pass')

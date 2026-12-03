@@ -11,13 +11,13 @@ needs:
 steps:
   - admin: superAdmin
     do: read-dashboard-totals
-    args: { city: Kadapa }
-    save: kadapa
+    args: { city: "{{city}}" }
+    save: home
   - admin: superAdmin
     do: read-dashboard-totals
-    args: { city: Tirupati }
-    save: tirupati
+    args: { city: "{{comparisonCity}}" }
+    save: other
   - expect: differs
-    left: kadapa
-    right: tirupati
-    explain: Dashboard B2C totals are identical for Kadapa and Tirupati, so the dashboard is not scoped by city
+    left: home
+    right: other
+    explain: Dashboard B2C totals are identical for the two compared cities (the second one is config city.comparisonName, or the first other city in the selector), so the dashboard is not scoped by city. If both cities really have the same figures, set city.comparisonName to a city with different order counts

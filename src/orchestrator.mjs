@@ -14,6 +14,7 @@ const record = (ctx, result) => {
  * (the page turns into the sign-in page), so sign in again, reload the dashboard and try once more.
  */
 async function prepareSession(session, city) {
+  if (!city) return // no city configured: the Super Admin works across all cities
   try {
     await session.ensureCity(city)
   } catch {
@@ -84,6 +85,13 @@ export async function executeSteps(steps, ctx, { resumeFrom } = {}) {
         durationMs: Date.now() - started
       })
     } catch (err) {
+      if (err?.code === 'NEEDS_HUMAN') {
+        // a person must decide: not an error, and nothing past this point runs except cleanup
+        ;(ctx.state.gates ??= []).push(err.gate)
+        record(ctx, { id: step.id, title: step.title, status: 'needs-human', label: 'OBSERVED', detail: clean(err.message, secrets), evidence: [], durationMs: Date.now() - started })
+        stopped = stopped ?? `Waiting for a person to decide at ${step.id}`
+        continue
+      }
       const message = clean(err?.message ?? err, secrets)
       if (step.known) {
         // work in progress on the product side: say so, keep the run going, do not count it as a failure
