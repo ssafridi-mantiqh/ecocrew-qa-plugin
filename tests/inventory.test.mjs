@@ -37,3 +37,16 @@ test('coverage matrix marks every module with the chains that touched it, skips 
   assert.match(md, /\| orders \| a: pass; b: skipped \(needs subAdmin/)
   assert.match(md, /\| stock \| no chain covers this module \|/)
 })
+
+test('group headings (parents that only expand a submenu) are not reported as untested modules', () => {
+  const inv = buildInventory({ sidebars: { superAdmin: ['Dashboard', 'Users', 'Brand New Module'] }, groups: { superAdmin: ['Users'] }, routes })
+  assert.deepEqual(inv.personas.superAdmin.untested, ['Brand New Module'])
+  assert.deepEqual(inv.personas.superAdmin.groups, ['Users'])
+})
+
+test('external portals (such as Customer issues) are not in-app routes and are not reported as untested', () => {
+  const inv = buildInventory({ sidebars: { superAdmin: ['Dashboard', 'Customer issues', 'Brand New Module'] }, routes, external: ['Customer issues'] })
+  assert.deepEqual(inv.personas.superAdmin.untested, ['Brand New Module'])
+  assert.deepEqual(inv.personas.superAdmin.external, ['Customer issues'])
+  assert.match(renderInventory(inv), /external portals.*Customer issues/i)
+})

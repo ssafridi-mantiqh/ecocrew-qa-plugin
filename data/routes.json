@@ -1,5 +1,5 @@
 {
- "_note": "Static admin routes by sidebar label, generated 2026-12-02 from the product route table. Re-generate when routes change.",
+ "_note": "Static admin routes by sidebar label, generated 2026-12-02 from the product route table. Re-generate when routes change. \"external\" lists sidebar entries that open another portal (not an admin route).",
  "routes": {
   "Dashboard": "/dashboard",
   "All details": "/dashboard",
@@ -66,6 +66,10 @@
   "Warehouse expenses": "/o warehouse has been assigned to the selected city. Please switch city from the navbar or contact your administrator.settlements/list-warehouse-expenses",
   "Admin expenses": "/settlements/admin-expenses",
   "NGO payments": "/settlements/NGO-payments",
-  "Referrals": "/settlements/referral-list"
- }
+  "Referrals": "/settlements/referral-list",
+  "FAQs": "/master-directory/faqs/list-faqs"
+ },
+ "external": [
+  "Customer issues"
+ ]
 }
