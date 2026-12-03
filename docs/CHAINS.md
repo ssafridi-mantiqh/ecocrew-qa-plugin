@@ -5,6 +5,9 @@ Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocr
 | Chain | What it checks | Modules | Needs |
 |---|---|---|---|
 | `admin-expense-dialog-requires-fields` | The Add admin expense dialog asks for its required fields | settlements | read-only, as superAdmin |
+| `b2b-lists-consistent` | B2B pickup lists (Ongoing, Completed, Cancelled) agree with each other and with their slot badges | orders | read-only, as superAdmin |
+| `b2b-detail-matches-list` | A B2B pickup row opens a details page with the same customer, date, slot and executive | orders | read-only, as superAdmin |
+| `b2b-search-by-mobile` | Searching a customer's mobile in the B2B list returns exactly that customer's orders | orders | read-only, as superAdmin |
 | `city-dialog-requires-fields` | The Add City dialog asks for its required fields | cities | read-only, as superAdmin |
 | `configuration-dialog-requires-fields` | The Add configuration dialog asks for its required fields | dashboard | read-only, as superAdmin |
 | `dashboard-scoped-by-city` | Dashboard B2C totals differ between two cities | dashboard, cities, orders | read-only, as superAdmin |
