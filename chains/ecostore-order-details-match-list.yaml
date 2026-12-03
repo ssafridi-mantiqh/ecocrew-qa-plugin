@@ -1,0 +1,17 @@
+# Eco store orders: the first two orders of each tab open a details page whose customer, mobile, product, quantity, delivery executive and status
+# match the list row, whose progress bar highlights the step for that status, and (cancelled) which shows the cancellation reason. Read-only: the
+# "Assign delivery executive / Update" control is never touched. Skipped when every tab is empty.
+id: ecostore-order-details-match-list
+title: Eco store order details match the list row
+connects: [orders]
+tags: [ecostore]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-ecostore-details
+    save: problems
+  - expect: empty
+    left: problems
+    explain: An Eco store order's details page disagrees with its list row, or its progress bar or cancellation reason is wrong
