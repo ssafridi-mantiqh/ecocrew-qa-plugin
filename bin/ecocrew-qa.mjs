@@ -299,7 +299,7 @@ async function main(argv) {
   if (cmd === 'doctor') {
     let profile
     try { profile = chooseProfile({ argv, needsPhone: false }); if (!argv.includes('--profile')) profile = 'full' } catch (err) { console.error(err.message); return 2 }
-    const checks = await doctor({ exec: realExec, config, env: process.env, profile })
+    const checks = await doctor({ exec: realExec, config, env: process.env, profile, hasSession })
     for (const c of checks) {
       console.log(`${c.ok ? '✓' : '✗'} ${c.id}: ${c.message}${c.fix ? `\n    fix: ${c.fix}` : ''}`)
     }

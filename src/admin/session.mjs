@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { createNetRecorder } from '../netrecorder.mjs'
 import { passwordVarFor } from '../config.mjs'
 import { writePrivateFile } from '../home.mjs'
+import { NotApplicable } from '../not-applicable.mjs'
 
 /** Where one persona's saved browser session lives for one admin URL (never shared between URLs). */
 export function sessionFilePath(dir, adminUrl, persona) {
@@ -86,7 +87,8 @@ export async function openSession({ persona, config, env = process.env, browser,
   async function signInOnce() {
     const password = env[passwordVar]
     if (!email) throw new Error(`personas.${persona}.email is not set in the config`)
-    if (!password) throw new Error(`${passwordVar} is not set`)
+    // a saved session that has expired and no password to sign in again: skip with the reason, never a false failure
+    if (!password) throw new NotApplicable(`the saved ${persona} login has expired and ${passwordVar} is not set; set it in your .env to sign in again`)
     await page.goto(`${base}/auth/sign-in`)
     await page.getByRole('textbox', { name: 'Please enter your email' }).fill(email)
     await page.getByRole('textbox', { name: 'Please enter your password' }).fill(password)

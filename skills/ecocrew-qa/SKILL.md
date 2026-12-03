@@ -76,7 +76,7 @@ B2B, eco store, serviceability, role editing, multiple warehouses, and the rules
 ## Run everything
 
 - `ecocrew-qa chains run-all` runs every read-only chain that needs no phone (one report, one summary table). Add `--with-phone` for the read-only phone chains and `--with-changes` for the chains that create or change sandbox data (ask the person first). 58 chains today: 47 read-only no phone, 3 read-only phone, 8 change data (see `docs/CHAINS.md`).
-- A saved login session (kept per admin URL after a sign-in) lets runs go without the password until it expires; `doctor` and `chains run-all` then do not demand `ECOCREW_*_PASSWORD` for that login. When it expires the tool asks for the password again.
+- A saved login session (kept per admin URL after a sign-in) lets runs go without the password until it expires; `doctor` and `chains run-all` then do not demand `ECOCREW_*_PASSWORD` for that login. When it expires and no password is set, the affected chains are skipped with that reason (never failed); set the password and rerun.
 - `ecocrew-qa bootstrap [--warehouse <name>] [--admin-role <role>] [--no-admin] [--yes]` creates missing QA logins; `--no-admin` skips the franchise admin (the admin form cannot give it a warehouse).
 - `ecocrew-qa bug [--from <runId>]` writes `runs/<runId>/bugs.csv`; nothing is sent until the tester approves.
 - Read the report's first line and its "Chain summary" table. `known` rows are work in progress on the product side: report them, do not try to fix them.
