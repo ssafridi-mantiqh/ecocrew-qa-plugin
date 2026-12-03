@@ -212,12 +212,12 @@ export async function checkListFilters(s, paths, { maxFilters = 4 } = {}) {
     for (let i = 0; i < total; i++) {
       const trigger = s.page.locator(FILTERS).nth(i)
       const label = (await trigger.innerText().catch(() => '')).replace(/\s+/g, ' ').trim().slice(0, 30) || `filter ${i + 1}`
-      const before = countDataRows(await s.page.evaluate(ROW_TEXTS_ALL))
       const errors = []
       const onError = (e) => errors.push(String(e?.message ?? e))
       s.page.on('pageerror', onError)
       try {
         stats.filters++
+        const before = countDataRows(await evalAfterNavigation(s.page, ROW_TEXTS_ALL))
         await trigger.click()
         await s.page.waitForTimeout(1200)
         const option = s.page.locator(OPTIONS).first()
@@ -226,7 +226,7 @@ export async function checkListFilters(s, paths, { maxFilters = 4 } = {}) {
         await option.click()
         await s.page.waitForTimeout(1500)
         await waitSettled(s.page, 25000)
-        const after = countDataRows(await s.page.evaluate(ROW_TEXTS_ALL))
+        const after = countDataRows(await evalAfterNavigation(s.page, ROW_TEXTS_ALL))
         const nowText = (await trigger.innerText().catch(() => '')).replace(/\s+/g, ' ').trim()
         stats.applied++
         stats.trail.push(`${path} ${label} = ${optionText}: ${before} -> ${after} rows`)
@@ -241,6 +241,16 @@ export async function checkListFilters(s, paths, { maxFilters = 4 } = {}) {
   }
   s.filterStats = stats
   return problems
+}
+
+/** page.evaluate that waits and tries again when the page navigates while it is being read (the app redirects shortly after loading). */
+export async function evalAfterNavigation(page, fn, { tries = 4 } = {}) {
+  for (let i = 1; ; i++) {
+    try { return await page.evaluate(fn) } catch (err) {
+      if (!/context was destroyed|navigation/i.test(String(err.message)) || i >= tries) throw err
+      await page.waitForTimeout(1500)
+    }
+  }
 }
 
 /** Every sidebar label whose route is `path` (several labels can share one route). */

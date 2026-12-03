@@ -70,3 +70,12 @@ test('compareApiBase reports a configured base that differs from the detected on
   assert.equal(compareApiBase('', 'https://a/x'), null)
   assert.match(compareApiBase('https://a/sandbox', 'https://a'), /configured.*https:\/\/a\/sandbox.*detected.*https:\/\/a/i)
 })
+
+test('--city picks the city for one run and leaves the rest of the config alone', () => {
+  const base = { city: { name: 'Kadapa' }, env: { adminUrl: 'https://a.example', apiBase: '' }, customer: { mobile: '1' } }
+  const out = applyOverrides(base, ['chains', 'run', '--city', 'Pune'])
+  assert.equal(out.city.name, 'Pune')
+  assert.equal(base.city.name, 'Kadapa', 'the original config is not changed')
+  assert.equal(out.customer.mobile, '1')
+  assert.equal(applyOverrides(base, ['chains', 'run']).city.name, 'Kadapa')
+})

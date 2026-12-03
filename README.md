@@ -56,7 +56,7 @@ Everything the tool writes (config, `.env`, `runs/`, browser `sessions/`, `feedb
 | `ecocrew-qa feedback <runId>` | Bundle a run (redacted, no raw device logs) with your `agent_feedback.json` to send back. |
 | `ecocrew-qa scrub-runs` | Remove your passwords and codes from any older `runs/` folders. |
 
-Add `--yes` to skip the one question asked before data is changed (it never approves a human gate, below). Add `--url <adminUrl>` to point one run at another environment, for example a PR preview: the API base is detected from the admin's traffic and shown in the report (`--api <apiBase>` sets it yourself). `--env <name>` uses an environment saved in your config (`environments: { uat: { adminUrl } }`).
+Add `--yes` to skip the one question asked before data is changed (it never approves a human gate, below). Add `--url <adminUrl>` to point one run at another environment, for example a PR preview: the API base is detected from the admin's traffic and shown in the report (`--api <apiBase>` sets it yourself). `--city <name>` picks the header city for that run (a new environment may not have the city in your config). `--env <name>` uses an environment saved in your config (`environments: { uat: { adminUrl } }`).
 
 ## Human gates
 
