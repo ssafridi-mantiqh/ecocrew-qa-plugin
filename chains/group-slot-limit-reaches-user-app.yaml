@@ -33,3 +33,6 @@ cleanup:
   - admin: superAdmin
     do: delete-slot-limit
     how: Open Master directory > Groups / Pincodes > Add/Manage by date, find the override labelled QA-<run>-limit and delete it
+  - admin: superAdmin
+    do: cancel-customer-orders
+    how: Open the QA customer's open order in Pickup orders > Ongoing, press CANCEL PICKUP, choose "User wants to cancel the order" and add a QA note

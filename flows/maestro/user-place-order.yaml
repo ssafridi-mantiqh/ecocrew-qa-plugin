@@ -1,6 +1,7 @@
 # User App: raise a pickup request (photo, date and slot, payout mode, charges sheet).
 # Params: PHONE, OTP, SLOT (Morning|Evening), CUSTOMER_PAYOUT (Donation|UPI).
-# The UPI branch is UNVERIFIED: only Donation (preselected) was run on the phone.
+# UPDATED APP (2026-12-03): no payout mode is preselected for a new customer; UPI was run on the phone, the Donation branch is UNVERIFIED.
+# What the admin panel controls here: slot availability (Slots), the charges sheet (Configuration > B2C pickup charge), the forced update (Configuration > app_version).
 appId: com.ecocrew.app.sit
 ---
 - launchApp:
@@ -80,23 +81,53 @@ appId: com.ecocrew.app.sit
 - tapOn:
     point: "50%,94%"
 - assertVisible: "When should our pickup executive arrive?"
-- tapOn: ".*${SLOT} Slot.*"
-- takeScreenshot: s3-schedule
-- tapOn: "Select Payout Option"
-- assertVisible: "Select payment acceptance mode"
+# A slot closes during the day (Master directory > Slots), so take the wanted one if it is offered, else the first one shown.
 - runFlow:
     when:
-      true: ${CUSTOMER_PAYOUT == 'UPI'}
+      visible: ".*${SLOT} Slot.*"
     commands:
-      - tapOn:
-          point: "90%,25%"
+      - tapOn: ".*${SLOT} Slot.*"
+- runFlow:
+    when:
+      notVisible: ".*${SLOT} Slot.*"
+    commands:
+      # Maestro ignores case, so a bare ".*Slot.*" also matches the heading "Select your preferred slot": require the "(Morning Slot)" brackets
+      - tapOn: ".*\\(.*Slot\\).*"
+- takeScreenshot: s3-schedule
+# The payout mode follows the customer's last mode or profile default, so only choose one when the app shows "No mode".
+- extendedWaitUntil:
+    visible: "Select Payout Option|No mode.*|Confirm Pickup"
+    timeout: 8000
+    optional: true
+- runFlow:
+    when:
+      visible: "Select Payout Option"
+    commands:
+      - tapOn: "Select Payout Option"
+      - assertVisible: "Select payment acceptance mode"
+      - runFlow:
+          when:
+            true: ${CUSTOMER_PAYOUT == 'UPI'}
+          commands:
+            - tapOn:
+                point: "90%,25%"
+      - runFlow:
+          when:
+            true: ${CUSTOMER_PAYOUT != 'UPI'}
+          commands:
+            - tapOn:
+                point: "90%,37%"
 - takeScreenshot: s4-payout
 - tapOn: "Confirm Pickup"
-- assertVisible: "Pickup Charges applicable"
-- takeScreenshot: s5-charges-sheet
-- tapOn:
-    point: "6%,87%"
-- tapOn: "Confirm Pickup"
+# The charges sheet only appears while "B2C pickup charge" is active in Master directory > Configuration.
+- runFlow:
+    when:
+      visible: "Pickup Charges applicable"
+    commands:
+      - takeScreenshot: s5-charges-sheet
+      - tapOn:
+          point: "6%,87%"
+      - tapOn: "Confirm Pickup"
 - extendedWaitUntil:
     visible: "PICKUP REQUEST PLACED"
     timeout: 30000
