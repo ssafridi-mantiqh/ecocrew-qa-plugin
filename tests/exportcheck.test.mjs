@@ -49,3 +49,11 @@ test('card totals on screen must equal the export totals', () => {
 test('a file named .xls whose content is HTML is noted, not failed', () => {
   assert.deepEqual(judgeExport({ widget: 'W', filename: 'a.xls', size: 900, table: parseExportHtml(MONTHLY) }), [])
 })
+
+import { cardHasNoData } from '../src/admin/exportcheck.mjs'
+
+test('a widget that says "No data" is recognised, so a silent Export button there is a note and not a failure', () => {
+  assert.equal(cardHasNoData('Bulk Sales Refresh Select warehouse 2026 Export No data'), true)
+  assert.equal(cardHasNoData('B2B Refresh Export Total B2B orders : 3 Total orders value : ₹ 330.00'), false)
+  assert.equal(cardHasNoData(''), false)
+})

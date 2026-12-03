@@ -13,6 +13,7 @@ Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocr
 | `franchise-cannot-read-other-cities` | A franchise sub-admin cannot read another city's data by sending its warehouse ids | roles, orders, groups, warehouses, cities | read-only, as superAdmin + subAdmin, KNOWN ISSUE |
 | `generic-api-failure-handled` | Pages cope when the API fails | dashboard | read-only, as superAdmin |
 | `generic-dashboard-exports` | Dashboard exports download and match what the page shows | dashboard, orders | read-only, as superAdmin |
+| `generic-field-validation` | Required fields reject whitespace and cleared values | cities, settlements, rate-card, ngos, managers, warehouses, executives | read-only, as superAdmin |
 | `generic-list-filters` | List-page filters narrow the list and keep the page working | orders, executives, settlements, groups | read-only, as superAdmin |
 | `generic-refresh-safe` | Every page the admin shows survives a refresh | dashboard | read-only, as superAdmin |
 | `generic-search-probes` | List-page search copes with awkward terms | dashboard | read-only, as superAdmin |

@@ -1,0 +1,28 @@
+# Types whitespace only, and a value typed then cleared, into the required text fields of each add form and dialog, and checks the form
+# shows a message. SAVE is never pressed, so nothing is created. Forms are the ones the empty-form chains already cover.
+id: generic-field-validation
+title: Required fields reject whitespace and cleared values
+connects: [cities, settlements, rate-card, ngos, managers, warehouses, executives]
+tags: [generic, forms]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-field-validation
+    args:
+      maxFields: 3
+      targets:
+        - { path: /master-directory/city, openLabel: Add City }
+        - { path: /settlements/admin-expenses, openLabel: Create new expense }
+        - { path: /master-directory/configuration, openLabel: Add }
+        - { path: /master-directory/executive-comments, openLabel: Add }
+        - { path: /settlements/list-pickup-expenses, openLabel: Create new expense }
+        - { path: /master-directory/rate-card/list-rate-card, openLabel: Add }
+        - { path: /create-NGO }
+        - { path: /warehouse-and-manager/manager-add-edit }
+        - { path: /warehouse-and-manager/warehouse-add-edit }
+    save: problems
+  - expect: empty
+    left: problems
+    explain: A required field accepts a blank value without a message
