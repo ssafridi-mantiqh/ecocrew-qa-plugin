@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs'
 import { createGates } from '../human-gate.mjs'
 import { checkFieldValidation } from '../admin/fieldcheck.mjs'
 import { checkDashboardExports } from '../admin/exportcheck.mjs'
-import { checkRefreshSafe, checkApiFailureHandled, checkSessionExpiry, checkSearchProbes, checkListFilters } from '../admin/scenarios.mjs'
+import { checkRefreshSafe, checkNavigation, checkA11yBasics, checkApiFailureHandled, checkSessionExpiry, checkSearchProbes, checkListFilters } from '../admin/scenarios.mjs'
 import { submitEmptyExecutiveForm, fillExecutiveForm, makeExecutiveData, writeTinyPng, findExecutive, blockExecutive } from '../admin/executive.mjs'
 import { captureScopedUrls, probeCrossCity } from './isolation.mjs'
 import { readDashboardTotals } from '../admin/dashboard.mjs'
@@ -136,6 +136,10 @@ export const VOCABULARY = {
   },
   /** Opens each of args.paths, refreshes it, and returns the problems (blank page, signed out, page error). args.limit caps the pages. */
   'check-refresh-safe': async (ctx, args, { session }) => checkRefreshSafe(session, args.paths.slice(0, args.limit ?? 40)),
+  /** Opens each of args.paths and checks its title and highlighted sidebar item, then Back/Forward across the first pairs. Read-only. */
+  'check-navigation': async (ctx, args, { session }) => checkNavigation(session, args.paths.slice(0, args.limit ?? 30), JSON.parse(readFileSync(fileURLToPath(new URL('../../data/routes.json', import.meta.url)), 'utf8')).routes, { pairs: args.pairs ?? 4 }),
+  /** Checks each of args.paths for inputs with no label/placeholder/aria-label and that Tab moves through the controls. Read-only. */
+  'check-a11y-basics': async (ctx, args, { session }) => checkA11yBasics(session, args.paths.slice(0, args.limit ?? 30)),
   /** Searches each list page with awkward terms (no match, case, spaces, long, special characters) and returns the problems. */
   'check-search-probes': async (ctx, args, { session }) => checkSearchProbes(session, args.paths.slice(0, args.limit ?? 25)),
   /** Makes every API call fail with HTTP 500 while opening each page (local to this browser only) and returns the problems. */
