@@ -15,25 +15,29 @@ export function groupFromOrders(bodies, mobile) {
   return mine[0]?.areaGroup.name ?? null
 }
 
-/** Asks the order API for the customer's orders in each list (by mobile search, so it is not limited to the first page) and returns their group. Null when there is none. */
+/** The order API's answer for one customer and list, searched by mobile (so it is not limited to the first page). Null when it does not answer. */
+export async function searchCustomerOrders(session, mobile, status, { page = PAGE } = {}) {
+  // load one list as the admin so the call below can reuse the page's own address and sign-in
+  const first = await session.waitForResponse('/order?', () => session.goto(page))
+  const u = new URL(first.url())
+  u.searchParams.set('status', status)
+  u.searchParams.set('search', mobile)
+  u.searchParams.set('page', '1')
+  try {
+    const res = await session.context.request.get(u.toString(), { headers: { authorization: (await first.request().allHeaders()).authorization } })
+    return res.ok() ? await res.json() : null
+  } catch {
+    return null
+  }
+}
+
+/** Asks the order API for the customer's orders in each list and returns their group. Null when there is none. */
 export async function readCustomerGroup(session, mobile, { statuses = STATUSES } = {}) {
   if (!mobile) return null
-  // load one list as the admin so the call below can reuse the page's own address and sign-in
-  const first = await session.waitForResponse('/order?', () => session.goto(PAGE))
-  const url = new URL(first.url())
-  const headers = { authorization: (await first.request().allHeaders()).authorization }
   const bodies = []
   for (const status of statuses) {
-    const u = new URL(url)
-    u.searchParams.set('status', status)
-    u.searchParams.set('search', mobile)
-    u.searchParams.set('page', '1')
-    try {
-      const res = await session.context.request.get(u.toString(), { headers })
-      if (res.ok()) bodies.push(await res.json())
-    } catch {
-      // a list that does not answer is not evidence; the next one may still show the group
-    }
+    const body = await searchCustomerOrders(session, mobile, status)
+    if (body) bodies.push(body)
     const found = groupFromOrders(bodies, mobile)
     if (found) return found
   }

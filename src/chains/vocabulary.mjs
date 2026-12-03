@@ -23,6 +23,7 @@ import { NotApplicable, stockIsEmpty } from '../not-applicable.mjs'
 import { runMaestroFlow } from '../maestro.mjs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
+import { cancelCustomerOrders } from '../admin/ordercancel.mjs'
 import { readRoleModules, readSidebar, probeUrl, expectedSidebar, setRoleModule } from '../admin/roles.mjs'
 
 /** Marks a verb that works on pages without a city selector (HQ pages), so the runner skips the city step before it. */
@@ -297,6 +298,11 @@ export const VOCABULARY = {
     if (!d) return ['nothing to delete']
     await deleteSlotLimit(session, d.label)
     return ['deleted']
+  },
+  /** Cleanup for any chain that may have placed an order: cancels the QA customer's open orders (a customer cannot place a second one). */
+  'cancel-customer-orders': async (ctx, args, { session }) => {
+    const r = await cancelCustomerOrders(session, ctx.config.customer?.mobile)
+    return r.cancelled ? [`cancelled ${r.cancelled} open order(s): ${r.ids.join(', ')}`] : ['no open order to cancel']
   },
   /**
    * The month API's entry for the override's day (what the group calendar is built from). Reads the request the Groups page sends,
