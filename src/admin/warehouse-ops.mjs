@@ -356,7 +356,7 @@ async function listWarehouses(s) {
 async function inSomeCity(s, home, probe) {
   await withReauth(s, () => s.goto('/dashboard'))
   const options = await s.cityOptions().catch(() => [home])
-  const order = [home, ...options.filter((c) => c !== home)]
+  const order = [...(home ? [home] : []), ...options.filter((c) => c && c !== home)]
   try {
     for (const city of order) {
       await s.ensureCity(city)
@@ -367,7 +367,7 @@ async function inSomeCity(s, home, probe) {
   } finally {
     // leave the other city's warehouse page first: that page pulls the selector back to its own city
     await s.goto('/dashboard').catch(() => {})
-    await s.ensureCity(home).catch(() => {})
+    if (home) await s.ensureCity(home).catch(() => {})
   }
 }
 
