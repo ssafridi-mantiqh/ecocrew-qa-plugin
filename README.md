@@ -40,6 +40,8 @@ Everything the tool writes (config, `.env`, `runs/`, browser `sessions/`, `feedb
 |---|---|
 | `ecocrew-qa init [--yes] [--profile web]` | Set up or update your config (`--profile web`: the short, no-phone questions). |
 | `ecocrew-qa doctor [--profile web]` | Check Node, adb, the phone, the apps, Maestro, your variables, Do Not Disturb. With `--profile web`: Node, the admin URL and your admin passwords only. |
+| `ecocrew-qa diagnose --order <id>\|--phone <mobile> [--all-cities]` | Read-only triage: searches every order list (B2C and B2B; ongoing, completed, cancelled) for the id or mobile and says where it lives. Searches the configured city; `--all-cities` searches every city. |
+| `ecocrew-qa screen` | Prints what is on the connected phone's screen and where to tap, using `adb` only (the fallback when Artemis is not available). |
 | `ecocrew-qa discover` | Read-only: signs in as the Super Admin and prints the live city list, sidebar entries, sidebar group headings and the detected API base, so you can pick names instead of typing them. |
 | `ecocrew-qa needs [--module <m>\|--tag <t>\|--id <chain>]` | The requirement gate: per chain, what is ready, skipped (login not configured), blocked (something missing) or needs a person's answer. Changes nothing. |
 | `ecocrew-qa preflight` | Read-only: wrong city, a still-open order, missing slot limit. Prints a network summary. |

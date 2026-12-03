@@ -1,0 +1,19 @@
+# Clicks every Export button on the dashboard (one per widget) and checks each file: it downloads, it is a table, its Total row equals
+# the sum of its rows, and the totals shown on the page next to the button equal the file. Files are saved in the run's exports folder.
+# OBSERVED: the exports are HTML tables saved as .xls. Read-only.
+id: generic-dashboard-exports
+title: Dashboard exports download and match what the page shows
+connects: [dashboard, orders]
+tags: [generic, exports]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-dashboard-exports
+    args:
+      max: 20
+    save: problems
+  - expect: empty
+    left: problems
+    explain: A dashboard export is wrong
