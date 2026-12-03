@@ -21,10 +21,13 @@ const RESOLVERS = {
     ;(ctx.autoPicked ??= {}).comparisonCity = pick
     return pick
   },
-  group(ctx) {
+  async group(ctx) {
     const g = ctx.config.customer?.group
-    if (!g) throw input('input:group', "This check needs the service group the customer's address belongs to", "set customer.group in your config (the group shown under Master directory > Groups / Pincodes for the customer's pincode) and run again")
-    return g
+    if (g) return g
+    const found = ctx.customerGroup ? await ctx.customerGroup() : null
+    if (!found) throw input('input:group', "This check needs the service group the customer's address belongs to, and the customer's orders do not show it", "set customer.group in your config (the group shown under Master directory > Groups / Pincodes for the customer's pincode) and run again")
+    ;(ctx.autoPicked ??= {}).group = found
+    return found
   }
 }
 
