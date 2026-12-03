@@ -85,9 +85,11 @@ export function chooseProfile({ argv = [], needsPhone = false } = {}) {
 }
 
 /** Returns human-readable problems; an empty array means the config and environment are usable for the profile. */
-export function validateConfig(config, env = process.env, { profile = 'full', personas = null } = {}) {
+export function validateConfig(config, env = process.env, { profile = 'full', personas = null, hasSession = () => false } = {}) {
   const errors = []
-  const required = (personas ?? personaNames({ ...config, personas: { ...config.personas, superAdmin: { email: 'x' } } })).map(passwordVarFor)
+  const names = personas ?? personaNames({ ...config, personas: { ...config.personas, superAdmin: { email: 'x' } } })
+  // a persona with a saved login session needs no password until that session expires (openSession then asks)
+  const required = names.filter((p) => !hasSession(p)).map(passwordVarFor)
   if (profile === 'full') required.push(SECRETS.customerOtp, SECRETS.executive, SECRETS.manager)
   for (const name of required) {
     if (!env[name]) errors.push(`${name} is not set`)

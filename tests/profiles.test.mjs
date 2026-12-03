@@ -56,3 +56,9 @@ test('validateConfig can be limited to the personas a run needs: an unused confi
   assert.deepEqual(validateConfig(c, env, { profile: 'web', personas: ['superAdmin'] }), [])
   assert.deepEqual(validateConfig(c, env, { profile: 'web' }), ['ECOCREW_SUBADMIN_PASSWORD is not set'])
 })
+
+test('a saved session stands in for the password until it expires', () => {
+  const c = config()
+  assert.deepEqual(validateConfig(c, {}, { profile: 'web', personas: ['superAdmin'], hasSession: () => true }), [])
+  assert.deepEqual(validateConfig(c, {}, { profile: 'web', personas: ['superAdmin'], hasSession: () => false }), ['ECOCREW_SUPERADMIN_PASSWORD is not set'])
+})

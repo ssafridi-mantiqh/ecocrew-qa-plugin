@@ -27,3 +27,15 @@ test('a missing link, missing token, wrong path or self-link are reported', () =
 test('redactToken hides the token value', () => {
   assert.equal(redactToken('https://x/y?a=1&token=abc.def&b=2'), 'https://x/y?a=1&token=<redacted>&b=2')
 })
+
+test('a navigation error quoting the handoff URL never carries the token', async () => {
+  const { checkCustomerIssuesHandoff } = await import('../src/admin/issues.mjs')
+  const href = 'https://cs.example/in?token=SECRETVALUE'
+  const tab = { goto: async () => { throw new Error(`page.goto: net::ERR_FAILED at ${href}`) }, close: async () => {} }
+  const session = {
+    baseUrl: 'https://admin.example', goto: async () => {},
+    page: { evaluate: async () => href },
+    context: { newPage: async () => tab }
+  }
+  await assert.rejects(checkCustomerIssuesHandoff(session), (err) => !/SECRETVALUE/.test(err.message) && /<redacted>/.test(err.message))
+})
