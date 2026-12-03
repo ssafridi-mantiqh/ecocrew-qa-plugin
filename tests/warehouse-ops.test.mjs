@@ -37,16 +37,16 @@ test('parseFleetOverview reads one card per warehouse', () => {
 })
 
 test('parseVehicleDetail reads the header and the core fields', () => {
-  const text = 'Back\nKA-34-YU-3490\nOperational\nAssigned Executive: Amby • Phone: 8369614661\nInfo & Documents\nCore Vehicle Details\nREGISTRATION NUMBER *\nFUEL TYPE\nElectric\nOWNERSHIP\nAdhoc\nWAREHOUSE\nYeshwanthpur Warehouse\nVENDOR\nFyn\nRENTAL / LEASE COST'
-  assert.deepEqual(parseVehicleDetail(text), { reg: 'KA-34-YU-3490', status: 'Operational', executive: 'Amby', phone: '8369614661', ownership: 'Adhoc', warehouse: 'Yeshwanthpur Warehouse', vendor: 'Fyn' })
+  const text = 'Back\nKA-34-YU-3490\nOperational\nAssigned Executive: Amby • Phone: 9000000012\nInfo & Documents\nCore Vehicle Details\nREGISTRATION NUMBER *\nFUEL TYPE\nElectric\nOWNERSHIP\nAdhoc\nWAREHOUSE\nYeshwanthpur Warehouse\nVENDOR\nFyn\nRENTAL / LEASE COST'
+  assert.deepEqual(parseVehicleDetail(text), { reg: 'KA-34-YU-3490', status: 'Operational', executive: 'Amby', phone: '9000000012', ownership: 'Adhoc', warehouse: 'Yeshwanthpur Warehouse', vendor: 'Fyn' })
   assert.equal(parseVehicleDetail('Back\nKA-1\nIn Maintenance\nCore Vehicle Details').executive, '')
   const free = parseVehicleDetail('Back\nKA-2\nIn Maintenance\nAssigned Executive: N/A • Phone: N/A\nOWNERSHIP\nOwned\nWAREHOUSE\nBegur\nVENDOR\nRENTAL / LEASE COST')
   assert.deepEqual([free.executive, free.phone, free.vendor], ['', '', ''])
 })
 
 test('parseClientDetail reads the client block and both balances', () => {
-  const text = 'Outward Client Invoices\nClient Details\nName\nAbdul Carboard\nMobile\n9606912444\nCompany Name\n-\nType\nIndividual\nBalance Sheet:\n+ ₹ 70,103.00\nTotal Balance:\n+ ₹ 70,103.00\nAdd Funds'
-  assert.deepEqual(parseClientDetail(text), { name: 'Abdul Carboard', mobile: '9606912444', company: '-', type: 'Individual', balanceSheet: 70103, totalBalance: 70103 })
+  const text = 'Outward Client Invoices\nClient Details\nName\nAbdul Carboard\nMobile\n9000000014\nCompany Name\n-\nType\nIndividual\nBalance Sheet:\n+ ₹ 70,103.00\nTotal Balance:\n+ ₹ 70,103.00\nAdd Funds'
+  assert.deepEqual(parseClientDetail(text), { name: 'Abdul Carboard', mobile: '9000000014', company: '-', type: 'Individual', balanceSheet: 70103, totalBalance: 70103 })
 })
 
 test('parsePending tells an amount from a paid word', () => {
@@ -157,8 +157,8 @@ test('judgeStatusFilter wants only that status and the overview count', () => {
 })
 
 test('judgeVehicleDetail compares every shown field', () => {
-  const row = veh('KA-34-YU-3490', 'Operational', 'Yeshwanthpur Warehouse', { ownership: 'Adhoc', vendor: 'Fyn', executive: 'Amby 8369614661' })
-  const detail = { reg: 'KA-34-YU-3490', status: 'Operational', executive: 'Amby', phone: '8369614661', ownership: 'Adhoc', warehouse: 'Yeshwanthpur Warehouse', vendor: 'Fyn' }
+  const row = veh('KA-34-YU-3490', 'Operational', 'Yeshwanthpur Warehouse', { ownership: 'Adhoc', vendor: 'Fyn', executive: 'Amby 9000000012' })
+  const detail = { reg: 'KA-34-YU-3490', status: 'Operational', executive: 'Amby', phone: '9000000012', ownership: 'Adhoc', warehouse: 'Yeshwanthpur Warehouse', vendor: 'Fyn' }
   assert.deepEqual(judgeVehicleDetail(row, detail), [])
   const text = judgeVehicleDetail(row, { ...detail, status: 'Retired', warehouse: 'Begur Warehouse', phone: '9999999999' }).join('\n')
   assert.match(text, /status/)

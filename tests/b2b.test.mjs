@@ -4,7 +4,7 @@ import { judgeB2bLists, judgeListRow, judgeDetail, judgeSearch, judgeRendered } 
 
 const order = (id, status, slot = 'm', extra = {}) => ({
   id, status, timeSlotId: slot, pickupDate: '2026-12-06',
-  userBusinessDetails: { name: 'Clothing', userDetails: { name: 'Hemavati', mobile: '9988558855' }, addressDetails: { fullAddress: '103, Whitefield Main Road' } },
+  userBusinessDetails: { name: 'Clothing', userDetails: { name: 'Hemavati', mobile: '9000000015' }, addressDetails: { fullAddress: '103, Whitefield Main Road' } },
   executiveDetails: { name: 'Amby' }, timeSlotDetails: { label: 'Morning Slot' }, ...extra
 })
 const clean = () => ({
@@ -43,14 +43,14 @@ test('Ongoing must not hold an order that is already completed or cancelled', ()
 })
 
 test('a list row shows the order data and the status text', () => {
-  const cells = ['1', 'Clothing', 'Hemavati', '9988558855', '06-12-2026', 'Amby 8369614661', 'Donated', 'Order closed by pickup executive', 'View']
+  const cells = ['1', 'Clothing', 'Hemavati', '9000000015', '06-12-2026', 'Amby 9000000012', 'Donated', 'Order closed by pickup executive', 'View']
   assert.deepEqual(judgeListRow(cells, order('a', 'closed')), [])
   const bad = judgeListRow(['1', 'Other', 'Hemavati', '1111111111', 'Order placed'], order('a', 'closed'))
-  assert.ok(bad.some((x) => /business "Clothing"/.test(x)) && bad.some((x) => /mobile 9988558855/.test(x)) && bad.some((x) => /should read "Order closed/.test(x)))
+  assert.ok(bad.some((x) => /business "Clothing"/.test(x)) && bad.some((x) => /mobile 9000000015/.test(x)) && bad.some((x) => /should read "Order closed/.test(x)))
 })
 
 test('a details page must show the order id in its address and the same customer, date, slot and executive', () => {
-  const values = ['Hemavati', '9988558855', 'Clothing', '103, Whitefield Main Road, Bengaluru', '2026-12-06', 'Morning Slot 10:00:00 14:00:00', 'Amby']
+  const values = ['Hemavati', '9000000015', 'Clothing', '103, Whitefield Main Road, Bengaluru', '2026-12-06', 'Morning Slot 10:00:00 14:00:00', 'Amby']
   assert.deepEqual(judgeDetail(order('a', 'closed'), { url: '/x/a/m', values }), [])
   const p = judgeDetail(order('a', 'closed'), { url: '/x/other/m', values: values.filter((v) => v !== 'Amby' && v !== '2026-12-06') })
   assert.ok(p.some((x) => /order id a/.test(x)) && p.some((x) => /pickup executive "Amby"/.test(x)) && p.some((x) => /pickup date/.test(x)))
@@ -59,8 +59,8 @@ test('a details page must show the order id in its address and the same customer
 test('a mobile search must return only that mobile and every order that has it', () => {
   const a = order('a', 'closed')
   const other = order('o', 'closed', 'm', { userBusinessDetails: { name: 'X', userDetails: { name: 'Y', mobile: '1234567890' } } })
-  assert.deepEqual(judgeSearch('9988558855', [a], ['a']), [])
-  const p = judgeSearch('9988558855', [a, other], ['a', 'b'])
+  assert.deepEqual(judgeSearch('9000000015', [a], ['a']), [])
+  const p = judgeSearch('9000000015', [a, other], ['a', 'b'])
   assert.ok(p.some((x) => /order o of mobile 1234567890/.test(x)) && p.some((x) => /did not return order b/.test(x)))
 })
 
