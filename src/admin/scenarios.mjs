@@ -158,3 +158,87 @@ export async function checkSearchProbes(s, paths) {
   }
   return problems
 }
+
+/** True once the table shows real rows or an empty-state row (blank skeleton rows are still loading). */
+export function hasSettledRows(texts) {
+  return texts.some((t) => String(t).trim() !== '')
+}
+
+/** Problems after applying one filter option to a list page. */
+export function judgeFilterApply({ path, filter, option, before, after, shellVisible, pageErrors = [], shown = true }) {
+  const out = []
+  const who = `${path}: filter ${filter} = ${option}`
+  if (!shellVisible) out.push(`${who}: the page broke`)
+  for (const e of pageErrors) out.push(`${who}: page error: ${clip(e)}`)
+  if (after > before) out.push(`${who}: shows ${after} rows, more than the ${before} before filtering`)
+  if (!shown) out.push(`${who}: the filter does not show the choice that was made`)
+  return out
+}
+
+const FILTERS = 'main .ant-filter-select-trigger, main .ant-select:not(.ant-pagination .ant-select)'
+const OPTIONS = '.ant-select-dropdown-replica .ant-select-item, .ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option'
+function ROW_TEXTS_ALL() { return [...document.querySelectorAll('main tbody tr:not(.ant-table-measure-row)')].map((r) => r.innerText.replace(/\s+/g, ' ').trim()) }
+
+/** Waits until the table has real rows or an empty-state row AND that has stayed the same for 3 reads (a list can flash "No data" before it fills in). */
+async function waitSettled(page, timeoutMs = 40000, stableReads = 3) {
+  let last = null
+  let same = 0
+  for (let waited = 0; waited < timeoutMs; waited += 1000) {
+    const now = await page.evaluate(ROW_TEXTS_ALL)
+    if (hasSettledRows(now)) {
+      const key = JSON.stringify(now)
+      same = key === last ? same + 1 : 1
+      last = key
+      if (same >= stableReads) return true
+    } else { last = null; same = 0 }
+    await page.waitForTimeout(1000)
+  }
+  return false
+}
+
+/**
+ * For each filter on each list page: open it, take the first option, and check the list narrows (or empties), the page survives
+ * and the filter shows the choice; then reload so the next filter starts clean. Read-only. Pages without filters are skipped.
+ */
+export async function checkListFilters(s, paths, { maxFilters = 4 } = {}) {
+  const problems = []
+  const stats = { pages: 0, filters: 0, applied: 0, trail: [], skipped: [] }
+  for (const path of paths) {
+    try { await s.goto(path) } catch { stats.skipped.push(`${path}: did not load`); continue }
+    if (!(await waitSettled(s.page))) { stats.skipped.push(`${path}: list never settled`); continue }
+    const total = Math.min(await s.page.locator(FILTERS).count(), maxFilters)
+    if (!total) { stats.skipped.push(`${path}: no filters`); continue }
+    stats.pages++
+    for (let i = 0; i < total; i++) {
+      const trigger = s.page.locator(FILTERS).nth(i)
+      const label = (await trigger.innerText().catch(() => '')).replace(/\s+/g, ' ').trim().slice(0, 30) || `filter ${i + 1}`
+      const before = countDataRows(await s.page.evaluate(ROW_TEXTS_ALL))
+      const errors = []
+      const onError = (e) => errors.push(String(e?.message ?? e))
+      s.page.on('pageerror', onError)
+      try {
+        stats.filters++
+        await trigger.click()
+        await s.page.waitForTimeout(1200)
+        const option = s.page.locator(OPTIONS).first()
+        if ((await option.count()) === 0) { await s.page.keyboard.press('Escape'); continue }
+        const optionText = (await option.innerText()).replace(/\s+/g, ' ').trim()
+        await option.click()
+        await s.page.waitForTimeout(1500)
+        await waitSettled(s.page, 25000)
+        const after = countDataRows(await s.page.evaluate(ROW_TEXTS_ALL))
+        const nowText = (await trigger.innerText().catch(() => '')).replace(/\s+/g, ' ').trim()
+        stats.applied++
+        stats.trail.push(`${path} ${label} = ${optionText}: ${before} -> ${after} rows`)
+        problems.push(...judgeFilterApply({ path, filter: label, option: optionText, before, after, shellVisible: (await s.page.locator(SHELL).count()) > 0, pageErrors: errors, shown: nowText !== label || nowText.includes(optionText) }))
+      } catch (err) {
+        problems.push(`${path}: filter ${label}: could not be exercised (${clip(err.message)})`)
+      } finally {
+        s.page.off('pageerror', onError)
+      }
+      try { await s.goto(path); await waitSettled(s.page) } catch { break }
+    }
+  }
+  s.filterStats = stats
+  return problems
+}

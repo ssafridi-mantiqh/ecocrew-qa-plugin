@@ -84,3 +84,28 @@ test('an empty-state row such as "No pickup orders found" is not a data row', ()
   assert.equal(countDataRows(['1 Fouziya fouziya@ecocrew.in', 'No records found']), 1)
   assert.equal(countDataRows([]), 0)
 })
+
+import { judgeFilterApply, hasSettledRows } from '../src/admin/scenarios.mjs'
+
+const base = { path: '/p', filter: 'Payment status', option: 'Pending', before: 6, after: 2, shellVisible: true, pageErrors: [], shown: true }
+
+test('a filter that narrows the list, keeps the page alive and shows its choice is fine', () => {
+  assert.deepEqual(judgeFilterApply(base), [])
+  assert.deepEqual(judgeFilterApply({ ...base, after: 0 }), [], 'an empty result is a valid filter result')
+  assert.deepEqual(judgeFilterApply({ ...base, before: 0, after: 0 }), [])
+  assert.match(judgeFilterApply({ ...base, before: 0, after: 1 })[0], /1 rows, more than the 0 before/, 'a filter that finds rows in an empty list is inconsistent')
+})
+
+test('a filter that adds rows, breaks the page, throws or does not show its choice is a problem', () => {
+  assert.match(judgeFilterApply({ ...base, after: 9 })[0], /Payment status = Pending.*9 rows.*6/)
+  assert.match(judgeFilterApply({ ...base, shellVisible: false })[0], /page broke/)
+  assert.match(judgeFilterApply({ ...base, pageErrors: ['boom'] })[0], /page error/)
+  assert.match(judgeFilterApply({ ...base, shown: false })[0], /does not show the choice/)
+})
+
+test('skeleton rows (blank cells) are not a settled list; real rows or an empty-state row are', () => {
+  assert.equal(hasSettledRows(['', '', '']), false)
+  assert.equal(hasSettledRows([]), false)
+  assert.equal(hasSettledRows(['1 Anita Rao']), true)
+  assert.equal(hasSettledRows(['No pickup orders found']), true)
+})
