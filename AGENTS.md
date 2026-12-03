@@ -1,0 +1,49 @@
+# Ecocrew QA plugin: guide for coding agents
+
+A Node 24 (ESM, no build step) command-line tool plus a skill that tests the Ecocrew Web Admin with Playwright and drives the phone apps (User, Pickup, Warehouse SIT) with Maestro. Testers use it on any deployed Web Admin URL; the B2C order flow runs end to end across admin and phones.
+
+## Commands
+
+- `npm test` runs the whole suite (`node --test`, about 1 s, no network, no phone). Run it before every commit; it must be green.
+- `node bin/ecocrew-qa.mjs doctor [--profile web|full]` checks the setup. `preflight` is read-only.
+- `node bin/ecocrew-qa.mjs chains list | map | run --id <chain> | run-all [--with-phone] [--with-changes]` runs chains. `needs --id <chain>` says what a chain still requires.
+- `node bin/ecocrew-qa.mjs run b2c [--resume <runId>] [--cancel-on-stop]` places and completes a real order. It changes data.
+- `bootstrap --city <c> --warehouse <w> [--no-admin]` creates the QA executive and manager from the Super Admin.
+
+## Where things live
+
+- `chains/*.yaml`: one check per file (id, title, `connects` modules, `tags`, `needs`, `steps`, optional `cleanup`). Steps call verbs: `admin: <persona> do: <verb>` or `app: user|pickup do: <verb>`, then `expect: empty|equals|differs|same-items|subset-of|visible|not-visible`. The usual shape is a verb that returns a `problems` list and `expect: empty left: problems`.
+- `src/chains/vocabulary.mjs`: the verbs. `src/chains/load.mjs` validates a chain file against them. A new verb needs a row in `docs/CHAINS.md` (a test enforces it).
+- `src/admin/*.mjs`: Playwright readers and actors for admin pages (`checks`, `groups`, `ordercancel`, `slotlimits`, `serviceability`, ...). `src/steps/b2c.mjs`: the b2c steps. `src/orchestrator.mjs`: runs steps, resumes, runs `always` cleanup steps.
+- `flows/maestro/*.yaml`: phone flows. Parameters must be listed in `PARAMS` in `tests/maestro.test.mjs`. Every flow that launches an app clears its state.
+- `skills/ecocrew-qa/SKILL.md`: how an agent talks a tester through a run. `.claude-plugin/` is the Claude Code manifest and marketplace; `plugin.json` at the root is the Antigravity one.
+- `tests/`: unit tests next to the module they cover (`tests/<module>.test.mjs`). Pure parsers get tests; live checks are verified by running them.
+
+## Principles (do not break)
+
+1. **Live state over recorded state.** Read what the admin and apps show now; never hardcode a city, group, warehouse or name. Config values come from `ecocrew.qa.config.json`; chain arguments may use `{{city}}`, `{{comparisonCity}}`, `{{group}}`, `{{visiblePaths}}`.
+2. **Admin settings drive app behaviour.** Payout mode follows the customer's last mode or profile default; the pickup charges sheet appears only when "B2C pickup charge" is Active in Configuration (per city); `app_version` drives the forced update gate; Slots and group service days decide which slots the app offers; an order's group and city come from its address pincode. Before calling an app difference a failure, look at the matching admin page and say which setting drives it.
+3. **Skip is not fail.** A check that does not apply (no stock yet, no sub-admin configured, no config for a probe) is skipped or `NotApplicable` with the reason, never a failure.
+4. **Humans decide outward-facing and irreversible actions.** Uploads, destructive actions, credentials, external writes and production changes go through a human gate (`src/human-gate.mjs`); never add `--yes` or `--approve` to get past one on your own.
+5. **Evidence for every verdict.** Label results VERIFIED (a test, run or screenshot proves it), OBSERVED (seen, not proven), HYPOTHESIS, or NOT TESTED. Do not call something fixed or working without the output.
+6. **Never leave test data behind.** Mutating chains clean up after themselves (`cleanup:`), and the b2c run cancels its leftover order only with `--cancel-on-stop`, otherwise leaves it so the run can be resumed. Do not place orders in a loop: one open order blocks the next run on purpose.
+
+## Safety and secrets
+
+- Passwords and the customer OTP come from environment variables (`ECOCREW_<PERSONA>_PASSWORD`, `ECOCREW_CUSTOMER_OTP`) or the git-ignored `.env`. Never write one into a file, a test, a commit, a log or a chat message, and never echo it. Run output is scrubbed (`src/redact-files.mjs`); keep it that way when you add logging.
+- `.env`, `ecocrew.qa.config.json`, `sessions/` and `runs/` are git-ignored and personal. Do not commit them or paste their contents into issues or PRs.
+- A host whose name has no sandbox/staging/test word is treated as production: data changes need `--allow-production-writes` and the person's say-so for that host.
+- Executives and managers cannot be deleted from the UI, only blocked: create them sparingly (`bootstrap`), reuse the ones in config.
+
+## Phone gotchas (learned the hard way)
+
+- Maestro cannot see bottom sheets or system dialogs: press them by position, or read them with `adb` (`src/adb_ui.mjs`). Bounds from Artemis are on a 0-1000 grid.
+- Turn Do Not Disturb on before a phone run (banners cover taps). If the phone was used by hand, run `adb shell am force-stop com.android.settings` first: a stale Settings screen makes the Pickup App's battery dialog reveal that screen instead of the app.
+- The Pickup App geofence needs the phone near the pickup address; the Warehouse/Pickup/User apps are separate SIT packages (`com.ecocrew.app.sit`, `com.ecocrew.pickup.sit`, warehouse).
+- The User App address search is a plain places search; "area not serviceable" appears only after Continue.
+
+## Conventions
+
+- Conventional Commits (`feat:`, `fix:`, `chore:`, `refactor:`, `docs:`, `style:`). Work on a branch, open a PR to `main`; merge only when the owner says so.
+- Keep comments that explain why (admin behaviour, device quirks); do not delete unrelated comments. Match the existing style: small named functions, pure parsers separated from Playwright code so they can be unit tested.
+- When you add a chain: write the YAML, add or reuse a verb, add a catalogue row in `docs/CHAINS.md`, add a parser test, run `npm test`, then run the chain once against a real admin and say what it showed.

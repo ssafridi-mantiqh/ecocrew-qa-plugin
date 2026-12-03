@@ -61,3 +61,11 @@ export function judgeConfirm({ flowPassed, failedStep, outcome, label }) {
 export function flowSawPlaced(steps) {
   return (steps ?? []).some((s) => /PICKUP REQUEST PLACED/.test(s.text) && s.status === 'COMPLETED')
 }
+
+/** The home screen after an address was picked: {serviceable, banner}. The app shows "AREA NOT SERVICEABLE" and a "Sorry! ... is not yet serviceable" line when no group serves the spot. */
+export function parseServiceableBanner(root) {
+  const texts = walk(root).map((n) => String(n?.attributes?.text ?? '')).filter(Boolean)
+  const flag = texts.find((t) => /area not serviceable/i.test(t))
+  const sorry = texts.find((t) => /not yet serviceable/i.test(t))
+  return { serviceable: !flag && !sorry, banner: sorry ?? flag ?? null }
+}
