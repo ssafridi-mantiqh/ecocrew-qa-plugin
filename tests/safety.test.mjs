@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { isProductionLike, assertDataChangesAllowed, applyOverrides } from '../src/safety.mjs'
+import { isProductionLike, assertDataChangesAllowed, applyOverrides, assertApiBaseAllowed, compareApiBase } from '../src/safety.mjs'
 import { loadConfig } from '../src/config.mjs'
 
 test('isProductionLike treats sandbox, staging, test, dev, preview and localhost hosts as safe and anything else as production', () => {
@@ -32,10 +32,41 @@ test('applyOverrides sets the admin url and api base from --url and --api withou
   assert.equal(c.env.adminUrl, 'https://old.sandbox.in')
 })
 
-test('applyOverrides refuses --url without --api, because the API host cannot be guessed', () => {
-  assert.throws(() => applyOverrides(cfg('https://a.sandbox.in'), ['--url', 'https://b.sandbox.in']), /--api/)
+test('applyOverrides accepts --url alone: the API base is cleared so the session detects it', () => {
+  const out = applyOverrides(cfg('https://a.sandbox.in'), ['--url', 'https://b.sandbox.in/'])
+  assert.equal(out.env.adminUrl, 'https://b.sandbox.in')
+  assert.equal(out.env.apiBase, '')
+})
+
+test('applyOverrides resolves --env from named environments, and --url/--api still win over it', () => {
+  const c = cfg('https://a.sandbox.in')
+  c.environments = { uat: { adminUrl: 'https://uat.x.in', apiBase: 'https://api.x.in/uat' } }
+  const out = applyOverrides(c, ['--env', 'uat'])
+  assert.deepEqual([out.env.adminUrl, out.env.apiBase], ['https://uat.x.in', 'https://api.x.in/uat'])
+  assert.equal(applyOverrides(c, ['--env', 'uat', '--api', 'https://other/api']).env.apiBase, 'https://other/api')
+  assert.throws(() => applyOverrides(c, ['--env', 'nope']), /Unknown environment "nope".*uat/)
+})
+
+test('an environment without apiBase leaves it empty for detection', () => {
+  const c = cfg('https://a.sandbox.in')
+  c.environments = { pr: { adminUrl: 'https://pr-9-preview.x.in' } }
+  assert.equal(applyOverrides(c, ['--env', 'pr']).env.apiBase, '')
 })
 
 test('isProductionLike matches whole words only: latest, developer and contest in a host do not make it safe', () => {
   for (const u of ['https://latest.ecocrew.in', 'https://developer.ecocrew.in', 'https://contest.ecocrew.in']) assert.equal(isProductionLike(u), true, u)
+})
+
+test('assertApiBaseAllowed re-checks the DETECTED API base: a sandbox-looking admin on a production API is refused for data changes', () => {
+  assert.throws(() => assertApiBaseAllowed('https://api.ecocrew.in', { changesData: true }), /API.*production/i)
+  assert.doesNotThrow(() => assertApiBaseAllowed('https://api.ecocrew.in', { changesData: false }))
+  assert.doesNotThrow(() => assertApiBaseAllowed('https://api.ecocrew.in', { changesData: true, allowProduction: true }))
+  assert.doesNotThrow(() => assertApiBaseAllowed('https://ecocrew.mantiqh.in/sandbox', { changesData: true }), 'the sandbox word may sit in the path')
+  assert.doesNotThrow(() => assertApiBaseAllowed('', { changesData: true }), 'nothing detected yet: nothing to judge')
+})
+
+test('compareApiBase reports a configured base that differs from the detected one, and stays quiet otherwise', () => {
+  assert.equal(compareApiBase('https://a/x', 'https://a/x/'), null)
+  assert.equal(compareApiBase('', 'https://a/x'), null)
+  assert.match(compareApiBase('https://a/sandbox', 'https://a'), /configured.*https:\/\/a\/sandbox.*detected.*https:\/\/a/i)
 })

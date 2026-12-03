@@ -13,7 +13,7 @@ needs:
 steps:
   - admin: superAdmin
     do: add-slot-limit
-    args: { group: Sanjeev Nagar, daysAhead: 2, limit: 0 }
+    args: { group: "{{group}}", daysAhead: 2, limit: 0 }
     save: created
   - app: user
     do: try-confirm-pickup

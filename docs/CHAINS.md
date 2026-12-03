@@ -11,6 +11,10 @@ Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocr
 | `executive-comment-dialog-requires-fields` | The Add executive comment dialog asks for its required fields | executives | read-only, as superAdmin |
 | `executive-form-requires-fields` | The add-executive form asks for every required field | executives | read-only, as superAdmin |
 | `franchise-cannot-read-other-cities` | A franchise sub-admin cannot read another city's data by sending its warehouse ids | roles, orders, groups, warehouses, cities | read-only, as superAdmin + subAdmin, KNOWN ISSUE |
+| `generic-api-failure-handled` | Pages cope when the API fails | dashboard | read-only, as superAdmin |
+| `generic-refresh-safe` | Every page the admin shows survives a refresh | dashboard | read-only, as superAdmin |
+| `generic-search-probes` | List-page search copes with awkward terms | dashboard | read-only, as superAdmin |
+| `generic-session-expiry` | An expired session sends the person to sign-in | dashboard | read-only, as superAdmin |
 | `group-slot-limit-blocks-order` | A group slot limit of 0 stops the order being confirmed | groups, user-app, orders | phone, changes data, as superAdmin, KNOWN ISSUE |
 | `group-slot-limit-reaches-user-app` | A group slot limit of 0 changes the slot in the User App | groups, user-app, orders | phone, changes data, as superAdmin, KNOWN ISSUE |
 | `group-slot-limit-shows-in-calendar` | A one-off group slot limit shows in the group calendar and can be removed | groups, orders | changes data, as superAdmin, KNOWN ISSUE |

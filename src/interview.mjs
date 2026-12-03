@@ -19,7 +19,7 @@ async function askChoice(ask, question, def, label, choices) {
   return ok2
 }
 
-/** Asks the twelve questions (plus an email question only when an email is missing). Writes nothing. */
+/** Asks the fourteen questions (plus an email question only when an email is missing). Writes nothing. */
 export async function runInterview({ ask, existing, yes }) {
   const c = withDefaults(existing)
   if (yes) return c
@@ -46,6 +46,8 @@ export async function runInterview({ ask, existing, yes }) {
 
   c.city.name = await keep('City to test in', c.city.name)
   c.customer.mobile = await keep('Customer mobile (the test customer)', c.customer.mobile)
+  c.executive.mobile = await keep('Pickup executive mobile (the executive who collects the order)', c.executive.mobile)
+  c.manager.mobile = await keep('Warehouse manager mobile', c.manager.mobile)
   const serial = (await ask('Device serial (blank = the only connected phone)', c.device.serial ?? '')).trim()
   if (serial !== '') c.device.serial = serial
 
@@ -73,4 +75,29 @@ export async function runInterview({ ask, existing, yes }) {
 /** Writes the config as JSON. The Config type has no secrets; passwords stay in environment variables. */
 export function saveConfig(path, config) {
   writeFileSync(path, `${JSON.stringify(config, null, 2)}\n`)
+}
+
+/**
+ * Web-only setup: a URL, an optional environment name, the Super Admin email, optionally one more login, and optionally a city.
+ * Passwords never come through here (they live in .env). Everything else is discovered from the live admin.
+ */
+export async function runWebInterview({ ask, existing }) {
+  const c = withDefaults(existing)
+  const keep = async (question, current) => {
+    const a = (await ask(question, current ?? '')).trim()
+    return a === '' ? current : a
+  }
+  c.env.adminUrl = (await keep('Web admin URL', c.env.adminUrl)).replace(/\/+$/, '')
+  c.env.apiBase = ''
+  const envName = (await ask('Name for this environment (for example sandbox, uat; blank to skip)', '')).trim()
+  if (envName) c.environments = { ...(c.environments ?? {}), [envName]: { adminUrl: c.env.adminUrl } }
+  c.personas.superAdmin.email = await keep('Super admin email', c.personas.superAdmin.email)
+  const other = (await ask("Another admin login to test with? Type name=email (for example subAdmin=a@x.in) or leave blank", '')).trim()
+  if (other) {
+    const [name, email] = other.split('=').map((x) => x.trim())
+    if (!name || !email) throw new Error('Another login must look like name=email')
+    c.personas[name] = { ...(c.personas[name] ?? {}), email }
+  }
+  c.city.name = await keep('City to test in (blank = the Super Admin works across all cities)', c.city.name)
+  return c
 }

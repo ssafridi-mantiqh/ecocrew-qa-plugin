@@ -14,7 +14,7 @@ steps:
   - admin: subAdmin
     do: franchise-cross-city-probe
     args:
-      otherCity: Tirupati
+      otherCity: "{{comparisonCity}}"
       pages: ["/pickup-schedule/list-pickup-schedule/Completed", "/master-directory/groups-pincodes"]
       endpoints: ["/order", "/service-pincode/groups/all", "/manage-limits-by-date"]
     save: leaks
