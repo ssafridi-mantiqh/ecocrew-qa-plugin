@@ -37,7 +37,8 @@ function fakeSession(rowsByRead) {
   const slept = []
   const visited = []
   const page = {
-    evaluate: async (_fn, arg) => (arg !== undefined ? true : rowsByRead(++reads)),
+    evaluate: async (fn) => (fn.name === 'ROWS' ? rowsByRead(++reads) : true),
+    getByPlaceholder: () => ({ first: () => ({ count: async () => 1, fill: async () => {}, press: async () => {} }) }),
     waitForTimeout: async (ms) => { slept.push(ms) }
   }
   return { s: { page, goto: async (p) => { visited.push(p) }, ensureLoggedIn: async () => {} }, slept, visited, reads: () => reads }
@@ -68,7 +69,11 @@ test('readListStatus ignores rows for other customers', async () => {
 test('readListStatus signs in again once when the session was lost', async () => {
   let gotos = 0
   let logins = 0
-  const page = { evaluate: async (_f, arg) => (arg !== undefined ? true : [rows[1]]), waitForTimeout: async () => {} }
+  const page = {
+    evaluate: async (fn) => (fn.name === 'ROWS' ? [rows[1]] : true),
+    waitForTimeout: async () => {},
+    getByPlaceholder: () => ({ first: () => ({ count: async () => 1, fill: async () => {}, press: async () => {} }) })
+  }
   const s = {
     page,
     ensureLoggedIn: async () => { logins++ },

@@ -55,3 +55,8 @@ test('cancelCustomerOrders with nothing open does nothing', async () => {
   const r = await cancelCustomerOrders({}, '819', { find: async () => [], cancel: async () => { throw new Error('no') } })
   assert.equal(r.cancelled, 0)
 })
+
+test('cancelCustomerOrders with keep leaves the orders open and says which', async () => {
+  const r = await cancelCustomerOrders({}, '819', { keep: true, find: async () => [{ id: 'a', slot: 'Morning' }], cancel: async () => { throw new Error('must not cancel') } })
+  assert.deepEqual(r, { cancelled: 0, ids: [], kept: ['a'] })
+})
