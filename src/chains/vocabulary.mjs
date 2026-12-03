@@ -27,6 +27,7 @@ import { checkServedPincodes } from '../admin/serviceability.mjs'
 import { checkB2bListsConsistent, checkB2bDetailMatchesList, checkB2bSearchByMobile } from '../admin/b2b.mjs'
 import { checkEcoStoreTabs, checkEcoStoreDetails, checkEcoCancelReasons } from '../admin/ecostore.mjs'
 import { cancelCustomerOrders } from '../admin/ordercancel.mjs'
+import { checkCustomerIssuesHandoff } from '../admin/issues.mjs'
 import { readRoleModules, readSidebar, probeUrl, expectedSidebar, setRoleModule } from '../admin/roles.mjs'
 
 /** Marks a verb that works on pages without a city selector (HQ pages), so the runner skips the city step before it. */
@@ -163,6 +164,8 @@ export const VOCABULARY = {
   'check-ecostore-details': async (ctx, args, { session }) => checkEcoStoreDetails(session, { perTab: args?.perTab ?? 2 }),
   /** Cancel eco store reasons (Admin and User): not empty, no blank, deleted or duplicate reason, table matches the API. Read-only. */
   'check-ecostore-cancel-reasons': async (ctx, args, { session }) => checkEcoCancelReasons(session),
+  /** Follows the sidebar "Customer issues" link into the Customer Support app and returns the problems. Read-only; never logs the token. */
+  'check-customer-issues-handoff': async (ctx, args, { session }) => checkCustomerIssuesHandoff(session),
   'check-served-pincodes': async (ctx, args, { session }) => checkServedPincodes(session, { pincode: ctx.config.customer?.pincode ?? null }),
   /** B2B pickups: Ongoing/Completed/Cancelled agree with each other and their badges, and each page shows its API rows. Uses the first city that has B2B orders. Read-only. */
   'check-b2b-lists-consistent': async (ctx, args, { session }) => checkB2bListsConsistent(session),
