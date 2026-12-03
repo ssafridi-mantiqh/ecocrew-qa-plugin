@@ -27,7 +27,10 @@ export function runOutcome(state) {
   if (failed) return { title: `FAILED at ${failed.id}`, exitCode: 1 }
   const skipped = state.steps.filter((s) => s.status === 'skip')
   const resumed = skipped.filter((s) => RESUMED.test(s.detail ?? ''))
-  if (skipped.length > resumed.length) return { title: 'NOT COMPLETED (steps did not run)', exitCode: 1 }
+  const notApplicable = skipped.filter((s) => /^(Not applicable|Skipped \(not applicable)/.test(s.detail ?? ''))
+  if (skipped.length > resumed.length + notApplicable.length) return { title: 'NOT COMPLETED (steps did not run)', exitCode: 1 }
+  const na = state.steps.find((x) => x.status === 'skip' && /^Not applicable/.test(x.detail ?? ''))
+  if (na) return { title: `NOT APPLICABLE at ${na.id}: ${na.detail.replace(/^Not applicable: /, '')}`, exitCode: 0 }
   const known = state.steps.filter((s) => s.status === 'known').length
   if (known) return { title: `PASSED with ${known} known issue${known === 1 ? '' : 's'}`, exitCode: 0 }
   if (resumed.length) return { title: `PASSED (resumed: ${resumed.length} earlier step${resumed.length === 1 ? '' : 's'} not re-run)`, exitCode: 0 }

@@ -62,6 +62,8 @@ Add `--yes` to skip the one question asked before data is changed (it never appr
 
 Some things are for a person to decide. The run then stops as **NEEDS HUMAN** (exit code 3) and the report says what is wanted and the exact command to continue: **file uploads** (for example the executive form's ID proof: `--approve <gateId>` uses the tool's tiny placeholder image, `--file <gateId>=<path>` uses your own file), **values only you know** (`customer.group`, `city.comparisonName` in your config), and, for later features, destructive actions, credentials and writes outside this machine. `--yes` never approves these.
 
+A check whose starting data is missing on that environment (no order for the configured customer, a warehouse with no stock) ends as **NOT APPLICABLE** (exit code 0): the report names what is missing, and nothing is counted as a failure.
+
 ## Safety
 
 - **Production guard.** A run that creates or changes data refuses any URL whose host does not contain a whole word like sandbox, staging, test, dev, qa, uat, preview or localhost. `--allow-production-writes` overrides it: do not use it unless the owner said so. The check runs again on the API base the admin actually calls (a sandbox-looking admin on a production API is refused), and if the base cannot be found a data-changing run refuses. Read-only chains run anywhere.
