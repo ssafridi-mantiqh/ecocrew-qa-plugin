@@ -3,6 +3,7 @@ id: generic-api-failure-handled
 title: Pages cope when the API fails
 connects: [dashboard]
 tags: [generic, resilience]
+known: OBSERVED 2026-12-03 with every API call answered 500, all 10 pages tried render blank with no app shell and no error message; owner decision 2026-12-03 to treat as a known issue until the admin shows an error state
 needs:
   personas: [superAdmin]
   mutates: false
