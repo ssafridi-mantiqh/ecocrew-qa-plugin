@@ -31,6 +31,7 @@ import { checkCustomerIssuesHandoff } from '../admin/issues.mjs'
 import { checkPickupExpenses, checkAdminExpenses, checkNgoPayments, checkReferrals, checkWarehouseExpenses } from '../admin/settlements.mjs'
 import { readRoleModules, readSidebar, probeUrl, expectedSidebar, setRoleModule } from '../admin/roles.mjs'
 import { makeCommentData, addComment, editComment, deleteComment, findComment, judgeRecord, makeRoleData, addRole, editRoleModules, readRoleChecked, roleListed, deleteRole } from '../admin/crud.mjs'
+import { checkWarehouseStock, checkWarehouseInward, checkWarehouseOutward, checkWarehouseDismantled, checkFleet, checkOutwardClients } from '../admin/warehouse-ops.mjs'
 
 /** Marks a verb that works on pages without a city selector (HQ pages), so the runner skips the city step before it. */
 const hq = (fn) => Object.assign(fn, { hq: true })
@@ -446,5 +447,17 @@ export const VOCABULARY = {
   /** CHANGES DATA: deletes the run's QA role (bin icon, confirm) and returns one problem when it was not listed. Throws if it is still listed after. */
   'delete-qa-role': hq(async (ctx, args, { session }) => ((await deleteRole(session, makeRoleData(ctx.state.runId).name)) ? [] : ['the QA role was not listed, so nothing was deleted'])),
   /** CLEANUP: deletes the run's QA role if it is still listed. Safe to run when it is already gone. */
-  'remove-qa-role': hq(async (ctx, args, { session }) => ((await deleteRole(session, makeRoleData(ctx.state.runId).name)) ? ['deleted'] : ['nothing to delete']))
+  'remove-qa-role': hq(async (ctx, args, { session }) => ((await deleteRole(session, makeRoleData(ctx.state.runId).name)) ? ['deleted'] : ['nothing to delete'])),
+  /** Stock Summary of the first warehouse with stock (QA city first): in-house = inward - outward, total = sum of categories, products add up per category. Read-only. */
+  'check-warehouse-stock': async (ctx, args, { session }) => checkWarehouseStock(session, { city: ctx.config.city.name }),
+  /** Warehouse Inward tab: row types and dates, the Type filter, and rows against their details pages. Read-only. */
+  'check-warehouse-inward': async (ctx, args, { session }) => checkWarehouseInward(session, { city: ctx.config.city.name, sample: args.sample }),
+  /** Warehouse Outward tab (Individual and Bulked): vendor search and rows against their details pages. Read-only. */
+  'check-warehouse-outward': async (ctx, args, { session }) => checkWarehouseOutward(session, { city: ctx.config.city.name, sample: args.sample }),
+  /** Warehouse Dismantled tab: rows well formed and the products popup of the first rows. Read-only. */
+  'check-warehouse-dismantled': async (ctx, args, { session }) => checkWarehouseDismantled(session, { city: ctx.config.city.name, sample: args.sample }),
+  /** Master directory > Fleet: overview counts against the Vehicle list, the Status filter and vehicle detail pages. Read-only. */
+  'check-fleet': async (ctx, args, { session }) => checkFleet(session, { city: ctx.config.city.name, sample: args.sample }),
+  /** Master directory > Outward client: list rows against their detail pages and balance sheets. Read-only. */
+  'check-outward-clients': async (ctx, args, { session }) => checkOutwardClients(session, { city: ctx.config.city.name, sample: args.sample })
 }
