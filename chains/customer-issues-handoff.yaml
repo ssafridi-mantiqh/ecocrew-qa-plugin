@@ -1,0 +1,20 @@
+# Customer issues: the admin sidebar entry opens the separate Customer Support (CS) app with a token in the address. This checks the link
+# exists for Super Admin, points at the CS app's /access-check with a token (the token value is never printed), and that following it lands on
+# a signed-in CS screen rather than the CS sign-in page. Read-only.
+# NOT covered: the five CS sub-lists (users, business, pickups/delivery agents, warehouse manager, driver): they need a CS login, to be
+# added later if the owner provides one.
+id: customer-issues-handoff
+known: OBSERVED 2026-12-03 in automated Chrome the admin-to-CS handoff ends at the CS sign-in page (POST /session/refresh returned 401); NOT TESTED in a normal human browser, so the owner must confirm before it is called a defect
+title: The Customer issues sidebar link opens the Customer Support app signed in
+connects: [roles]
+tags: [customer-issues]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-customer-issues-handoff
+    save: problems
+  - expect: empty
+    left: problems
+    explain: The Customer issues link is missing or malformed, or following it does not land signed in on the Customer Support app
