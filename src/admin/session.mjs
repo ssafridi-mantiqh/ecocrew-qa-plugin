@@ -1,4 +1,16 @@
+import { createHash } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { createNetRecorder } from '../netrecorder.mjs'
+import { passwordVarFor } from '../config.mjs'
+import { writePrivateFile } from '../home.mjs'
+
+/** Where one persona's saved browser session lives for one admin URL (never shared between URLs). */
+export function sessionFilePath(dir, adminUrl, persona) {
+  const hash = createHash('sha256').update(String(adminUrl).replace(/\/+$/, '')).digest('hex').slice(0, 12)
+  return join(dir, `${hash}-${persona}.json`)
+}
+
 /** One logged-in Web Admin browser context per persona (isolated cookies), with city control. */
 
 export const needsLogin = (url) => url.includes('/auth/sign-in')
@@ -32,6 +44,15 @@ export async function ensureCityOn(page, name, { attempts = 3, settleMs = 1500 }
   throw new Error(`Selected city is "${last}" but "${name}" was expected`)
 }
 
+/** The city names offered by the header selector (it is opened, read and closed again). */
+export async function readCityOptionsOn(page) {
+  await page.locator('.ant-select-selector').first().click()
+  await page.waitForTimeout(500)
+  const names = await page.locator('.ant-select-item-option').evaluateAll((els) => els.map((e) => e.getAttribute('title') ?? e.textContent ?? ''))
+  await page.keyboard.press('Escape')
+  return names.map((n) => n.trim()).filter(Boolean)
+}
+
 const APP_SHELL = '.ant-select-selection-item, aside'
 
 /**
@@ -48,19 +69,18 @@ async function settle(page) {
 
 const authError = (url) => Object.assign(new Error(`Signed out (landed on ${url})`), { code: 'AUTH' })
 
-const PASSWORD_VAR = { superAdmin: 'ECOCREW_SUPERADMIN_PASSWORD', subAdmin: 'ECOCREW_SUBADMIN_PASSWORD' }
-
 /**
  * Opens a persona's session. `browser` is a Playwright Browser; each persona gets its own context.
  * `goto` throws an AUTH error when the app redirects to sign-in, so callers can use withReauth.
  */
-export async function openSession({ persona, config, env = process.env, browser }) {
+export async function openSession({ persona, config, env = process.env, browser, sessionsDir = null }) {
   const base = config.env.adminUrl.replace(/\/$/, '')
   const email = config.personas?.[persona]?.email
-  const passwordVar = PASSWORD_VAR[persona]
-  const context = await browser.newContext()
+  const passwordVar = passwordVarFor(persona)
+  const stateFile = sessionsDir ? sessionFilePath(sessionsDir, config.env.adminUrl, persona) : null
+  const context = await browser.newContext(stateFile && existsSync(stateFile) ? { storageState: stateFile } : {})
   const page = await context.newPage()
-  const net = config.run?.network?.enabled === false ? null : createNetRecorder({ persona, apiBase: config.env.apiBase })
+  const net = config.run?.network?.enabled === false ? null : createNetRecorder({ persona, apiBase: config.env.apiBase, adminUrl: config.env.adminUrl })
   net?.attach(context, page)
 
   async function signInOnce() {
@@ -75,6 +95,7 @@ export async function openSession({ persona, config, env = process.env, browser 
     // The URL changes before the session is stored; wait for the app shell (header city selector)
     // so a following page load does not land back on sign-in.
     await page.waitForSelector(APP_SHELL, { timeout: 30000 })
+    if (stateFile) writePrivateFile(stateFile, JSON.stringify(await context.storageState()))
   }
 
   // the sandbox is sometimes slow (OBSERVED: sign-in pages timing out at 30 s): try up to three times before giving up
@@ -90,6 +111,7 @@ export async function openSession({ persona, config, env = process.env, browser 
 
   const session = {
     persona,
+    baseUrl: base,
     page,
     context,
     net,
@@ -101,6 +123,8 @@ export async function openSession({ persona, config, env = process.env, browser 
       await page.goto(`${base}${path}`)
       if (needsLogin(page.url()) || (await settle(page)) === 'signin') throw authError(page.url())
     },
+    detectedApiBase: () => net?.detectedApiBase?.() ?? null,
+    cityOptions: () => readCityOptionsOn(page),
     currentCity: () => readCity(page),
     ensureCity: (name) => ensureCityOn(page, name),
     async waitForResponse(urlPart, action) {

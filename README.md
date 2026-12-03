@@ -1,6 +1,6 @@
 # ecocrew-qa-plugin
 
-A QA assistant for the Ecocrew **Web Admin** and the three apps around it (User, Pickup, Warehouse). It automates the repetitive checks a tester does by hand, for the **franchise model**: a super admin and a city sub-admin (for example Rayachoti-admin) side by side.
+A QA assistant for the Ecocrew **Web Admin** and the three apps around it (User, Pickup, Warehouse). It automates the repetitive checks a tester does by hand, on **any deployed Web Admin URL**. A **Super Admin login alone is enough**; add a city sub-admin (franchise model) or any other role and more checks switch on. Checks whose login you did not configure are **skipped**, never failed.
 
 You need the finished product and test credentials. You do **not** need the source code.
 
@@ -22,11 +22,15 @@ Chain list: [docs/CHAINS.md](docs/CHAINS.md). Latest results and what is still n
 - Chains that need a phone, and the order flow: `adb` (Android platform-tools), an Android phone with USB debugging on, the **SIT** builds of the User, Pickup and Warehouse apps, **Maestro 2.13.0** (`MAESTRO_BIN` points at it). Turn on Do Not Disturb so banners do not cover taps. Read-only admin chains need **no phone**.
 - Test accounts: a super admin, a city sub-admin, a customer, a pickup executive and a warehouse manager.
 
+## Where things are kept
+
+Everything the tool writes (config, `.env`, `runs/`, browser `sessions/`, `feedback-bundles/`) lives in `~/.ecocrew-qa/`, so an installed copy stays read-only. `ECOCREW_QA_HOME` changes the folder. Inside this repo, a local `ecocrew.qa.config.json` keeps the old layout (everything beside it). Saved browser sessions are per admin URL and private to you (file mode 600).
+
 ## Set up
 
 1. Copy `.env.example` to `.env` and fill it in. Names only, here: `ECOCREW_SUPERADMIN_PASSWORD`, `ECOCREW_SUBADMIN_PASSWORD`, `ECOCREW_CUSTOMER_OTP`, `ECOCREW_EXECUTIVE_PASSWORD`, `ECOCREW_MANAGER_PASSWORD`, `MAESTRO_BIN`. The `.env` file is never committed. Passwords are never written into the config, the run state, the reports or the phone logs.
-2. `ecocrew-qa init` asks a few questions (admin URL, API URL, city, customer, the sub-admin's email and role) and writes `ecocrew.qa.config.json` (no secrets).
-3. `ecocrew-qa doctor` checks your machine and phone. Fix every `✗`.
+2. **Web Admin only (no phone):** `ecocrew-qa init --profile web` asks for the URL, an optional environment name, the Super Admin email, optionally one more login (`name=email`; its password variable is `ECOCREW_<NAME>_PASSWORD`, for example `ECOCREW_ACCOUNTS_ADMIN_PASSWORD`) and optionally a city. The API base is detected. **With the phone apps:** `ecocrew-qa init` asks the full set (customer, executive and manager mobiles, payout and slot choices). Either way it writes `ecocrew.qa.config.json` (no secrets).
+3. `ecocrew-qa doctor --profile web` checks Node, that the admin URL answers and that your passwords are set. Plain `ecocrew-qa doctor` also checks the phone, apps and Maestro. Fix every `✗`.
 
 (`ecocrew-qa` is `node bin/ecocrew-qa.mjs` if you have not linked the package.)
 
@@ -34,24 +38,30 @@ Chain list: [docs/CHAINS.md](docs/CHAINS.md). Latest results and what is still n
 
 | Command | What it does |
 |---|---|
-| `ecocrew-qa init [--yes]` | Set up or update your config. |
-| `ecocrew-qa doctor` | Check Node, adb, the phone, the apps, Maestro, your variables, Do Not Disturb. |
+| `ecocrew-qa init [--yes] [--profile web]` | Set up or update your config (`--profile web`: the short, no-phone questions). |
+| `ecocrew-qa doctor [--profile web]` | Check Node, adb, the phone, the apps, Maestro, your variables, Do Not Disturb. With `--profile web`: Node, the admin URL and your admin passwords only. |
+| `ecocrew-qa needs [--module <m>\|--tag <t>\|--id <chain>]` | The requirement gate: per chain, what is ready, skipped (login not configured), blocked (something missing) or needs a person's answer. Changes nothing. |
 | `ecocrew-qa preflight` | Read-only: wrong city, a still-open order, missing slot limit. Prints a network summary. |
 | `ecocrew-qa run b2c [--yes] [--resume <runId>]` | The order flow. **Creates and changes sandbox data**; asks first unless `--yes`. `--resume` continues a stopped run. |
 | `ecocrew-qa chains map` | Which chains touch each module. |
 | `ecocrew-qa chains list [--module <m>]` | Describe the chains (needs the phone? changes data? which persona?). |
-| `ecocrew-qa chains run --module <m>` | Run every chain that touches that module. `--id <chain>` runs one. |
+| `ecocrew-qa chains run --module <m>` | Run every chain that touches that module. `--id <chain>` runs one; `--tag <suite>` runs a suite (`generic`, `resilience`, `lists`, ...). |
 | `ecocrew-qa chains run-all` | Run every **read-only** chain that needs **no phone**, in one run with one report and a per-chain summary. |
 | `ecocrew-qa chains run-all --with-phone` | Also the read-only chains that use the phone (the customer must have no open order). |
 | `ecocrew-qa chains run-all --with-changes` | Also the chains that **create or change data** (they clean up after themselves; see Safety). |
+| `ecocrew-qa bug [--from <runId>] [--existing <csv>] [--include-known]` | Write `runs/<runId>/bugs.csv` (the team bug-sheet columns) from a run's failures and backend errors. Nothing is sent anywhere; an agent adds the rows to the spreadsheet after the tester approves. |
 | `ecocrew-qa feedback <runId>` | Bundle a run (redacted, no raw device logs) with your `agent_feedback.json` to send back. |
 | `ecocrew-qa scrub-runs` | Remove your passwords and codes from any older `runs/` folders. |
 
-Add `--yes` to skip the one question asked before data is changed. Add `--url <adminUrl> --api <apiBase>` (both together) to point one run at another environment, for example a PR preview.
+Add `--yes` to skip the one question asked before data is changed (it never approves a human gate, below). Add `--url <adminUrl>` to point one run at another environment, for example a PR preview: the API base is detected from the admin's traffic and shown in the report (`--api <apiBase>` sets it yourself). `--env <name>` uses an environment saved in your config (`environments: { uat: { adminUrl } }`).
+
+## Human gates
+
+Some things are for a person to decide. The run then stops as **NEEDS HUMAN** (exit code 3) and the report says what is wanted and the exact command to continue: **file uploads** (for example the executive form's ID proof: `--approve <gateId>` uses the tool's tiny placeholder image, `--file <gateId>=<path>` uses your own file), **values only you know** (`customer.group`, `city.comparisonName` in your config), and, for later features, destructive actions, credentials and writes outside this machine. `--yes` never approves these.
 
 ## Safety
 
-- **Production guard.** A run that creates or changes data refuses any URL whose host does not contain a whole word like sandbox, staging, test, dev, qa, uat, preview or localhost. `--allow-production-writes` overrides it: do not use it unless the owner said so. Read-only chains run anywhere.
+- **Production guard.** A run that creates or changes data refuses any URL whose host does not contain a whole word like sandbox, staging, test, dev, qa, uat, preview or localhost. `--allow-production-writes` overrides it: do not use it unless the owner said so. The check runs again on the API base the admin actually calls (a sandbox-looking admin on a production API is refused), and if the base cannot be found a data-changing run refuses. Read-only chains run anywhere.
 - **Test records are labelled** `QA-<run>-...`. Chains that change data delete or restore what they touched. Records the product cannot remove (executives can only be blocked) are listed under **Left behind** in the report.
 - **A chain that creates an order** (`group-slot-limit-blocks-order`) tells you so: cancel that order in the User App (Track Pickup > Cancel Pickup) before the next run, because a customer cannot place a second order while one is open.
 - The shared sandbox is used by other people. Roles, orders and executives can change under your run; chains read the current role instead of assuming it.
@@ -75,9 +85,11 @@ Write one YAML file in `chains/` (see any existing one). Steps are `admin: <pers
 
 B2B order flow; UPI or Donation paid to the executive and the customer choosing UPI on a phone; payout visibility after the customer submits; an executive getting a new order before the warehouse unloads (needs a second customer); the Warehouse App beyond unloading; successful create or edit flows for most forms (only the executive and the slot override have one); filters on list pages; Eco store, Drives, Fleet and Driver (left out of the franchise model). See the acceptance doc for the full list.
 
-## Portability (read before testing another city)
+## Portability
 
-The city, the sub-admin role and the customer come from your config. A few chains still name Kadapa's setup directly in their YAML: the slot-limit chains use the group `Sanjeev Nagar`, and `dashboard-scoped-by-city` and `franchise-cannot-read-other-cities` compare Kadapa with `Tirupati`. For another city, edit those names in the chain files (the group is the one your customer's address belongs to; the comparison city is any city with a different number of orders). Parameterising them is on the to-do list.
+No chain names a sandbox city or group any more. `{{city}}` is your configured city (blank = the Super Admin works across all cities), `{{comparisonCity}}` is `city.comparisonName` or the first other city in the header selector (the report says when it was picked automatically), and `{{group}}` is `customer.group`: if it is not set the run stops and asks you. Chains that need a login you did not configure are skipped with the reason.
+
+Role permissions and sidebars are edited by hand while testing, so the tool reads them live and never compares with an earlier run. The report's "What this admin shows (live)" section lists sidebar items that are not in `data/routes.json` ("not tested yet") and `coverage.md` shows which modules have no chain at all.
 
 ## Agent skill
 

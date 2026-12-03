@@ -1,5 +1,11 @@
 /** Turns chain files into orchestrator steps and runs them: slice 1's confirmation, redaction, session and report rules apply. */
 import { executeSteps } from '../orchestrator.mjs'
+import { resolveArgs } from './args.mjs'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+let routesCache
+const loadRoutes = () => (routesCache ??= JSON.parse(readFileSync(fileURLToPath(new URL('../../data/routes.json', import.meta.url)), 'utf8')).routes)
 
 const norm = (v) => String(v?.name ?? v).trim().toLowerCase()
 const isList = (v) => Array.isArray(v)
@@ -80,7 +86,9 @@ export function chainToSteps(chain, vocabulary) {
       const handler = vocabulary[step.do]
       const session = step.admin !== undefined ? ctx.sessions?.[step.admin] : undefined
       if (step.admin !== undefined && !session) throw new Error(`Persona ${step.admin} is not configured in this run`)
-      const value = await handler(ctx, step.args ?? {}, { session, app: step.app, persona: step.admin, vars })
+      const args = await resolveArgs(step.args ?? {}, { ...ctx, persona: step.admin, routes: loadRoutes(), cityOptions: () => (ctx.sessions?.superAdmin ?? Object.values(ctx.sessions ?? {})[0]).cityOptions() })
+      if (ctx.autoPicked) ctx.state.notes = [...new Set([...(ctx.state.notes ?? []), ...Object.entries(ctx.autoPicked).map(([k, v]) => `${k} was picked automatically: ${v}. Set city.${k === 'comparisonCity' ? 'comparisonName' : k} in your config to choose another.`)])]
+      const value = await handler(ctx, args, { session, app: step.app, persona: step.admin, vars, stepId: id })
       if (step.save) vars[step.save] = value
       return { label: 'VERIFIED', detail: `${step.do}: ${summary(value)}` }
     }

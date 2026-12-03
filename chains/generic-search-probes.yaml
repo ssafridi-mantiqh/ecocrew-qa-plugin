@@ -1,0 +1,17 @@
+# Types a miss, upper case, spaces, a 200-letter word and special characters into each list search box. Read-only.
+id: generic-search-probes
+title: List-page search copes with awkward terms
+connects: [dashboard]
+tags: [generic, lists]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-search-probes
+    args:
+      paths: "{{visiblePaths}}"
+    save: problems
+  - expect: empty
+    left: problems
+    explain: A list search misbehaves
