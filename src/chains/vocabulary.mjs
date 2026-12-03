@@ -25,6 +25,7 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { checkServedPincodes } from '../admin/serviceability.mjs'
 import { cancelCustomerOrders } from '../admin/ordercancel.mjs'
+import { checkPickupExpenses, checkAdminExpenses, checkNgoPayments, checkReferrals, checkWarehouseExpenses } from '../admin/settlements.mjs'
 import { readRoleModules, readSidebar, probeUrl, expectedSidebar, setRoleModule } from '../admin/roles.mjs'
 
 /** Marks a verb that works on pages without a city selector (HQ pages), so the runner skips the city step before it. */
@@ -154,6 +155,12 @@ export const VOCABULARY = {
   'check-refresh-safe': async (ctx, args, { session }) => checkRefreshSafe(session, args.paths.slice(0, args.limit ?? 40)),
   /** Opens each of args.paths and checks its title and highlighted sidebar item, then Back/Forward across the first pairs. Read-only. */
   'check-navigation': async (ctx, args, { session }) => checkNavigation(session, args.paths.slice(0, args.limit ?? 30), JSON.parse(readFileSync(fileURLToPath(new URL('../../data/routes.json', import.meta.url)), 'utf8')).routes, { pairs: args.pairs ?? 4 }),
+  /** Settlements: totals equal the listed rows, date filters narrow rows consistently, amounts are valid numbers. Read-only; returns the problems. */
+  'check-pickup-expenses': hq(async (ctx, args, { session }) => checkPickupExpenses(session, { city: ctx.config.city?.name ?? null })),
+  'check-admin-expenses': hq(async (ctx, args, { session }) => checkAdminExpenses(session)),
+  'check-ngo-payments': hq(async (ctx, args, { session }) => checkNgoPayments(session)),
+  'check-referrals': hq(async (ctx, args, { session }) => checkReferrals(session)),
+  'check-warehouse-expenses': hq(async (ctx, args, { session }) => checkWarehouseExpenses(session)),
   /** Checks each of args.paths for inputs with no label/placeholder/aria-label and that Tab moves through the controls. Read-only. */
   'check-served-pincodes': async (ctx, args, { session }) => checkServedPincodes(session, { pincode: ctx.config.customer?.pincode ?? null }),
   'check-a11y-basics': async (ctx, args, { session }) => checkA11yBasics(session, args.paths.slice(0, args.limit ?? 30)),
