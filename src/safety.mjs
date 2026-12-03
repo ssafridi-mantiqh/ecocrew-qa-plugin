@@ -41,12 +41,14 @@ export function compareApiBase(configured, detected) {
 const valueOf = (argv, flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] ?? null : null)
 const trim = (u) => String(u).replace(/\/+$/, '')
 
-/** A copy of the config with --env, --url and --api applied for this run only. --url alone clears apiBase so the session detects it. */
+/** A copy of the config with --env, --url, --api and --city applied for this run only. --url alone clears apiBase so the session detects it. */
 export function applyOverrides(config, argv) {
   const url = valueOf(argv, '--url')
   const api = valueOf(argv, '--api')
   const envName = valueOf(argv, '--env')
+  const city = valueOf(argv, '--city')
   const out = { ...config, env: { ...config.env } }
+  if (city) out.city = { ...config.city, name: city }
   if (envName) {
     const known = Object.keys(config.environments ?? {})
     const e = config.environments?.[envName]
