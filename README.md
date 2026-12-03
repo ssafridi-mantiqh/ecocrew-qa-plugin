@@ -26,13 +26,16 @@ Chain list: [docs/CHAINS.md](docs/CHAINS.md). Latest results and what is still n
 
 Everything the tool writes (config, `.env`, `runs/`, browser `sessions/`, `feedback-bundles/`) lives in `~/.ecocrew-qa/`, so an installed copy stays read-only. `ECOCREW_QA_HOME` changes the folder. Inside this repo, a local `ecocrew.qa.config.json` keeps the old layout (everything beside it). Saved browser sessions are per admin URL and private to you (file mode 600).
 
-## Set up
+## Quick start (Web Admin only, no phone)
 
-1. Copy `.env.example` to `.env` and fill it in. Names only, here: `ECOCREW_SUPERADMIN_PASSWORD`, `ECOCREW_SUBADMIN_PASSWORD`, `ECOCREW_CUSTOMER_OTP`, `ECOCREW_EXECUTIVE_PASSWORD`, `ECOCREW_MANAGER_PASSWORD`, `MAESTRO_BIN`. The `.env` file is never committed. Passwords are never written into the config, the run state, the reports or the phone logs.
-2. **Web Admin only (no phone):** `ecocrew-qa init --profile web` asks for the URL, an optional environment name, the Super Admin email, optionally one more login (`name=email`; its password variable is `ECOCREW_<NAME>_PASSWORD`, for example `ECOCREW_ACCOUNTS_ADMIN_PASSWORD`) and optionally a city. The API base is detected. **With the phone apps:** `ecocrew-qa init` asks the full set (customer, executive and manager mobiles, payout and slot choices). Either way it writes `ecocrew.qa.config.json` (no secrets).
-3. `ecocrew-qa doctor --profile web` checks Node, that the admin URL answers and that your passwords are set. Plain `ecocrew-qa doctor` also checks the phone, apps and Maestro. Fix every `✗`.
+You need a Web Admin URL and a Super Admin login. Use a sandbox or staging URL.
 
-(`ecocrew-qa` is `node bin/ecocrew-qa.mjs` if you have not linked the package.)
+1. **Install.** In Claude Code: `/plugin marketplace add ssafridi-mantiqh/ecocrew-qa-plugin`, then `/plugin install ecocrew-qa@ecocrew-qa` (the repository is private: you need read access). Or clone it and run `npm install`; `ecocrew-qa` below is `node bin/ecocrew-qa.mjs` if the package is not linked.
+2. **Set the password.** Copy `.env.example` to `.env` and put your Super Admin password in `ECOCREW_SUPERADMIN_PASSWORD` (or export it). Other names: `ECOCREW_SUBADMIN_PASSWORD`, `ECOCREW_CUSTOMER_OTP`, `ECOCREW_EXECUTIVE_PASSWORD`, `ECOCREW_MANAGER_PASSWORD`, `MAESTRO_BIN` (phone only). `.env` is never committed and passwords never reach the config, reports or logs.
+3. **`ecocrew-qa init --profile web`** asks for the admin URL, an optional environment name, your Super Admin email, optionally one more login (`name=email`; password variable `ECOCREW_<NAME>_PASSWORD`) and a city. It writes `ecocrew.qa.config.json` (no secrets).
+4. **`ecocrew-qa doctor --profile web`** checks Node, that the admin URL answers and that your passwords are set. Fix every `✗`. Once a run has signed in, the tool keeps a saved login session for that URL; runs then go without the password until the session expires (then chains are skipped with a reason until you set the password again). Plain `doctor` also checks the phone, apps and Maestro.
+5. **`ecocrew-qa chains run-all`** runs every read-only chain that needs no phone, in one run with one report. Add `--with-phone` or `--with-changes` only when you mean it (see Safety).
+6. **Read the report** (below) and run **`ecocrew-qa bug`** to turn the failures into `runs/<runId>/bugs.csv`.
 
 ## Commands
 
@@ -45,7 +48,7 @@ Everything the tool writes (config, `.env`, `runs/`, browser `sessions/`, `feedb
 | `ecocrew-qa discover` | Read-only: signs in as the Super Admin and prints the live city list, sidebar entries, sidebar group headings and the detected API base, so you can pick names instead of typing them. |
 | `ecocrew-qa needs [--module <m>\|--tag <t>\|--id <chain>]` | The requirement gate: per chain, what is ready, skipped (login not configured), blocked (something missing) or needs a person's answer. Changes nothing. |
 | `ecocrew-qa preflight` | Read-only: wrong city, a still-open order, missing slot limit. Prints a network summary. |
-| `ecocrew-qa bootstrap [--warehouse <name>] [--admin-role <role>] [--yes]` | Creates the QA logins a new environment lacks (executive, warehouse manager, franchise admin) from the Super Admin and saves them to `.env` and your config. Executives and managers cannot be deleted, only blocked. The franchise admin gets an existing role (roles are not edited) and, as seen on 2026-12-03, no warehouse: the admin form has no way to assign one. |
+| `ecocrew-qa bootstrap [--warehouse <name>] [--admin-role <role>] [--no-admin] [--yes]` | Creates the QA logins a new environment lacks (executive, warehouse manager, franchise admin) from the Super Admin and saves them to `.env` and your config. `--no-admin` skips the franchise admin. Executives and managers cannot be deleted, only blocked. The franchise admin gets an existing role (roles are not edited) and, as seen on 2026-12-03, no warehouse: the admin form has no way to assign one. |
 | `ecocrew-qa run b2c [--yes] [--resume <runId>]` | The order flow. **Creates and changes sandbox data**; asks first unless `--yes`. `--resume` continues a stopped run. A stopped run keeps its open order so `--resume` can carry on (a new run cannot start while it is open); `--cancel-on-stop` cancels it instead. |
 | `ecocrew-qa chains map` | Which chains touch each module. |
 | `ecocrew-qa chains list [--module <m>]` | Describe the chains (needs the phone? changes data? which persona?). |
@@ -74,7 +77,7 @@ A check whose starting data is missing on that environment (no order for the con
 
 ## Reading a report
 
-`runs/<runId>/report.md`: the first line is PASSED, PASSED with N known issues, FAILED at a step, or NOT COMPLETED. A **known issue** is a real mismatch the owner has said is work in progress (the chain explains which); it does not fail the run. Under **What to do next** you get plain-language steps for the step that failed. `network.json` has the admin traffic summary. Phone screenshots are in `maestro/<flow>/`.
+`runs/<runId>/report.md`: the first line is PASSED, PASSED with N known issues, FAILED at a step, or NOT COMPLETED. A **known issue** is a real mismatch the owner has said is work in progress (the chain explains which); it does not fail the run. Under **What to do next** you get plain-language steps for the step that failed. `network.json` has the admin traffic summary. Bug lists are written by `ecocrew-qa bug` to `runs/<runId>/bugs.csv` (nothing is sent anywhere; you decide what goes to the team's sheet). Phone screenshots are in `maestro/<flow>/`.
 
 ## If something goes wrong
 
@@ -104,3 +107,5 @@ For Antigravity or any agent: `skills/ecocrew-qa/SKILL.md`. A cheap model can st
 ## Tests
 
 `npm test` runs the unit tests (no phone or network needed).
+
+Coding agents working on this repo should read `AGENTS.md` first.

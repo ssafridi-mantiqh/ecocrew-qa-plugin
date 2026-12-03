@@ -5,7 +5,7 @@ import { orderValueFromRatecard, stockSum } from './orders.mjs'
 import { findOrderIds, readOcc, readStock, discoverWarehouse } from '../admin/checks.mjs'
 import { makeSlotLimitData, addSlotLimit, findSlotLimit, deleteSlotLimit, readCalendarDay, pickDay } from '../admin/slotlimits.mjs'
 import { submitEmptyForm, submitEmptyDialog } from '../admin/forms.mjs'
-import { parseSlotState, parseSlotPick, parseConfirmOutcome, judgeConfirm, flowSawPlaced } from './slotstate.mjs'
+import { parseSlotState, parseSlotPick, parseConfirmOutcome, judgeConfirm, flowSawPlaced, parseServiceableBanner } from './slotstate.mjs'
 import { checkListBasics } from './listcheck.mjs'
 import { rbacRouteSweep, filterPathsByRole } from './rbac.mjs'
 import { readFileSync } from 'node:fs'
@@ -24,8 +24,14 @@ import { runMaestroFlow } from '../maestro.mjs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { checkServedPincodes } from '../admin/serviceability.mjs'
+import { checkB2bListsConsistent, checkB2bDetailMatchesList, checkB2bSearchByMobile } from '../admin/b2b.mjs'
+import { checkEcoStoreTabs, checkEcoStoreDetails, checkEcoCancelReasons } from '../admin/ecostore.mjs'
 import { cancelCustomerOrders } from '../admin/ordercancel.mjs'
+import { checkCustomerIssuesHandoff } from '../admin/issues.mjs'
+import { checkPickupExpenses, checkAdminExpenses, checkNgoPayments, checkReferrals, checkWarehouseExpenses } from '../admin/settlements.mjs'
 import { readRoleModules, readSidebar, probeUrl, expectedSidebar, setRoleModule } from '../admin/roles.mjs'
+import { makeCommentData, addComment, editComment, deleteComment, findComment, judgeRecord, makeRoleData, addRole, editRoleModules, readRoleChecked, roleListed, deleteRole } from '../admin/crud.mjs'
+import { checkWarehouseStock, checkWarehouseInward, checkWarehouseOutward, checkWarehouseDismantled, checkFleet, checkOutwardClients } from '../admin/warehouse-ops.mjs'
 
 /** Marks a verb that works on pages without a city selector (HQ pages), so the runner skips the city step before it. */
 const hq = (fn) => Object.assign(fn, { hq: true })
@@ -154,8 +160,28 @@ export const VOCABULARY = {
   'check-refresh-safe': async (ctx, args, { session }) => checkRefreshSafe(session, args.paths.slice(0, args.limit ?? 40)),
   /** Opens each of args.paths and checks its title and highlighted sidebar item, then Back/Forward across the first pairs. Read-only. */
   'check-navigation': async (ctx, args, { session }) => checkNavigation(session, args.paths.slice(0, args.limit ?? 30), JSON.parse(readFileSync(fileURLToPath(new URL('../../data/routes.json', import.meta.url)), 'utf8')).routes, { pairs: args.pairs ?? 4 }),
+  /** Settlements: totals equal the listed rows, date filters narrow rows consistently, amounts are valid numbers. Read-only; returns the problems. */
+  'check-pickup-expenses': hq(async (ctx, args, { session }) => checkPickupExpenses(session, { city: ctx.config.city?.name ?? null })),
+  'check-admin-expenses': hq(async (ctx, args, { session }) => checkAdminExpenses(session)),
+  'check-ngo-payments': hq(async (ctx, args, { session }) => checkNgoPayments(session)),
+  'check-referrals': hq(async (ctx, args, { session }) => checkReferrals(session)),
+  'check-warehouse-expenses': hq(async (ctx, args, { session }) => checkWarehouseExpenses(session)),
   /** Checks each of args.paths for inputs with no label/placeholder/aria-label and that Tab moves through the controls. Read-only. */
+  /** Eco store orders: every status tab holds only its status, matches the API's count and rows, shares no order with another tab. Read-only; NotApplicable when all tabs are empty. */
+  'check-ecostore-tabs': async (ctx, args, { session }) => checkEcoStoreTabs(session),
+  /** Eco store orders: the first orders of each tab open a details page that matches the list row (customer, mobile, product, status, progress bar). Read-only. */
+  'check-ecostore-details': async (ctx, args, { session }) => checkEcoStoreDetails(session, { perTab: args?.perTab ?? 2 }),
+  /** Cancel eco store reasons (Admin and User): not empty, no blank, deleted or duplicate reason, table matches the API. Read-only. */
+  'check-ecostore-cancel-reasons': async (ctx, args, { session }) => checkEcoCancelReasons(session),
+  /** Follows the sidebar "Customer issues" link into the Customer Support app and returns the problems. Read-only; never logs the token. */
+  'check-customer-issues-handoff': async (ctx, args, { session }) => checkCustomerIssuesHandoff(session),
   'check-served-pincodes': async (ctx, args, { session }) => checkServedPincodes(session, { pincode: ctx.config.customer?.pincode ?? null }),
+  /** B2B pickups: Ongoing/Completed/Cancelled agree with each other and their badges, and each page shows its API rows. Uses the first city that has B2B orders. Read-only. */
+  'check-b2b-lists-consistent': async (ctx, args, { session }) => checkB2bListsConsistent(session),
+  /** B2B pickups: a row's View opens its details page with the same customer, date, slot and executive. Read-only. */
+  'check-b2b-detail-matches-list': async (ctx, args, { session }) => checkB2bDetailMatchesList(session, { limit: args.limit }),
+  /** B2B pickups: searching a customer's mobile returns exactly that customer's orders. Read-only. */
+  'check-b2b-search-by-mobile': async (ctx, args, { session }) => checkB2bSearchByMobile(session),
   'check-a11y-basics': async (ctx, args, { session }) => checkA11yBasics(session, args.paths.slice(0, args.limit ?? 30)),
   /** Searches each list page with awkward terms (no match, case, spaces, long, special characters) and returns the problems. */
   'check-search-probes': async (ctx, args, { session }) => checkSearchProbes(session, args.paths.slice(0, args.limit ?? 25)),
@@ -339,6 +365,29 @@ export const VOCABULARY = {
     return args.pick ? { ...state, ...parseSlotPick(root) } : state
   },
   /**
+   * Picks an address in the User App and reads whether the home screen then shows the "AREA NOT SERVICEABLE" banner. The place comes from the config
+   * (serviceability.inside / serviceability.outside: {place, result}; inside may be {} to use the phone's current location), because it depends on where
+   * this environment's groups are drawn. args.which is inside or outside. Returns the problems (empty when the app answered as the map says).
+   * Nothing is confirmed, so no order is created.
+   */
+  'check-address-serviceable': async (ctx, args) => {
+    const spot = ctx.config.serviceability?.[args.which]
+    if (!spot) throw new NotApplicable(`serviceability.${args.which} is not set in your config: give an address that is ${args.which} the drawn group area ({"place": "text to search", "result": "title of the search result to tap"})`)
+    const r = await runMaestroFlow({
+      maestroBin: ctx.maestro.bin, device: ctx.maestro.device, exec: ctx.exec,
+      flow: join(fileURLToPath(new URL('../../flows/maestro/', import.meta.url)), 'user-serviceability-check.yaml'),
+      env: { PHONE: ctx.config.customer.mobile, OTP: ctx.env.ECOCREW_CUSTOMER_OTP, PLACE: spot.place ?? '', RESULT: spot.result ?? '' },
+      debugDir: join(ctx.runDir, 'maestro', `user-serviceability-${args.which}`),
+      secrets: ctx.secrets
+    })
+    if (!r.passed) throw new Error(`Phone flow user-serviceability-check stopped at: ${r.failedStep ?? 'unknown step'}`)
+    const seen = parseServiceableBanner(await ctx.maestro.hierarchy())
+    const label = spot.result || 'the current location'
+    if (args.which === 'inside' && !seen.serviceable) return [`${label} is inside a drawn group but the User App says: ${seen.banner}`]
+    if (args.which === 'outside' && seen.serviceable) return [`${label} is outside every drawn group but the User App shows no "area not serviceable" notice`]
+    return []
+  },
+  /**
    * CREATES AN ORDER IF THE APP ACCEPTS IT. Tries to confirm a pickup for the day args.daysAhead and slot args.slot in the User App and
    * returns [] when the app refused it, or one problem line when it was placed (the order then has to be cancelled by hand).
    */
@@ -356,5 +405,59 @@ export const VOCABULARY = {
     const outcome = { ...seen, placed: seen.placed || flowSawPlaced(r.steps) }
     ctx.state.values.confirmAttempt = { placed: outcome.placed, notices: outcome.notices, flowPassed: r.passed, stoppedAt: r.failedStep ?? null }
     return judgeConfirm({ flowPassed: r.passed, failedStep: r.failedStep, outcome, label: `${args.slot ?? 'Evening Slot'} on day ${day}` })
-  }
+  },
+  /** CHANGES DATA: adds a QA-<run> executive comment (label, colour, message) and returns the problems found when it is read back from the list. */
+  'add-exec-comment': async (ctx, args, { session }) => {
+    const data = makeCommentData(ctx.state.runId)
+    const listed = await addComment(session, data)
+    return judgeRecord('Executive comment', { label: data.label, color: data.color, message: data.message }, listed)
+  },
+  /** CHANGES DATA: changes the message of the run's QA comment through its Edit dialog and returns the problems found in the list afterwards. */
+  'edit-exec-comment': async (ctx, args, { session }) => {
+    const data = makeCommentData(ctx.state.runId)
+    const listed = await editComment(session, data.label, data.editedMessage)
+    return judgeRecord('Executive comment', { label: data.label, color: data.color, message: data.editedMessage }, listed)
+  },
+  /** The run's QA comment label if it is listed after a fresh page load ([] otherwise). */
+  'find-exec-comment': async (ctx, args, { session }) => {
+    const data = makeCommentData(ctx.state.runId)
+    return (await findComment(session, data.label)) ? [data.label] : []
+  },
+  /** CHANGES DATA: deletes the run's QA comment (bin icon, Yes) and returns one problem when it was not listed to begin with. Throws if it is still listed after. */
+  'delete-exec-comment': async (ctx, args, { session }) => ((await deleteComment(session, makeCommentData(ctx.state.runId).label)) ? [] : ['the QA comment was not listed, so nothing was deleted']),
+  /** CLEANUP: deletes the run's QA comment if it is still listed. Safe to run when it is already gone. */
+  'remove-exec-comment': async (ctx, args, { session }) => ((await deleteComment(session, makeCommentData(ctx.state.runId).label)) ? ['deleted'] : ['nothing to delete']),
+  /** CHANGES DATA: adds a QA-<run> role (admin type, one module ticked) in Admin users > Roles and returns the problems found when its modules are read back. No admin user is attached to it. */
+  'add-qa-role': hq(async (ctx, args, { session }) => {
+    const data = makeRoleData(ctx.state.runId)
+    await addRole(session, data)
+    return judgeRecord('Role', { name: data.name, modules: data.modules }, { modules: await readRoleChecked(session, data.name) })
+  }),
+  /** CHANGES DATA: ticks one more module on the run's QA role, saves, reloads and returns the problems found in the modules read back. */
+  'edit-qa-role': hq(async (ctx, args, { session }) => {
+    const data = makeRoleData(ctx.state.runId)
+    await editRoleModules(session, data.name, data.addedModules)
+    return judgeRecord('Role', { name: data.name, modules: data.addedModules }, { modules: await readRoleChecked(session, data.name) })
+  }),
+  /** The run's QA role name if it is listed after a fresh search ([] otherwise). */
+  'find-qa-role': hq(async (ctx, args, { session }) => {
+    const data = makeRoleData(ctx.state.runId)
+    return (await roleListed(session, data.name, { waitMs: args.waitMs ?? 0 })) ? [data.name] : []
+  }),
+  /** CHANGES DATA: deletes the run's QA role (bin icon, confirm) and returns one problem when it was not listed. Throws if it is still listed after. */
+  'delete-qa-role': hq(async (ctx, args, { session }) => ((await deleteRole(session, makeRoleData(ctx.state.runId).name)) ? [] : ['the QA role was not listed, so nothing was deleted'])),
+  /** CLEANUP: deletes the run's QA role if it is still listed. Safe to run when it is already gone. */
+  'remove-qa-role': hq(async (ctx, args, { session }) => ((await deleteRole(session, makeRoleData(ctx.state.runId).name)) ? ['deleted'] : ['nothing to delete'])),
+  /** Stock Summary of the first warehouse with stock (QA city first): in-house = inward - outward, total = sum of categories, products add up per category. Read-only. */
+  'check-warehouse-stock': async (ctx, args, { session }) => checkWarehouseStock(session, { city: ctx.config.city.name }),
+  /** Warehouse Inward tab: row types and dates, the Type filter, and rows against their details pages. Read-only. */
+  'check-warehouse-inward': async (ctx, args, { session }) => checkWarehouseInward(session, { city: ctx.config.city.name, sample: args.sample }),
+  /** Warehouse Outward tab (Individual and Bulked): vendor search and rows against their details pages. Read-only. */
+  'check-warehouse-outward': async (ctx, args, { session }) => checkWarehouseOutward(session, { city: ctx.config.city.name, sample: args.sample }),
+  /** Warehouse Dismantled tab: rows well formed and the products popup of the first rows. Read-only. */
+  'check-warehouse-dismantled': async (ctx, args, { session }) => checkWarehouseDismantled(session, { city: ctx.config.city.name, sample: args.sample }),
+  /** Master directory > Fleet: overview counts against the Vehicle list, the Status filter and vehicle detail pages. Read-only. */
+  'check-fleet': async (ctx, args, { session }) => checkFleet(session, { city: ctx.config.city.name, sample: args.sample }),
+  /** Master directory > Outward client: list rows against their detail pages and balance sheets. Read-only. */
+  'check-outward-clients': async (ctx, args, { session }) => checkOutwardClients(session, { city: ctx.config.city.name, sample: args.sample })
 }

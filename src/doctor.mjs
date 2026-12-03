@@ -6,7 +6,7 @@ const ok = (id, message) => ({ id, ok: true, message, fix: null })
 const bad = (id, message, fix = null) => ({ id, ok: false, message, fix })
 
 /** Environment checks in a fixed order. `exec` runs external commands so tests can fake them; `fetchFn` reaches the admin URL. */
-export async function doctor({ exec, config, env = process.env, profile = 'full', fetchFn = globalThis.fetch }) {
+export async function doctor({ exec, config, env = process.env, profile = 'full', fetchFn = globalThis.fetch, hasSession = () => false }) {
   const checks = []
 
   const major = Number(process.versions.node.split('.')[0])
@@ -20,7 +20,7 @@ export async function doctor({ exec, config, env = process.env, profile = 'full'
     } catch (err) {
       checks.push(bad('admin-url', `${url} is not reachable (${err.message})`, 'Check the address, your network, or pass --url <adminUrl>'))
     }
-    const webProblems = validateConfig(config, env, { profile: 'web' })
+    const webProblems = validateConfig(config, env, { profile: 'web', hasSession })
     checks.push(webProblems.length === 0 ? ok('secrets', 'Web Admin passwords are set') : bad('secrets', webProblems.join('; '), 'Put the missing values in your .env file'))
     return checks
   }

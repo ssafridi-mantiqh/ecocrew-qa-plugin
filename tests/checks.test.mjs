@@ -60,7 +60,7 @@ test('readListStatus returns null at once for a list that loaded empty', async (
 })
 
 test('readListStatus ignores rows for other customers', async () => {
-  const other = '1 Rayachoti Trader 9848022338 2026-12-02 Tomorrow - - Rayachoti 516269 - - - Order placed View'
+  const other = '1 Rayachoti Trader 9000000013 2026-12-02 Tomorrow - - Rayachoti 516269 - - - Order placed View'
   const { s } = fakeSession((n) => (n < 2 ? [other] : [other, rows[3]]))
   const status = await readListStatus(s, { kind: 'Completed', mobile: '9000000001', slot: null }, { intervalMs: 1, timeoutMs: 2000 })
   assert.equal(status, STATUS.UNLOADED)

@@ -1,0 +1,66 @@
+# User App: pick an address on the map and stop on the home screen, which shows an "AREA NOT SERVICEABLE" banner when no group serves the spot.
+# Nothing is confirmed, so no order is created. Params: PHONE, OTP, PLACE (text typed into the address search), RESULT (the title of the search result to tap;
+# empty to use "Use my current location" instead). The chain reads the banner from the phone's hierarchy afterwards.
+# The area search is a plain places search (not limited to served areas), so an unserved place is found and only refused after "Continue".
+appId: com.ecocrew.app.sit
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- runFlow:
+    when:
+      visible: "WELCOME TO ECOCREW"
+    commands:
+      - tapOn: "Server Switch"
+      - tapOn: "SIT Server"
+      - tapOn: "Enter Mobile Number"
+      - inputText: ${PHONE}
+      - tapOn: "Continue"
+      - assertVisible: "Enter verification code"
+      - inputText: ${OTP}
+- extendedWaitUntil:
+    visible: "Explore Ecocrew"
+    timeout: 8000
+    optional: true
+- runFlow:
+    when:
+      visible: "Explore Ecocrew"
+    commands:
+      - tapOn: "Skip"
+- extendedWaitUntil:
+    visible: "Raise Request"
+    timeout: 30000
+# the location line at the top left of the home screen opens "Enter your area or apartment name"
+- tapOn:
+    point: "22%,7%"
+- assertVisible: "Enter your area or apartment name"
+- runFlow:
+    when:
+      true: ${RESULT != ''}
+    commands:
+      - tapOn: "Search for area, street name..."
+      - inputText: ${PLACE}
+      - extendedWaitUntil:
+          visible: "SEARCH RESULTS"
+          timeout: 15000
+      - tapOn: ${RESULT}
+- runFlow:
+    when:
+      true: ${RESULT == ''}
+    commands:
+      - tapOn: "Use my current location"
+# the map screen shows the address under the pin: press Continue (a button in its own window, so by position)
+- extendedWaitUntil:
+    visible: "Select location"
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    point: "50%,95%"
+- extendedWaitUntil:
+    visible: "Raise Request"
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: serviceability-home

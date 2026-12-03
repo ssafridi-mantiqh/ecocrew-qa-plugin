@@ -2,16 +2,26 @@
 
 Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocrew-qa chains list` shows the same live.
 
+**Totals: 58 chains.** 47 are read-only and need no phone (`chains run-all`); 3 are read-only and use the phone (`--with-phone`); 8 change data (`--with-changes`), of which 4 also use the phone. 7 chains use the phone in all.
+
 | Chain | What it checks | Modules | Needs |
 |---|---|---|---|
 | `admin-expense-dialog-requires-fields` | The Add admin expense dialog asks for its required fields | settlements | read-only, as superAdmin |
+| `b2b-lists-consistent` | B2B pickup lists (Ongoing, Completed, Cancelled) agree with each other and with their slot badges | orders | read-only, as superAdmin |
+| `b2b-detail-matches-list` | A B2B pickup row opens a details page with the same customer, date, slot and executive | orders | read-only, as superAdmin |
+| `b2b-search-by-mobile` | Searching a customer's mobile in the B2B list returns exactly that customer's orders | orders | read-only, as superAdmin |
 | `city-dialog-requires-fields` | The Add City dialog asks for its required fields | cities | read-only, as superAdmin |
 | `configuration-dialog-requires-fields` | The Add configuration dialog asks for its required fields | dashboard | read-only, as superAdmin |
+| `customer-issues-handoff` | The Customer issues sidebar link opens the Customer Support app signed in (the five CS sub-lists are not covered: they need a CS login) | roles | read-only, as superAdmin, KNOWN ISSUE |
 | `dashboard-scoped-by-city` | Dashboard B2C totals differ between two cities | dashboard, cities, orders | read-only, as superAdmin |
 | `executive-comment-dialog-requires-fields` | The Add executive comment dialog asks for its required fields | executives | read-only, as superAdmin |
 | `executive-form-requires-fields` | The add-executive form asks for every required field | executives | read-only, as superAdmin |
 | `franchise-cannot-read-other-cities` | A franchise sub-admin cannot read another city's data by sending its warehouse ids | roles, orders, groups, warehouses, cities | read-only, as superAdmin + subAdmin, KNOWN ISSUE |
 | `serviceability-served-pincodes` | The served pincode list is well formed and includes the QA customer's pincode | groups, user-app | read-only, as superAdmin |
+| `serviceability-user-app-matches-map` | The User App accepts an address inside a group area and refuses one outside every group ("AREA NOT SERVICEABLE"); needs `serviceability.inside/outside` in the config | groups, user-app | phone (customer), as superAdmin |
+| `ecostore-orders-tabs-consistent` | Eco store orders tabs hold only their own status, match the API's rows and total, share no order, and the pager covers the total; skipped when every tab is empty | orders | read-only, as superAdmin |
+| `ecostore-order-details-match-list` | The first two orders of each Eco store tab open a details page matching the list row (customer, mobile, product, quantity, executive, status, progress bar, cancellation reason) | orders | read-only, as superAdmin |
+| `ecostore-cancel-reasons-valid` | Cancel eco store Admin and User reasons exist, have no blank, deleted or duplicate entry, and the table matches the API | orders | read-only, as superAdmin |
 | `generic-a11y-basics` | Inputs are labelled and Tab moves through the page | dashboard | read-only, as superAdmin |
 | `generic-api-failure-handled` | Pages cope when the API fails | dashboard | read-only, as superAdmin |
 | `generic-dashboard-exports` | Dashboard exports download and match what the page shows | dashboard, orders | read-only, as superAdmin |
@@ -39,8 +49,21 @@ Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocr
 | `rbac-every-module-route` | The sub-admin reaches exactly the modules its role allows, by URL | roles, dashboard | read-only, as superAdmin + subAdmin |
 | `role-edit-takes-effect` | A role edit shows up in the sub-admin's sidebar | roles, dashboard | changes data, as superAdmin + subAdmin |
 | `role-to-visible-modules` | Role modules match the sub-admin's sidebar and hidden modules stay blocked | roles, dashboard | read-only, as superAdmin + subAdmin |
+| `settlements-admin-expenses-add-up` | Admin expenses month totals equal the listed rows and every row is in its month | settlements | read-only, as superAdmin |
+| `settlements-ngo-payments-add-up` | NGO payments Pending figure equals the listed NGOs and each row adds up | settlements | read-only, as superAdmin |
+| `settlements-pickup-expenses-add-up` | Pickup expenses totals equal the listed rows and date filters narrow them consistently | settlements | read-only, as superAdmin |
+| `settlements-referrals-well-formed` | Referral lists have valid amounts and dates and no repeated entries | settlements | read-only, as superAdmin |
+| `settlements-warehouse-expenses-reachable` | Warehouse expenses opens from its sidebar link | settlements | read-only, as superAdmin, KNOWN ISSUE |
 | `stock-summary-adds-up` | Warehouse stock total equals the sum of its categories | warehouses, stock | read-only, as superAdmin |
 | `warehouse-form-requires-fields` | The add-warehouse form asks for its required fields | warehouses | read-only, as superAdmin |
+| `executive-comment-crud` | An executive comment can be added, edited and deleted | executives | changes data, as superAdmin |
+| `role-crud-persists` | A role can be added, edited and deleted, and the edit is saved | roles | changes data, as superAdmin |
+| `fleet-overview-matches-vehicles` | Fleet overview counts match the vehicle list, the Status filter narrows it and a vehicle opens its detail | warehouses | read-only, as superAdmin; verb `check-fleet` |
+| `outward-client-balance-adds-up` | Outward client list agrees with the detail page and the balance sheet adds up | warehouses | read-only, as superAdmin; verb `check-outward-clients` |
+| `warehouse-dismantled-popup` | Warehouse dismantled list is well formed and each row's popup lists its products | warehouses, stock | read-only, as superAdmin; verb `check-warehouse-dismantled` |
+| `warehouse-inward-matches-details` | Warehouse inward list agrees with its details pages and the Type filter narrows it | warehouses, stock | read-only, as superAdmin; verb `check-warehouse-inward` |
+| `warehouse-outward-matches-details` | Warehouse outward (individual and bulked) agrees with its details pages and vendor search narrows it | warehouses, stock | read-only, as superAdmin; verb `check-warehouse-outward` |
+| `warehouse-stock-detail-adds-up` | Warehouse stock: in-house is inward minus outward, categories add up to the total, products add up per category | warehouses, stock | read-only, as superAdmin; verb `check-warehouse-stock` |
 
 ## Chains marked as known issues
 
@@ -51,3 +74,4 @@ A failing check in these is reported as a known issue and does not fail the run.
 - `group-slot-limit-blocks-order`: VERIFIED 2026-12-02 the app confirms a pickup for a slot with limit 0 (order placed, then cancelled by hand); owner to say whether limit 0 means no limit or limits are not enforced. every run of this chain creates a real order, which the cleanup cancels from the admin panel
 - `group-slot-limit-reaches-user-app`: OBSERVED 2026-12-02 a zero-limit Evening slot looks and behaves like any other in the User App (selectable, payout option enabled, no notice); owner to say whether the limit is enforced only when the order is confirmed
 - `group-slot-limit-shows-in-calendar`: OBSERVED 2026-12-02 the group calendar and the month limits API did not change after a one-off override (Evening, limit 5); owner to say whether overrides should show there or only apply at booking
+- `settlements-warehouse-expenses-reachable`: OBSERVED 2026-12-03 the Warehouse expenses sidebar link is a path with a pasted error message (bugs-2026-12-02.csv B05, open), so the page shows "not been granted access"; remove the known marker once the route is fixed

@@ -1,0 +1,18 @@
+# Master directory > Fleet: per warehouse, total = operational + maintenance + retired and equals the Vehicle list rows for that warehouse and status; the Status filter shows only that status
+# and as many rows as the overview counts; up to four vehicles (different status / ownership / assigned or not) agree with their detail page (registration, status, ownership,
+# warehouse, vendor, assigned executive). Read-only: the row menu is opened only to press View (it also has Edit and Remove Executive). Drivers are the assigned executives here; no driver or vehicle is created.
+id: fleet-overview-matches-vehicles
+title: Fleet overview counts match the vehicle list, the Status filter narrows it and a vehicle opens its detail
+connects: [warehouses]
+tags: [warehouse-ops]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-fleet
+    args: { sample: 4 }
+    save: problems
+  - expect: empty
+    left: problems
+    explain: The fleet overview, vehicle list, status filter or a vehicle detail page disagree

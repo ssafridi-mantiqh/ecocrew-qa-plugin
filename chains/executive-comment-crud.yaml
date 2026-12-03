@@ -1,0 +1,40 @@
+# CHANGES DATA (temporarily): adds an executive comment labelled QA-<run>-comment in Master directory > Executive comments, reads it back
+# from the list, edits its message, deletes it, and reads the list again after a fresh page load to confirm it is gone. The cleanup always
+# runs and deletes the comment if any step failed before the delete. Checked live 2026-12-03: the Add dialog refuses to save while the
+# colour is untouched (the colour input starts black), so the chain sets a colour.
+# Cannot catch: how the Pickup App shows the comment (that needs the phone), or a comment that exists only for another city.
+id: executive-comment-crud
+title: An executive comment can be added, edited and deleted
+connects: [executives]
+needs:
+  personas: [superAdmin]
+  mutates: true
+steps:
+  - admin: superAdmin
+    do: add-exec-comment
+    save: added
+  - expect: empty
+    left: added
+    explain: The new executive comment is not listed as it was saved
+  - admin: superAdmin
+    do: edit-exec-comment
+    save: edited
+  - expect: empty
+    left: edited
+    explain: The edit did not reach the executive comment list
+  - admin: superAdmin
+    do: delete-exec-comment
+    save: deleted
+  - expect: empty
+    left: deleted
+    explain: The comment could not be deleted
+  - admin: superAdmin
+    do: find-exec-comment
+    save: left
+  - expect: empty
+    left: left
+    explain: The executive comment is still listed after it was deleted
+cleanup:
+  - admin: superAdmin
+    do: remove-exec-comment
+    how: Open Master directory > Executive comments, find the comment labelled QA-<run>-comment, press its bin icon and choose Yes

@@ -1,0 +1,17 @@
+# Stock Summary tab of the first warehouse that has stock (the QA city's first, then the other cities): each category's in-house quantity is inward minus outward, the
+# categories add up to "Total stock summary", and each category's products (row expanded) add up to the category and price x quantity gives their amount.
+# Read-only. It cannot catch a wrong inward/outward figure that is wrong consistently (every number agrees but the stock is not what the floor holds): that needs the Warehouse App.
+id: warehouse-stock-detail-adds-up
+title: "Warehouse stock: in-house is inward minus outward, categories add up to the total, products add up per category"
+connects: [warehouses, stock]
+tags: [warehouse-ops]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-warehouse-stock
+    save: problems
+  - expect: empty
+    left: problems
+    explain: The stock summary does not add up (in-house vs inward/outward, categories vs total, or products vs category)

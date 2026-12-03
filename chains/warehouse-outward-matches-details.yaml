@@ -1,0 +1,17 @@
+# Outward tab (Individual and Bulked) of the first warehouse with outward rows: the vendor search narrows the list to that vendor, and the newest rows agree with their details page
+# (product count, price x quantity = amount, materials add up to the total, list amount = total, pending amount or "Paid" matches). Read-only. It never presses Add Credits.
+id: warehouse-outward-matches-details
+title: Warehouse outward (individual and bulked) agrees with its details pages and vendor search narrows it
+connects: [warehouses, stock]
+tags: [warehouse-ops]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-warehouse-outward
+    args: { sample: 2 }
+    save: problems
+  - expect: empty
+    left: problems
+    explain: An outward row disagrees with its details page, or the vendor search shows the wrong rows

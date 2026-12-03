@@ -1,0 +1,40 @@
+# CHANGES DATA (temporarily): adds a throwaway role named QA-<run>-role (Feeds ticked) in Admin users > Roles, reads its modules back from the
+# Edit dialog, ticks Slots as well and reads them again after a fresh page load, deletes the role and searches for it to confirm it is gone.
+# The cleanup always runs and deletes the role if a step failed. No admin user is ever attached to it and no real role is touched.
+# Cannot catch: whether a sub-admin signed in with the role sees the new module (that is role-edit-takes-effect, which needs a configured
+# sub-admin and edits the real sub-admin role), or what a role does to pages (role-to-visible-modules).
+id: role-crud-persists
+title: A role can be added, edited and deleted, and the edit is saved
+connects: [roles]
+needs:
+  personas: [superAdmin]
+  mutates: true
+steps:
+  - admin: superAdmin
+    do: add-qa-role
+    save: added
+  - expect: empty
+    left: added
+    explain: The new role does not show the modules it was saved with
+  - admin: superAdmin
+    do: edit-qa-role
+    save: edited
+  - expect: empty
+    left: edited
+    explain: The role edit was not saved
+  - admin: superAdmin
+    do: delete-qa-role
+    save: deleted
+  - expect: empty
+    left: deleted
+    explain: The role could not be deleted
+  - admin: superAdmin
+    do: find-qa-role
+    save: left
+  - expect: empty
+    left: left
+    explain: The role is still listed after it was deleted
+cleanup:
+  - admin: superAdmin
+    do: remove-qa-role
+    how: Open Admin users > Roles, search for QA-<run>-role, press its bin icon and confirm (only a role no admin uses can be deleted)
