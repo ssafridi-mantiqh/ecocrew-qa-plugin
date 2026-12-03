@@ -1,0 +1,29 @@
+# The User App follows the drawn group areas: an address inside one is accepted, an address outside every one shows "AREA NOT SERVICEABLE".
+# Needs the phone and two addresses in your config for this environment (the groups are drawn differently on each one):
+#   "serviceability": { "inside": {}, "outside": { "place": "Sundupalli", "result": "T. Sundupalli" } }
+# inside may be {} to use the phone's current location. Nothing is confirmed, so no order is created; the customer's selected address is left on the
+# last place tried. OBSERVED 2026-12-03 on the Kadapa/Rayachoti environment: T. Sundupalle (516130) showed "Sorry! Talakona Road is not yet serviceable".
+# NOT TESTED: a point inside a hole of a polygon, and points on the polygon's edge (they need exact coordinates).
+id: serviceability-user-app-matches-map
+title: The User App accepts an address inside a group area and refuses one outside every group
+connects: [groups, user-app]
+tags: [serviceability]
+needs:
+  personas: [superAdmin]
+  phone: [customer]
+  mutates: false
+steps:
+  - app: user
+    do: check-address-serviceable
+    args: { which: inside }
+    save: insideProblems
+  - expect: empty
+    left: insideProblems
+    explain: The User App refuses an address that is inside a drawn group area
+  - app: user
+    do: check-address-serviceable
+    args: { which: outside }
+    save: outsideProblems
+  - expect: empty
+    left: outsideProblems
+    explain: The User App accepts an address that is outside every drawn group area

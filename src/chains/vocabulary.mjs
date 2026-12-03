@@ -5,7 +5,7 @@ import { orderValueFromRatecard, stockSum } from './orders.mjs'
 import { findOrderIds, readOcc, readStock, discoverWarehouse } from '../admin/checks.mjs'
 import { makeSlotLimitData, addSlotLimit, findSlotLimit, deleteSlotLimit, readCalendarDay, pickDay } from '../admin/slotlimits.mjs'
 import { submitEmptyForm, submitEmptyDialog } from '../admin/forms.mjs'
-import { parseSlotState, parseSlotPick, parseConfirmOutcome, judgeConfirm, flowSawPlaced } from './slotstate.mjs'
+import { parseSlotState, parseSlotPick, parseConfirmOutcome, judgeConfirm, flowSawPlaced, parseServiceableBanner } from './slotstate.mjs'
 import { checkListBasics } from './listcheck.mjs'
 import { rbacRouteSweep, filterPathsByRole } from './rbac.mjs'
 import { readFileSync } from 'node:fs'
@@ -337,6 +337,29 @@ export const VOCABULARY = {
     const root = await ctx.maestro.hierarchy()
     const state = parseSlotState(root, args.slot ?? 'Evening Slot')
     return args.pick ? { ...state, ...parseSlotPick(root) } : state
+  },
+  /**
+   * Picks an address in the User App and reads whether the home screen then shows the "AREA NOT SERVICEABLE" banner. The place comes from the config
+   * (serviceability.inside / serviceability.outside: {place, result}; inside may be {} to use the phone's current location), because it depends on where
+   * this environment's groups are drawn. args.which is inside or outside. Returns the problems (empty when the app answered as the map says).
+   * Nothing is confirmed, so no order is created.
+   */
+  'check-address-serviceable': async (ctx, args) => {
+    const spot = ctx.config.serviceability?.[args.which]
+    if (!spot) throw new NotApplicable(`serviceability.${args.which} is not set in your config: give an address that is ${args.which} the drawn group area ({"place": "text to search", "result": "title of the search result to tap"})`)
+    const r = await runMaestroFlow({
+      maestroBin: ctx.maestro.bin, device: ctx.maestro.device, exec: ctx.exec,
+      flow: join(fileURLToPath(new URL('../../flows/maestro/', import.meta.url)), 'user-serviceability-check.yaml'),
+      env: { PHONE: ctx.config.customer.mobile, OTP: ctx.env.ECOCREW_CUSTOMER_OTP, PLACE: spot.place ?? '', RESULT: spot.result ?? '' },
+      debugDir: join(ctx.runDir, 'maestro', `user-serviceability-${args.which}`),
+      secrets: ctx.secrets
+    })
+    if (!r.passed) throw new Error(`Phone flow user-serviceability-check stopped at: ${r.failedStep ?? 'unknown step'}`)
+    const seen = parseServiceableBanner(await ctx.maestro.hierarchy())
+    const label = spot.result || 'the current location'
+    if (args.which === 'inside' && !seen.serviceable) return [`${label} is inside a drawn group but the User App says: ${seen.banner}`]
+    if (args.which === 'outside' && seen.serviceable) return [`${label} is outside every drawn group but the User App shows no "area not serviceable" notice`]
+    return []
   },
   /**
    * CREATES AN ORDER IF THE APP ACCEPTS IT. Tries to confirm a pickup for the day args.daysAhead and slot args.slot in the User App and

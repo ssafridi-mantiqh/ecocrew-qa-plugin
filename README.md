@@ -104,3 +104,11 @@ For Antigravity or any agent: `skills/ecocrew-qa/SKILL.md`. A cheap model can st
 ## Tests
 
 `npm test` runs the unit tests (no phone or network needed).
+
+## Install as a Claude Code plugin
+
+```
+/plugin install ecocrew-qa --marketplace ssafridi-mantiqh/ecocrew-qa-plugin
+```
+
+The repository is private: testers need read access to it. Coding agents working on this repo should read `AGENTS.md` first.

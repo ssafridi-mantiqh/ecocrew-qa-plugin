@@ -117,3 +117,12 @@ test('flowSawPlaced is false when that optional wait was skipped or failed, or i
   assert.equal(flowSawPlaced([{ text: 'Assert that (Optional) "PICKUP REQUEST PLACED" is visible', status: 'SKIPPED' }]), false)
   assert.equal(flowSawPlaced([]), false)
 })
+
+import { parseServiceableBanner } from '../src/chains/slotstate.mjs'
+
+test('parseServiceableBanner: the not-serviceable banner is read, a clean home screen is serviceable', () => {
+  const banner = node({}, [node({ text: 'AREA NOT SERVICEABLE' }), node({ text: 'Sorry! Talakona Road is not yet serviceable' }), node({ text: 'Raise Request' })])
+  assert.deepEqual(parseServiceableBanner(banner), { serviceable: false, banner: 'Sorry! Talakona Road is not yet serviceable' })
+  const clean = node({}, [node({ text: 'Gundraysiva' }), node({ text: 'Raise Request' })])
+  assert.deepEqual(parseServiceableBanner(clean), { serviceable: true, banner: null })
+})
