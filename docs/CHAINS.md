@@ -54,6 +54,8 @@ Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocr
 | `settlements-warehouse-expenses-reachable` | Warehouse expenses opens from its sidebar link | settlements | read-only, as superAdmin, KNOWN ISSUE |
 | `stock-summary-adds-up` | Warehouse stock total equals the sum of its categories | warehouses, stock | read-only, as superAdmin |
 | `warehouse-form-requires-fields` | The add-warehouse form asks for its required fields | warehouses | read-only, as superAdmin |
+| `executive-comment-crud` | An executive comment can be added, edited and deleted | executives | changes data, as superAdmin |
+| `role-crud-persists` | A role can be added, edited and deleted, and the edit is saved | roles | changes data, as superAdmin |
 
 ## Chains marked as known issues
 
