@@ -99,3 +99,16 @@ test('flowEnv passes EXPECT_CANCEL to the rules check, and the rule steps change
   assert.equal(flowEnv(ctx, 'customer', { EXPECT_CANCEL: 'true' }).EXPECT_CANCEL, 'true')
   for (const id of ['rule-open-order', 'rule-assigned-order']) assert.equal(b2cSteps.find((s) => s.id === id).mutates, false)
 })
+
+test('cleanup keeps a stopped run\'s order so --resume can continue, and cancels only with cancelOnStop', async () => {
+  const step = b2cSteps.find((s) => s.id === 'cancel-leftover-order')
+  const find = async () => [{ id: 'o1', slot: 'Morning' }]
+  const calls = []
+  const base = { runDir: '/x/runs/run-1', sessions: { superAdmin: {} }, config: { customer: { mobile: '819' }, run: {} }, orderTools: { find, cancel: async (_s, o) => calls.push(o.id) } }
+  const kept = await step.run(base)
+  assert.deepEqual(calls, [])
+  assert.match(kept.detail, /left open.*--resume run-1/s)
+  const cancelled = await step.run({ ...base, config: { ...base.config, run: { cancelOnStop: true } } })
+  assert.deepEqual(calls, ['o1'])
+  assert.match(cancelled.detail, /Cancelled 1/)
+})

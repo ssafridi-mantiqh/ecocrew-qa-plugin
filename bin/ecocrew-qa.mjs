@@ -36,6 +36,7 @@ import { parseChainsArgs, selectChains, formatModuleMap, formatChainList } from 
 import { fileURLToPath } from 'node:url'
 import { makeConfirm } from '../src/confirm.mjs'
 import { createGates, parseGateArgs } from '../src/human-gate.mjs'
+import { planBootstrap, upsertEnv, runBootstrap } from '../src/admin/bootstrap.mjs'
 
 const home = resolveHome()
 const CONFIG_PATH = home.configPath()
@@ -205,6 +206,43 @@ async function main(argv) {
       return 0
     } finally { await rt.close() }
   }
+  if (cmd === 'bootstrap') {
+    // creates the QA executive, warehouse manager and franchise admin that this environment lacks, from the Super Admin
+    const flag = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : null)
+    const have = {
+      executive: Boolean(process.env.ECOCREW_EXECUTIVE_PASSWORD && config.executive?.mobile),
+      manager: Boolean(process.env.ECOCREW_MANAGER_PASSWORD && config.manager?.mobile),
+      subAdmin: Boolean(process.env.ECOCREW_SUBADMIN_PASSWORD && config.personas?.subAdmin?.email)
+    }
+    const plan = planBootstrap(have)
+    if (!plan.length) { console.log('Nothing to create: an executive, a manager and a franchise admin are already configured.'); return 0 }
+    if (!config.city?.name) { console.error('Set the city first (--city <name> or city.name in your config): the new logins are created in that city.'); return 2 }
+    const warehouse = flag('--warehouse')
+    const adminRole = flag('--admin-role')
+    if (plan.some((p) => p.kind === 'manager') && !warehouse) { console.error('Say which warehouse the manager belongs to: --warehouse <name or part of it>'); return 2 }
+    if (plan.some((p) => p.kind === 'subAdmin') && !adminRole) { console.error('Say which existing admin role the franchise admin gets: --admin-role <role name> (roles are not edited by this tool)'); return 2 }
+    try { assertDataChangesAllowed(config, { changesData: true, allowProduction }) } catch (err) { console.error(err.message); return 2 }
+    const problems = validateConfig(config, process.env, { profile: 'web', personas: ['superAdmin'] })
+    if (problems.length) { console.error(problems.join('\n')); return 2 }
+    const rl = createInterface({ input: process.stdin, output: process.stdout })
+    const confirm = makeConfirm({ rl, yes: argv.includes('--yes') })
+    const rt = await openRuntime({ config, env: process.env, needPhone: false, sessionsDir: home.sessionsDir(), personas: ['superAdmin'] })
+    try {
+      if (!(await confirm(`Create ${plan.map((p) => p.kind).join(', ')} in ${config.city.name} on ${config.env.adminUrl}? Executives and managers cannot be deleted, only blocked.`))) { console.log('Nothing created.'); return 0 }
+      const s = rt.sessions.superAdmin
+      await s.ensureCity(config.city.name)
+      const r = await runBootstrap(s, plan, { city: config.city.name, warehouse, adminRole, runId: `bootstrap-${Date.now().toString(36)}` })
+      const envFile = existsSync(home.envPath()) ? home.envPath() : '.env'
+      writeFileSync(envFile, upsertEnv(existsSync(envFile) ? readFileSync(envFile, 'utf8') : '', r.env), { mode: 0o600 })
+      const next = { ...config, personas: { ...config.personas }, executive: { ...config.executive }, manager: { ...config.manager } }
+      if (r.env.QA_EXECUTIVE_MOBILE) next.executive.mobile = r.env.QA_EXECUTIVE_MOBILE
+      if (r.env.QA_MANAGER_MOBILE) next.manager.mobile = r.env.QA_MANAGER_MOBILE
+      if (r.env.QA_SUBADMIN_EMAIL) next.personas.subAdmin = { email: r.env.QA_SUBADMIN_EMAIL, role: adminRole }
+      saveConfig(CONFIG_PATH, next)
+      console.log(`Created: ${r.created.join(', ')}. Logins saved to ${envFile} and ${CONFIG_PATH} (passwords are not shown).`)
+      return 0
+    } finally { rl.close(); await rt.close() }
+  }
   if (cmd === 'needs') {
     let chains
     try {
@@ -288,7 +326,7 @@ async function main(argv) {
       await rt.close()
     }
   }
-  console.error('Usage: ecocrew-qa init [--yes] [--profile web] | doctor [--profile web|full] | preflight | run b2c [--yes] [--resume <runId>] | chains list|map|run ... | diagnose --order <id>|--phone <mobile> [--all-cities] | screen | discover | needs [--module <m>|--tag <t>|--id <chain>] | bug [--from <runId>] [--existing <csv>] [--include-known] | feedback <runId> | scrub-runs')
+  console.error('Usage: ecocrew-qa init [--yes] [--profile web] | doctor [--profile web|full] | preflight | run b2c [--yes] [--resume <runId>] | chains list|map|run ... | diagnose --order <id>|--phone <mobile> [--all-cities] | screen | discover | bootstrap [--warehouse <name>] [--admin-role <role>] [--yes] | needs [--module <m>|--tag <t>|--id <chain>] | bug [--from <runId>] [--existing <csv>] [--include-known] | feedback <runId> | scrub-runs')
   return 2
 }
 

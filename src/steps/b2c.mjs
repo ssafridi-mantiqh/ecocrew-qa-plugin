@@ -287,10 +287,16 @@ export const b2cSteps = [
     }
   },
   {
-    // runs even when an earlier step failed, so a stopped run does not leave an open order that blocks the next one
-    id: 'cancel-leftover-order', title: 'Cleanup: cancel the QA customer\'s order if the run left it open', mutates: true, usesAdmin: true, always: true,
+    // runs even when an earlier step failed. A stopped run keeps its order so --resume can carry on from the failed step;
+    // cancelling it (config run.cancelOnStop or --cancel-on-stop) is for runs you are abandoning
+    id: 'cancel-leftover-order', title: 'Cleanup: the QA customer\'s order if the run left it open', mutates: true, usesAdmin: true, always: true,
     async run(ctx) {
-      const r = await cancelCustomerOrders(ctx.sessions.superAdmin, ctx.config.customer.mobile)
+      const keep = !ctx.config.run?.cancelOnStop
+      const r = await cancelCustomerOrders(ctx.sessions.superAdmin, ctx.config.customer.mobile, { keep, ...(ctx.orderTools ?? {}) })
+      if (r.kept?.length) {
+        const id = String(ctx.runDir).split('/').filter(Boolean).pop()
+        return { label: 'OBSERVED', detail: `Order ${r.kept.join(', ')} left open so the run can continue: ecocrew-qa run b2c --resume ${id} (or add --cancel-on-stop to cancel it instead). A new run cannot start while it is open.` }
+      }
       return { label: 'VERIFIED', detail: r.cancelled ? `Cancelled ${r.cancelled} open order(s) left by this run: ${r.ids.join(', ')}` : 'No open order left, nothing to cancel' }
     }
   },

@@ -1,5 +1,6 @@
 /** Reads from the Web Admin through an AdminSession. Every wait is a poll on a real condition. */
 import { pollUntil, withReauth } from '../wait.mjs'
+import { findExecutive } from './executive.mjs'
 import { parseListRow, parseOcc, parseStock } from '../parsers.mjs'
 
 const OCC_RE = /occ-info-details\/([0-9a-f-]{36})\/([0-9a-f-]{36})/
@@ -36,8 +37,16 @@ export function compareViews(a, b) {
 const POLL = { timeoutMs: 45000, intervalMs: 500 }
 const mainText = (page) =>
   page.evaluate(() => (document.querySelector('main') || document.body).innerText.replace(/\n+/g, ' | '))
-const listRows = (page) =>
-  page.evaluate(() => [...document.querySelectorAll('tbody tr')].map((r) => r.innerText.replace(/\s+/g, ' ').trim()).filter(Boolean))
+function ROWS() {
+  return [...document.querySelectorAll('tbody tr')].map((r) => r.innerText.replace(/\s+/g, ' ').trim()).filter(Boolean)
+}
+const listRows = (page) => page.evaluate(ROWS)
+function CLICK_SLOT_TAB(name) {
+  const b = [...document.querySelectorAll('button.eco-slot-tab-btn')].find((x) => x.innerText.includes(name))
+  if (!b) return null
+  b.click()
+  return true
+}
 
 /** Opens the list page and returns the first matching row's text, or null when the list loaded without our customer. */
 async function findListRow(s, { kind, mobile, slot, date }, opts) {
@@ -45,15 +54,21 @@ async function findListRow(s, { kind, mobile, slot, date }, opts) {
   await withReauth(s, () => s.goto(`/pickup-schedule/list-pickup-schedule/${kind}`))
   if (kind === 'Ongoing' && slot) {
     await pollUntil(
-      () => s.page.evaluate((name) => {
-        const b = [...document.querySelectorAll('button.eco-slot-tab-btn')].find((x) => x.innerText.includes(name))
-        if (!b) return null
-        b.click()
-        return true
-      }, slot),
+      () => s.page.evaluate(CLICK_SLOT_TAB, slot),
       { ...poll, what: `the ${slot} slot tab` }
     )
   }
+  // a busy city has hundreds of orders and the list shows only the first 100, oldest first: let the server narrow it to this customer
+  await pollUntil(
+    async () => {
+      const box = s.page.getByPlaceholder('Search').first()
+      if (!(await box.count())) return null
+      await box.fill(mobile)
+      await box.press('Enter')
+      return true
+    },
+    { ...poll, what: 'the list search box' }
+  )
   try {
     return await pollUntil(
       async () => {
@@ -202,14 +217,9 @@ export async function discoverWarehouse(s, opts = {}) {
 
 /** The pickup executive's display name (as shown in the assign dropdown), found by mobile number. */
 export async function readExecutiveName(s, mobile, opts = {}) {
-  await withReauth(s, () => s.goto('/master-directory/pickup-executives/list-pickup-executives'))
+  // the list is paged (a busy city has many executives), so look through every page, not only the first
   return pollUntil(
-    () => s.page.evaluate((m) => {
-      const row = [...document.querySelectorAll('tbody tr')].find((r) => r.innerText.includes(m))
-      if (!row) return null
-      const cells = [...row.querySelectorAll('td')].map((td) => td.innerText.replace(/\s+/g, ' ').trim())
-      return cells[1] || null
-    }, mobile),
+    async () => (await withReauth(s, () => findExecutive(s, mobile)))?.name || null,
     { ...POLL, ...opts, what: `the executive with mobile ${mobile}` }
   )
 }

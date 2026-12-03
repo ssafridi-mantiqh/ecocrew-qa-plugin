@@ -79,3 +79,10 @@ test('--city picks the city for one run and leaves the rest of the config alone'
   assert.equal(out.customer.mobile, '1')
   assert.equal(applyOverrides(base, ['chains', 'run']).city.name, 'Kadapa')
 })
+
+test('--cancel-on-stop turns on cancelOnStop for that run only', () => {
+  const base = { env: {}, run: { weightKg: 'random' } }
+  assert.equal(applyOverrides(base, ['run', 'b2c', '--cancel-on-stop']).run.cancelOnStop, true)
+  assert.equal(applyOverrides(base, ['run', 'b2c']).run.cancelOnStop, undefined)
+  assert.equal(base.run.cancelOnStop, undefined)
+})

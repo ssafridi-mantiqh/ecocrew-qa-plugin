@@ -1,6 +1,7 @@
 /** Read-only checks before a run: what is wrong or left over, and what the User App needs. */
 import { pollUntil, withReauth } from './wait.mjs'
 import { readListStatus } from './admin/checks.mjs'
+import { findExecutive } from './admin/executive.mjs'
 
 const MSG = Object.freeze({
   closeout: 'Finish the earlier order in the User App (tip and rating) before placing a new one',
@@ -70,6 +71,16 @@ const POLL = { timeoutMs: 45000, intervalMs: 500 }
 const cellTexts = (page) =>
   page.evaluate(() => [...document.querySelectorAll('tbody td')].map((td) => td.innerText.replace(/\s+/g, ' ').trim()))
 
+/** Whether an executive with this mobile is in the list, looking through every page. A list that never loads counts as missing. */
+export async function executiveListed(s, mobile) {
+  try {
+    return Boolean(await withReauth(s, () => findExecutive(s, mobile)))
+  } catch (e) {
+    if (e.name === 'TimeoutError' || /^Timed out/.test(e.message)) return false
+    throw e
+  }
+}
+
 /** Reads the facts from the admin (super admin session) and the User App screen. No taps, no changes. */
 export async function gatherFacts({ config, sessions, maestro, today = new Date() }) {
   const s = sessions.superAdmin
@@ -93,14 +104,7 @@ export async function gatherFacts({ config, sessions, maestro, today = new Date(
     { ...POLL, what: 'the warehouse list' }
   ).catch((e) => (/^Timed out/.test(e.message) ? false : Promise.reject(e)))
 
-  await withReauth(s, () => s.goto('/master-directory/pickup-executives/list-pickup-executives'))
-  const executiveExists = await pollUntil(
-    () => s.page.evaluate((mobile) => {
-      const rows = [...document.querySelectorAll('tbody tr')].map((r) => r.innerText.replace(/\s+/g, ' '))
-      return rows.length ? rows.some((r) => r.includes(mobile)) : null
-    }, config.executive.mobile),
-    { ...POLL, what: 'the executive list' }
-  ).catch((e) => (/^Timed out/.test(e.message) ? false : Promise.reject(e)))
+  const executiveExists = await executiveListed(s, config.executive.mobile)
 
   let adminOngoingForCustomer = 0
   for (const slot of ['Morning', 'Evening']) {

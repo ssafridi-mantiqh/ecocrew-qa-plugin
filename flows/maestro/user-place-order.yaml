@@ -1,6 +1,6 @@
 # User App: raise a pickup request (photo, date and slot, payout mode, charges sheet).
 # Params: PHONE, OTP, SLOT (Morning|Evening), CUSTOMER_PAYOUT (Donation|UPI).
-# UPDATED APP (2026-12-03): no payout mode is preselected for a new customer; UPI was run on the phone, the Donation branch is UNVERIFIED.
+# UPDATED APP (2026-12-03): no payout mode is preselected for a new customer; UPI was run on the phone, both UPI and Donation were run on the phone.
 # What the admin panel controls here: slot availability (Slots), the charges sheet (Configuration > B2C pickup charge), the forced update (Configuration > app_version).
 appId: com.ecocrew.app.sit
 ---
@@ -111,12 +111,22 @@ appId: com.ecocrew.app.sit
           commands:
             - tapOn:
                 point: "90%,25%"
+      # Donation (VERIFIED on the phone 2026-12-03): "Choose Donation" opens the NGO picker, "Select" on the first NGO returns with Donation ticked
       - runFlow:
           when:
             true: ${CUSTOMER_PAYOUT != 'UPI'}
           commands:
-            - tapOn:
-                point: "90%,37%"
+            - runFlow:
+                when:
+                  visible: "Choose Donation"
+                commands:
+                  - tapOn: "Choose Donation"
+                  - extendedWaitUntil:
+                      visible: "Select Donations"
+                      timeout: 8000
+                  - tapOn:
+                      text: "Select"
+                      index: 0
 - takeScreenshot: s4-payout
 - tapOn: "Confirm Pickup"
 # The charges sheet only appears while "B2C pickup charge" is active in Master directory > Configuration.
