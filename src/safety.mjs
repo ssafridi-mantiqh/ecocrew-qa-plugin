@@ -49,6 +49,7 @@ export function applyOverrides(config, argv) {
   const city = valueOf(argv, '--city')
   const out = { ...config, env: { ...config.env } }
   if (city) out.city = { ...config.city, name: city }
+  if (argv.includes('--cancel-on-stop')) out.run = { ...config.run, cancelOnStop: true }
   if (envName) {
     const known = Object.keys(config.environments ?? {})
     const e = config.environments?.[envName]

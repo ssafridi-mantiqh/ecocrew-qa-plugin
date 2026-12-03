@@ -36,9 +36,10 @@ export async function cancelOrder(session, { id, slot }) {
   await page.waitForURL(/list-pickup-schedule/, { timeout: 20000 })
 }
 
-/** Cancels every open order of the customer. Returns {cancelled, ids}. */
-export async function cancelCustomerOrders(session, mobile, { find, cancel = cancelOrder } = {}) {
+/** Cancels every open order of the customer (or, with keep, only reports them). Returns {cancelled, ids} and, with keep, {kept}. */
+export async function cancelCustomerOrders(session, mobile, { find, cancel = cancelOrder, keep = false } = {}) {
   const open = await (find ?? (async () => openOrdersOf([await searchCustomerOrders(session, mobile, 'Ongoing')], mobile)))(session, mobile)
+  if (keep) return { cancelled: 0, ids: [], kept: open.map((o) => o.id) }
   for (const o of open) await cancel(session, o)
   return { cancelled: open.length, ids: open.map((o) => o.id) }
 }
