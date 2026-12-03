@@ -72,6 +72,16 @@ function CARD_TEXT(button) {
   return ''
 }
 
+/** The whole card around the button (its header and body), without reaching a neighbour: the widest ancestor holding at most 10 buttons (a card has Refresh, Export and table paging; its parent holds dozens). */
+function CARD_FULL_TEXT(button) {
+  let best = ''
+  for (let e = button, k = 0; e && k < 8; k++, e = e.parentElement) {
+    if (e.querySelectorAll('button').length > 10) break
+    best = e.innerText.replace(/\s+/g, ' ')
+  }
+  return best
+}
+
 /**
  * Clicks each Export button on the dashboard, saves the file under outDir, and judges it. Read-only for the server.
  * Returns the problems; s.exportStats has the trail (what was exported, what was skipped).
@@ -83,16 +93,24 @@ export async function checkDashboardExports(s, { outDir, max = 20 } = {}) {
   await s.goto('/dashboard')
   const buttons = s.page.locator('main button', { hasText: /^\s*Export\s*$/ })
   for (let waited = 0; waited < 30000 && (await buttons.count()) === 0; waited += 1000) await s.page.waitForTimeout(1000)
-  await s.page.waitForTimeout(12000) // the cards fill in one after another
+  // the cards fill in one after another: wait until nothing on the page is loading (3 quiet reads in a row), at most 60 s
+  for (let quiet = 0, waited = 0; quiet < 3 && waited < 60000; waited += 1000) {
+    await s.page.waitForTimeout(1000)
+    quiet = (await s.page.locator('main .ant-spin-spinning, main .ant-skeleton-active').count()) === 0 ? quiet + 1 : 0
+  }
+  await s.page.waitForTimeout(3000)
   const total = Math.min(await buttons.count(), max)
   for (let i = 0; i < total; i++) {
     const button = buttons.nth(i)
     const cardText = await button.evaluate(CARD_TEXT)
     const widget = `export ${i + 1} (${cardText.replace(/Refresh|Export|Select warehouse/g, '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'widget'})`
     if (await button.isDisabled()) { stats.skipped.push(`${widget}: button disabled (no data)`); continue }
-    const noData = cardHasNoData(cardText)
+    const fullText = await button.evaluate(CARD_FULL_TEXT)
+    const noData = cardHasNoData(cardText) || cardHasNoData(fullText)
     try {
-      const [download] = await Promise.all([s.page.waitForEvent('download', { timeout: noData ? 6000 : 25000 }), button.click()])
+      const click = () => Promise.all([s.page.waitForEvent('download', { timeout: noData ? 6000 : 15000 }), button.click()])
+      // a card can still be filling in when its button is first pressed, so a widget with data gets one more try before it counts as a failure
+      const [download] = noData ? await click() : await click().catch(async () => { await s.page.waitForTimeout(5000); return click() })
       const file = join(outDir, `${i + 1}-${download.suggestedFilename().replace(/[^\w. -]/g, '_')}`)
       await download.saveAs(file)
       const { readFileSync, statSync } = await import('node:fs')
@@ -106,8 +124,8 @@ export async function checkDashboardExports(s, { outDir, max = 20 } = {}) {
         stats.skipped.push(`${widget}: widget shows "No data"; the button did nothing and gave no message`)
         stats.silentNoData.push(widget)
       } else {
-        stats.skipped.push(`${widget}: no download within 25 s`)
-        problems.push(`${widget}: the widget has data but Export produced no file within 25 s`)
+        stats.skipped.push(`${widget}: no download after 2 tries`)
+        problems.push(`${widget}: the widget has data but Export produced no file after 2 tries (about 35 s). The card reads: "${fullText.slice(0, 160)}"`)
       }
     }
     await s.page.waitForTimeout(500)
