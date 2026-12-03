@@ -1,0 +1,18 @@
+# Clears this browser's cookies and opens protected pages: each must go to the sign-in page. Signs in again afterwards. Read-only.
+id: generic-session-expiry
+title: An expired session sends the person to sign-in
+connects: [dashboard]
+tags: [generic, resilience]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-session-expiry
+    args:
+      paths: "{{visiblePaths}}"
+      limit: 3
+    save: problems
+  - expect: empty
+    left: problems
+    explain: A protected page opened without a session

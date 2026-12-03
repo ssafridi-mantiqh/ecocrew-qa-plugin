@@ -1,0 +1,39 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { buildInventory, renderInventory } from '../src/registry/inventory.mjs'
+import { buildCoverage } from '../src/coverage.mjs'
+
+const routes = { Dashboard: '/dashboard', 'User list': '/users/list-users', Slots: '/time-slots' }
+
+test('sidebar labels missing from routes.json are listed as not tested yet, per persona', () => {
+  const inv = buildInventory({ sidebars: { superAdmin: ['Dashboard', 'User list', 'Brand New Module'], subAdmin: ['Dashboard'] }, routes })
+  assert.deepEqual(inv.personas.superAdmin.untested, ['Brand New Module'])
+  assert.deepEqual(inv.personas.subAdmin.untested, [])
+  assert.deepEqual(inv.personas.subAdmin.notVisible.sort(), ['Slots', 'User list'])
+})
+
+test('the snapshot is context only: nothing in the inventory can fail a run, and it never compares with a previous run', () => {
+  const inv = buildInventory({ sidebars: { superAdmin: ['Dashboard'] }, routes })
+  assert.equal(inv.verdict, undefined)
+  assert.ok(!('previous' in inv))
+  const md = renderInventory(inv)
+  assert.match(md, /state changes between runs are expected/i)
+  assert.match(md, /superAdmin: 1 sidebar entries/)
+})
+
+test('a persona whose sidebar could not be read is reported, not guessed', () => {
+  const inv = buildInventory({ sidebars: { superAdmin: null }, routes })
+  assert.match(renderInventory(inv), /could not be read/)
+})
+
+const chains = [
+  { id: 'a', connects: ['roles', 'orders'], needs: { personas: ['superAdmin'] }, tags: ['rbac'] },
+  { id: 'b', connects: ['orders'], needs: { personas: ['superAdmin', 'subAdmin'] } }
+]
+
+test('coverage matrix marks every module with the chains that touched it, skips with reasons and gaps explicitly', () => {
+  const md = buildCoverage({ chains, results: [{ chain: 'a', result: 'pass' }, { chain: 'b', result: 'skipped' }], skipped: [{ id: 'b', reason: 'needs subAdmin, which is not configured' }], modules: ['roles', 'orders', 'stock'] })
+  assert.match(md, /\| roles \| a: pass \|/)
+  assert.match(md, /\| orders \| a: pass; b: skipped \(needs subAdmin/)
+  assert.match(md, /\| stock \| no chain covers this module \|/)
+})

@@ -14,15 +14,15 @@ needs:
 steps:
   - admin: superAdmin
     do: read-calendar-day-ahead
-    args: { group: Sanjeev Nagar }
+    args: { group: "{{group}}" }
     save: before
   - admin: superAdmin
     do: read-day-limits-api
-    args: { group: Sanjeev Nagar }
+    args: { group: "{{group}}" }
     save: apiBefore
   - admin: superAdmin
     do: add-slot-limit
-    args: { group: Sanjeev Nagar }
+    args: { group: "{{group}}" }
     save: created
   - admin: superAdmin
     do: find-slot-limit
@@ -36,7 +36,7 @@ steps:
     save: after
   - admin: superAdmin
     do: read-day-limits-api
-    args: { group: Sanjeev Nagar }
+    args: { group: "{{group}}" }
     save: apiAfter
   - expect: differs
     left: apiBefore

@@ -1,0 +1,94 @@
+/**
+ * Turns a finished run into bugs.csv in the team bug-sheet format. The tool never talks to Google Sheets: the agent shows the rows
+ * to the tester, asks where they go, and appends them with its own Sheets plugin after approval.
+ */
+import { redact } from './state.mjs'
+
+export const BUG_COLUMNS = ['ID', 'Priority', 'Title', 'Module / App', 'Status', 'Steps to reproduce', 'Expected', 'Actual', 'Evidence (chain / where)', 'Notes']
+
+const P1 = /another city|other cit|cross-city|read .* data|unauthori[sz]ed|leak|\b5\d\d\b|server error|forbidden.*but|permission|can still (open|read|see)/i
+
+/** A starting priority from the wording of the problem. A person confirms it. */
+export function suggestPriority(text) {
+  return P1.test(String(text)) ? 'P1' : 'P2'
+}
+
+function clean(text, secrets) {
+  return secrets.filter((s) => s && s.length >= 4).reduce((t, s) => t.split(s).join('[redacted]'), redact(String(text ?? '')))
+}
+
+const norm = (t) => String(t).toLowerCase().replace(/\s+/g, ' ').trim()
+
+/** Rows (objects keyed by BUG_COLUMNS) for failed steps and error-level network findings. `existing` is a parsed sheet export. */
+export function buildBugRows({ state, existing = [], includeKnown = false, secrets = [] }) {
+  const meta = Object.fromEntries((state.chainMeta ?? []).map((c) => [c.id, c]))
+  const url = state.config?.env?.adminUrl ?? ''
+  const wanted = (state.steps ?? []).filter((s) => s.status === 'fail' || (includeKnown && s.status === 'known'))
+  const raw = wanted.map((s) => {
+    const chainId = s.id.split(':')[0]
+    const chain = meta[chainId]
+    const area = chain ? `Web Admin (${chain.connects.join('; ')})` : 'Web Admin'
+    const detail = clean(s.detail, secrets)
+    return {
+      Priority: suggestPriority(detail),
+      Title: clean(s.title, secrets),
+      'Module / App': area,
+      'Steps to reproduce': `1) Open ${url}. 2) Run: ecocrew-qa chains run --id ${chainId} (step ${s.id}).`,
+      Expected: `${clean(s.title, secrets)} passes.`,
+      Actual: detail,
+      'Evidence (chain / where)': [`chain ${chainId}`, `run ${state.runId}`, ...(s.evidence ?? []).map((e) => clean(e, secrets))].join('; '),
+      known: s.status === 'known'
+    }
+  })
+  for (const f of (state.network?.findings ?? []).filter((x) => x.severity === 'error')) {
+    const detail = clean(`${f.kind}: ${f.detail}`, secrets)
+    raw.push({
+      Priority: suggestPriority(detail),
+      Title: `Backend error on ${clean(f.endpoint, secrets)}`,
+      'Module / App': 'Web Admin API',
+      'Steps to reproduce': `1) Open ${url}. 2) Use the page that calls ${clean(f.endpoint, secrets)}. See network.json in run ${state.runId}.`,
+      Expected: 'The call succeeds.',
+      Actual: detail,
+      'Evidence (chain / where)': `network.json; run ${state.runId}`
+    })
+  }
+  let next = Math.max(0, ...existing.map((r) => Number(/^B(\d+)$/.exec(r.ID ?? '')?.[1] ?? 0))) + 1
+  return raw.map((r) => {
+    const dup = existing.find((e) => norm(e.Title) === norm(r.Title))
+    const notes = [`Priority is a suggestion from the wording; a person confirms it.`, r.known ? 'Known issue (the owner said this is work in progress).' : null, dup ? `possible duplicate of ${dup.ID}` : null].filter(Boolean).join(' ')
+    const row = { ID: `B${String(next++).padStart(2, '0')}`, ...r, Status: 'New', Notes: notes }
+    delete row.known
+    return Object.fromEntries(BUG_COLUMNS.map((c) => [c, row[c] ?? '']))
+  })
+}
+
+const quote = (v) => (/[",\n\r]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v))
+
+export function toCsv(rows) {
+  return [BUG_COLUMNS.join(','), ...rows.map((r) => BUG_COLUMNS.map((c) => quote(r[c] ?? '')).join(','))].join('\n') + '\n'
+}
+
+/** Minimal CSV reader (quotes, commas and newlines inside quotes) returning objects keyed by the header row. */
+export function parseCsv(text) {
+  const table = []
+  let row = []
+  let cell = ''
+  let q = false
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    if (q) {
+      if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++ } else if (ch === '"') q = false
+      else cell += ch
+    } else if (ch === '"') q = true
+    else if (ch === ',') { row.push(cell); cell = '' }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++
+      row.push(cell); cell = ''
+      if (row.some((c) => c !== '')) table.push(row)
+      row = []
+    } else cell += ch
+  }
+  if (cell !== '' || row.length) { row.push(cell); if (row.some((c) => c !== '')) table.push(row) }
+  const [head, ...rest] = table
+  return rest.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])))
+}

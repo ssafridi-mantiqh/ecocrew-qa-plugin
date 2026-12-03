@@ -9,6 +9,8 @@ import { parseSlotState, parseSlotPick, parseConfirmOutcome, judgeConfirm, flowS
 import { checkListBasics } from './listcheck.mjs'
 import { rbacRouteSweep, filterPathsByRole } from './rbac.mjs'
 import { readFileSync } from 'node:fs'
+import { createGates } from '../human-gate.mjs'
+import { checkRefreshSafe, checkApiFailureHandled, checkSessionExpiry, checkSearchProbes } from '../admin/scenarios.mjs'
 import { submitEmptyExecutiveForm, fillExecutiveForm, makeExecutiveData, writeTinyPng, findExecutive, blockExecutive } from '../admin/executive.mjs'
 import { captureScopedUrls, probeCrossCity } from './isolation.mjs'
 import { readDashboardTotals } from '../admin/dashboard.mjs'
@@ -128,6 +130,14 @@ export const VOCABULARY = {
     const other = await captureScopedUrls(sup, args.pages, args.endpoints)
     return probeCrossCity({ sub: fetcher(sub), sup: fetcher(sup), own, other, endpoints: args.endpoints, api })
   },
+  /** Opens each of args.paths, refreshes it, and returns the problems (blank page, signed out, page error). args.limit caps the pages. */
+  'check-refresh-safe': async (ctx, args, { session }) => checkRefreshSafe(session, args.paths.slice(0, args.limit ?? 40)),
+  /** Searches each list page with awkward terms (no match, case, spaces, long, special characters) and returns the problems. */
+  'check-search-probes': async (ctx, args, { session }) => checkSearchProbes(session, args.paths.slice(0, args.limit ?? 25)),
+  /** Makes every API call fail with HTTP 500 while opening each page (local to this browser only) and returns the problems. */
+  'check-api-failure-handled': async (ctx, args, { session }) => checkApiFailureHandled(session, args.paths.slice(0, args.limit ?? 10), ctx.state.apiBase?.value || ctx.config.env.apiBase),
+  /** Clears this browser's cookies and checks each page sends the person to sign-in; signs in again after. */
+  'check-session-expiry': async (ctx, args, { session }) => checkSessionExpiry(session, args.paths.slice(0, args.limit ?? 3)),
   /** Pure: the list given in args.items (an expected value to compare against). */
   list: async (ctx, args) => args.items,
   /** Presses SAVE on the empty add-executive form and returns the validation messages. Creates nothing. */
@@ -136,11 +146,17 @@ export const VOCABULARY = {
    * CHANGES DATA: creates a QA- executive for the configured city through the add form (the header city must already be it).
    * The password is kept in memory only and added to the secrets so it is scrubbed from every report.
    */
-  'create-executive': async (ctx, args, { session }) => {
+  'create-executive': async (ctx, args, { session, stepId }) => {
+    // the form refuses to save without an ID proof file: a person decides what gets uploaded
+    const idFile = await (ctx.gates ?? createGates({})).requireUpload({
+      id: `${stepId}:upload`,
+      reason: 'The add-executive form needs an ID proof file',
+      placeholder: { description: 'a generated 1x1 PNG named id-proof.png (about 70 bytes; it is not a real ID document)', create: writeTinyPng }
+    })
     const data = makeExecutiveData(ctx.state.runId, { city: ctx.config.city.name })
     ;(ctx.secrets ??= []).push(data.password)
     ctx.transient = { ...(ctx.transient ?? {}), executive: data }
-    await fillExecutiveForm(session, data, { save: true, idFile: writeTinyPng() })
+    await fillExecutiveForm(session, data, { save: true, idFile })
     return [data.name]
   },
   /** Names of the created executive found in the list ([] when it is missing). */

@@ -8,8 +8,8 @@ const chains = [
 ]
 
 test('parseChainsArgs reads the action and flags', () => {
-  assert.deepEqual(parseChainsArgs(['chains', 'run', '--module', 'rate-card', '--yes']), { action: 'run', module: 'rate-card', id: null, yes: true, resume: null })
-  assert.deepEqual(parseChainsArgs(['chains', 'run', '--id', 'x', '--resume', 'run-1']), { action: 'run', module: null, id: 'x', yes: false, resume: 'run-1' })
+  assert.deepEqual(parseChainsArgs(['chains', 'run', '--module', 'rate-card', '--yes']), { action: 'run', module: 'rate-card', tag: null, id: null, yes: true, resume: null })
+  assert.deepEqual(parseChainsArgs(['chains', 'run', '--id', 'x', '--resume', 'run-1']), { action: 'run', module: null, tag: null, id: 'x', yes: false, resume: 'run-1' })
   assert.equal(parseChainsArgs(['chains', 'list']).action, 'list')
   assert.equal(parseChainsArgs(['chains', 'map']).action, 'map')
 })
