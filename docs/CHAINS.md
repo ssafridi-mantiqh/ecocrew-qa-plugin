@@ -27,6 +27,7 @@ Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocr
 | `list-pages-basics` | Main list pages show their rows, page and search work | orders, executives, groups, rate-card, payment-modes, ngos, dashboard | read-only, as superAdmin |
 | `manager-form-requires-fields` | The add-manager form asks for its required fields | managers | read-only, as superAdmin |
 | `module-pages-smoke` | Remaining list pages load and behave (super admin) | orders, warehouses, managers, cities, settlements, payment-modes, dashboard | read-only, as superAdmin |
+| `generic-new-executive-to-login` | A new executive (added by the Super Admin) appears in the list and can sign in to the Pickup App | executives, pickup-app | phone, changes data, as superAdmin |
 | `new-executive-to-login` | A new executive appears in the list and can sign in to the Pickup App | executives, pickup-app | phone, changes data, as subAdmin |
 | `ngo-form-requires-fields` | The create-NGO form asks for its required fields | ngos | read-only, as superAdmin |
 | `payment-modes-to-user-app` | Active payment modes and visible NGOs are what the customer is offered | payment-modes, ngos, user-app | phone, read-only, as superAdmin |
