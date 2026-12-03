@@ -40,7 +40,7 @@ export function buildBugRows({ state, existing = [], includeKnown = false, secre
       known: s.status === 'known'
     }
   })
-  for (const f of (state.network?.findings ?? []).filter((x) => x.severity === 'error')) {
+  for (const f of (state.network?.findings ?? []).filter((x) => x.severity === 'error' && !/simulated by ecocrew-qa/.test(String(x.detail)))) {
     const detail = clean(`${f.kind}: ${f.detail}`, secrets)
     raw.push({
       Priority: suggestPriority(detail),
