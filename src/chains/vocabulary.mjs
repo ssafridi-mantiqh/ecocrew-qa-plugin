@@ -18,6 +18,7 @@ import { captureScopedUrls, probeCrossCity } from './isolation.mjs'
 import { readDashboardTotals } from '../admin/dashboard.mjs'
 import { readPaymentModes, readNgos } from '../admin/payments.mjs'
 import { parsePayoutOptions } from './payout.mjs'
+import { readDonationNgos } from './donation.mjs'
 import { runMaestroFlow } from '../maestro.mjs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
@@ -86,7 +87,8 @@ export const VOCABULARY = {
     return parsed.options
   },
   /** The NGO the donation option names (run after read-payout-options). */
-  'read-payout-ngo': async (ctx) => (ctx.state.values.payoutNgo ? [ctx.state.values.payoutNgo] : []),
+  /** The NGOs the User App offers: the one shown inline (older app), else every NGO in the "Choose Donation" picker (opened and closed, nothing chosen). */
+  'read-payout-ngo': async (ctx) => (ctx.state.values.payoutNgo ? [ctx.state.values.payoutNgo] : readDonationNgos({ exec: ctx.exec, serial: ctx.maestro.device })),
   /** Visible rate-card prices as {item: price}. */
   'read-ratecard-prices': async (ctx, args, { session }) => (await readRateCard(session, { city: ctx.config.city.name })).prices,
   /** The configured customer's latest order (ongoing for the slot, else completed) as the order page shows it. */
