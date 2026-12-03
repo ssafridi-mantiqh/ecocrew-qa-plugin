@@ -60,3 +60,11 @@ test('no secret reaches the csv', () => {
   const csv = toCsv(rows)
   assert.doesNotMatch(csv, /hunter2secret|abc123/)
 })
+
+test('errors the tool injected on purpose (API-failure chain) are never reported as backend bugs', () => {
+  const rows = buildBugRows({ state: state({ steps: [], network: { findings: [
+    { severity: 'error', kind: 'server-error', endpoint: 'GET /time-slot', detail: '10 times: GET 500 in 165 ms: {"status":"ERROR","message":"simulated by ecocrew-qa"}' },
+    { severity: 'error', kind: 'server-error', endpoint: 'GET /order', detail: '2 times: GET 500 in 90 ms: {"message":"db down"}' }
+  ] } }), secrets: [] })
+  assert.deepEqual(rows.map((r) => r.Title), ['Backend error on GET /order'])
+})
