@@ -92,6 +92,12 @@ export async function executeSteps(steps, ctx, { resumeFrom } = {}) {
         stopped = stopped ?? `Waiting for a person to decide at ${step.id}`
         continue
       }
+      if (err?.code === 'NOT_APPLICABLE') {
+        // the precondition for this check is not there (no order, no stock): skip with the reason, do not fail
+        record(ctx, { id: step.id, title: step.title, status: 'skip', label: 'OBSERVED', detail: `Not applicable: ${clean(err.message, secrets)}`, evidence: [], durationMs: Date.now() - started })
+        stopped = stopped ?? `Skipped (not applicable at ${step.id})`
+        continue
+      }
       const message = clean(err?.message ?? err, secrets)
       if (step.known) {
         // work in progress on the product side: say so, keep the run going, do not count it as a failure

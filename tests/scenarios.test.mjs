@@ -155,3 +155,16 @@ test('judgeKeyboard: Tab must move through the page when it has controls', () =>
   assert.match(judgeKeyboard({ path: '/a', controls: 12, reached: 1 })[0], /^\/a: pressing Tab reached 1 of 12 controls/)
   assert.deepEqual(judgeKeyboard({ path: '/a', controls: 2, reached: 2 }), [], 'a page with only two controls needs only those two')
 })
+
+import { evalAfterNavigation } from '../src/admin/scenarios.mjs'
+
+test('evalAfterNavigation retries when the page navigates mid-read, and rethrows anything else', async () => {
+  let calls = 0
+  const page = { evaluate: async () => { if (++calls < 3) throw new Error('page.evaluate: Execution context was destroyed, most likely because of a navigation'); return 'rows' }, waitForTimeout: async () => {} }
+  assert.equal(await evalAfterNavigation(page, () => 1), 'rows')
+  assert.equal(calls, 3)
+  const broken = { evaluate: async () => { throw new Error('boom') }, waitForTimeout: async () => {} }
+  await assert.rejects(() => evalAfterNavigation(broken, () => 1), /boom/)
+  const always = { evaluate: async () => { throw new Error('Execution context was destroyed') }, waitForTimeout: async () => {} }
+  await assert.rejects(() => evalAfterNavigation(always, () => 1, { tries: 2 }), /Execution context was destroyed/)
+})

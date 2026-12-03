@@ -19,6 +19,7 @@ import { readDashboardTotals } from '../admin/dashboard.mjs'
 import { readPaymentModes, readNgos } from '../admin/payments.mjs'
 import { parsePayoutOptions } from './payout.mjs'
 import { readDonationNgos } from './donation.mjs'
+import { NotApplicable, stockIsEmpty } from '../not-applicable.mjs'
 import { runMaestroFlow } from '../maestro.mjs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
@@ -93,7 +94,13 @@ export const VOCABULARY = {
   'read-ratecard-prices': async (ctx, args, { session }) => (await readRateCard(session, { city: ctx.config.city.name })).prices,
   /** The configured customer's latest order (ongoing for the slot, else completed) as the order page shows it. */
   'read-order': async (ctx, args, { session }) => {
-    const ids = await findOrderIds(session, { mobile: ctx.config.customer.mobile, slot: ctx.config.run.slot })
+    let ids
+    try {
+      ids = await findOrderIds(session, { mobile: ctx.config.customer.mobile, slot: ctx.config.run.slot })
+    } catch (err) {
+      if (/^No order found/.test(err.message)) throw new NotApplicable('the configured customer has no order on this environment (place one, or test where one exists)')
+      throw err
+    }
     return readOcc(session, ids)
   },
   /** Pure: what the rate card says vars[args.order] is worth, using the prices in vars[args.prices]. */
@@ -103,7 +110,14 @@ export const VOCABULARY = {
   /** The city's warehouse stock summary ({total, categories}). */
   'read-stock': async (ctx, args, { session }) => {
     const wh = await discoverWarehouse(session)
-    return readStock(session, wh.id)
+    try {
+      return await readStock(session, wh.id)
+    } catch (err) {
+      // a warehouse with no stock has nothing to add up: not applicable, unless the page itself did not load
+      const page = await session.page.evaluate(() => ({ text: (document.querySelector('main') || document.body).innerText, rows: [...document.querySelectorAll('main tbody tr')].filter((r) => /\d/.test(r.innerText)).length })).catch(() => null)
+      if (page && stockIsEmpty(page)) throw new NotApplicable('the warehouse has no stock to add up')
+      throw err
+    }
   },
   /** Pure: sum of the category values of vars[args.stock]. */
   'stock-sum': async (ctx, args, { vars }) => stockSum(vars[args.stock]),

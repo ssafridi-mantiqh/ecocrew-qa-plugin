@@ -56,11 +56,13 @@ Everything the tool writes (config, `.env`, `runs/`, browser `sessions/`, `feedb
 | `ecocrew-qa feedback <runId>` | Bundle a run (redacted, no raw device logs) with your `agent_feedback.json` to send back. |
 | `ecocrew-qa scrub-runs` | Remove your passwords and codes from any older `runs/` folders. |
 
-Add `--yes` to skip the one question asked before data is changed (it never approves a human gate, below). Add `--url <adminUrl>` to point one run at another environment, for example a PR preview: the API base is detected from the admin's traffic and shown in the report (`--api <apiBase>` sets it yourself). `--env <name>` uses an environment saved in your config (`environments: { uat: { adminUrl } }`).
+Add `--yes` to skip the one question asked before data is changed (it never approves a human gate, below). Add `--url <adminUrl>` to point one run at another environment, for example a PR preview: the API base is detected from the admin's traffic and shown in the report (`--api <apiBase>` sets it yourself). `--city <name>` picks the header city for that run (a new environment may not have the city in your config). `--env <name>` uses an environment saved in your config (`environments: { uat: { adminUrl } }`).
 
 ## Human gates
 
 Some things are for a person to decide. The run then stops as **NEEDS HUMAN** (exit code 3) and the report says what is wanted and the exact command to continue: **file uploads** (for example the executive form's ID proof: `--approve <gateId>` uses the tool's tiny placeholder image, `--file <gateId>=<path>` uses your own file), **values only you know** (`customer.group`, `city.comparisonName` in your config), and, for later features, destructive actions, credentials and writes outside this machine. `--yes` never approves these.
+
+A check whose starting data is missing on that environment (no order for the configured customer, a warehouse with no stock) ends as **NOT APPLICABLE** (exit code 0): the report names what is missing, and nothing is counted as a failure.
 
 ## Safety
 
