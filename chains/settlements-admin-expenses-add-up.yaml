@@ -1,0 +1,16 @@
+# Admin expenses (Settlements): "Expenses this month" equals the list, and for the latest months with expenses every row is dated inside the month
+# filter, amounts are valid numbers, ids are unique and the month total equals the rows. NotApplicable when no expense exists in 24 months. Read-only.
+id: settlements-admin-expenses-add-up
+title: Admin expenses month totals equal the listed rows and every row is in its month
+connects: [settlements]
+tags: [settlements]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-admin-expenses
+    save: problems
+  - expect: empty
+    left: problems
+    explain: An admin expense total, amount or month filter is wrong
