@@ -23,24 +23,24 @@ function pagedSession(pages) {
 const row = (name, mobile) => ['1', name, mobile, 'x', 'Active']
 
 test('readExecutiveName finds an executive that is not on the first page of the list', async () => {
-  const s = pagedSession([[row('Amby', '8369614661')], [row('QA Franchise Executive', '9000012345')]])
+  const s = pagedSession([[row('Amby', '9000000012')], [row('QA Franchise Executive', '9000012345')]])
   assert.equal(await readExecutiveName(s, '9000012345', { timeoutMs: 200, intervalMs: 5 }), 'QA Franchise Executive')
 })
 
 test('readExecutiveName still says so when no page has the executive', async () => {
-  const s = pagedSession([[row('Amby', '8369614661')], [row('Other', '9111111111')]])
+  const s = pagedSession([[row('Amby', '9000000012')], [row('Other', '9111111111')]])
   await assert.rejects(() => readExecutiveName(s, '9000012345', { timeoutMs: 100, intervalMs: 5 }), /9000012345/)
 })
 
 import { executiveListed } from '../src/preflight.mjs'
 
 test('preflight finds the executive on a later page of the list', async () => {
-  const s = pagedSession([[row('Amby', '8369614661')], [row('QA Franchise Executive', '9000012345')]])
+  const s = pagedSession([[row('Amby', '9000000012')], [row('QA Franchise Executive', '9000012345')]])
   assert.equal(await executiveListed(s, '9000012345'), true)
 })
 
 test('preflight says the executive is missing when no page has it, and when the list never loads', async () => {
-  assert.equal(await executiveListed(pagedSession([[row('Amby', '8369614661')]]), '9000012345'), false)
+  assert.equal(await executiveListed(pagedSession([[row('Amby', '9000000012')]]), '9000012345'), false)
   const empty = pagedSession([[]])
   empty.page.waitForSelector = async () => { const e = new Error('page.waitForSelector: Timeout 30000ms exceeded.'); e.name = 'TimeoutError'; throw e }
   assert.equal(await executiveListed(empty, '9000012345'), false)
