@@ -62,3 +62,25 @@ test('{{visiblePaths}} is the routes for what THIS persona sees live, limited by
   assert.deepEqual(await resolveArgs({ paths: '{{visiblePaths}}' }, ctx), { paths: ['/a'] })
   await assert.rejects(() => resolveArgs({ paths: '{{visiblePaths}}' }, { ...ctx, state: {} }), /sidebar was not read/)
 })
+
+import { collapseBlankPages } from '../src/admin/scenarios.mjs'
+
+test('a search probe on a page with more than one search box is skipped (it cannot tell which table the box filters)', () => {
+  assert.deepEqual(judgeSearchProbe({ path: '/a', probe: { name: 'no-match' }, rowsAfter: 10, shellVisible: true, pageErrors: [], boxCount: 2 }), [])
+  assert.equal(judgeSearchProbe({ path: '/a', probe: { name: 'no-match' }, rowsAfter: 10, shellVisible: true, pageErrors: [], boxCount: 1 }).length, 1)
+})
+
+test('when every page is blank under API failure it is ONE finding, not one per page', () => {
+  const one = (p) => `${p}: blank or no app shell when the API fails`
+  assert.deepEqual(collapseBlankPages([one('/a'), one('/b'), one('/c')], 3), ['Every page (3 of 3 tried) is blank, with no app shell, when the API fails; first seen on /a'])
+  assert.deepEqual(collapseBlankPages([one('/a')], 3), [one('/a')])
+})
+
+import { countDataRows } from '../src/admin/scenarios.mjs'
+
+test('an empty-state row such as "No pickup orders found" is not a data row', () => {
+  assert.equal(countDataRows(['No pickup orders found']), 0)
+  assert.equal(countDataRows(['No data']), 0)
+  assert.equal(countDataRows(['1 Fouziya fouziya@ecocrew.in', 'No records found']), 1)
+  assert.equal(countDataRows([]), 0)
+})
