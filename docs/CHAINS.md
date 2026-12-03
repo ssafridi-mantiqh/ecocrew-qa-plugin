@@ -11,6 +11,7 @@ Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocr
 | `executive-comment-dialog-requires-fields` | The Add executive comment dialog asks for its required fields | executives | read-only, as superAdmin |
 | `executive-form-requires-fields` | The add-executive form asks for every required field | executives | read-only, as superAdmin |
 | `franchise-cannot-read-other-cities` | A franchise sub-admin cannot read another city's data by sending its warehouse ids | roles, orders, groups, warehouses, cities | read-only, as superAdmin + subAdmin, KNOWN ISSUE |
+| `serviceability-served-pincodes` | The served pincode list is well formed and includes the QA customer's pincode | groups, user-app | read-only, as superAdmin |
 | `generic-a11y-basics` | Inputs are labelled and Tab moves through the page | dashboard | read-only, as superAdmin |
 | `generic-api-failure-handled` | Pages cope when the API fails | dashboard | read-only, as superAdmin |
 | `generic-dashboard-exports` | Dashboard exports download and match what the page shows | dashboard, orders | read-only, as superAdmin |
