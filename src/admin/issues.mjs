@@ -28,7 +28,7 @@ export async function checkCustomerIssuesHandoff(session) {
   if (href) {
     const tab = await session.context.newPage()
     try {
-      await tab.goto(href)
+      await tab.goto(href).catch((err) => { throw new Error(redactToken(err?.message ?? err)) })
       // the CS app swaps the token for a session and may redirect to sign-in a moment later
       await tab.waitForTimeout(8000)
       landedUrl = tab.url()
