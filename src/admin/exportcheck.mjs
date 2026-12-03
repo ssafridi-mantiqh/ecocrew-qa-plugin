@@ -1,0 +1,105 @@
+/**
+ * Export checks for the dashboard widgets: the file downloads, it is a table, its Total row equals the sum of its rows,
+ * and the totals the page shows next to the Export button equal the file. Parsing and judging are pure and tested offline.
+ * The exports are HTML tables saved as .xls (OBSERVED), so no spreadsheet library is needed.
+ */
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+
+/** A number from "15", "₹ 1,008.00" (with non-breaking spaces); null for anything else. */
+export function toNumber(text) {
+  const t = String(text).replace(/[ \s₹,]/g, '')
+  return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : null
+}
+
+const decode = (s) => s.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#8377;/g, '₹').trim()
+
+/** {headers, rows, total} from an HTML table (a row whose first cell is "Total" is the total); null when there is no table. */
+export function parseExportHtml(text) {
+  if (!/<table/i.test(text)) return null
+  const rows = [...text.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map((m) => [...m[1].matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/gi)].map((c) => decode(c[1])))
+  if (!rows.length) return null
+  const [headers, ...body] = rows
+  const total = body.find((r) => /^total$/i.test(r[0])) ?? null
+  return { headers, rows: body.filter((r) => r !== total), total }
+}
+
+/** {orders, value} from card text such as "Total B2B orders : 3 Total orders value : ₹ 330.00"; null when the card has no such totals. */
+export function parseCardTotals(text) {
+  const orders = /Total[^:|]*orders\s*:\s*([\d,]+)/i.exec(text)
+  const value = /Total orders value\s*:\s*₹?\s*([\d,.]+)/i.exec(text)
+  return orders && value ? { orders: toNumber(orders[1]), value: toNumber(value[1]) } : null
+}
+
+const near = (a, b) => Math.abs(a - b) < 0.005
+
+/** Problems found in one exported file. */
+export function judgeExport({ widget, filename, size, table, card = null }) {
+  if (size === 0) return [`${widget}: ${filename} is an empty file`]
+  if (!table) return [`${widget}: ${filename} contains no table`]
+  const out = []
+  if (table.total) {
+    table.headers.forEach((h, i) => {
+      if (i === 0) return
+      const values = table.rows.map((r) => toNumber(r[i]))
+      const totalValue = toNumber(table.total[i])
+      if (totalValue === null || values.some((v) => v === null) || !values.length) return
+      const sum = values.reduce((a, b) => a + b, 0)
+      if (!near(sum, totalValue)) out.push(`${widget}: column "${h}": Total row says ${totalValue} but the rows add up to ${Math.round(sum * 100) / 100}`)
+    })
+  }
+  if (card && table.total) {
+    const col = (re) => table.headers.findIndex((h) => re.test(h))
+    const o = col(/total no\. of orders/i)
+    const v = col(/total orders value/i)
+    if (o > 0 && toNumber(table.total[o]) !== null && toNumber(table.total[o]) !== card.orders) out.push(`${widget}: the screen shows ${card.orders} orders but the export totals ${toNumber(table.total[o])}`)
+    if (v > 0 && toNumber(table.total[v]) !== null && !near(toNumber(table.total[v]), card.value)) out.push(`${widget}: the screen shows ${card.value} as the orders value but the export totals ${toNumber(table.total[v])}`)
+  }
+  return out
+}
+
+function CARD_TEXT(button) {
+  let e = button
+  for (let k = 0; k < 6 && e; k++, e = e.parentElement) {
+    const t = e.innerText.replace(/\s+/g, ' ')
+    if (t.length > 25 && (e.querySelectorAll('button').length < 6)) return t
+  }
+  return ''
+}
+
+/**
+ * Clicks each Export button on the dashboard, saves the file under outDir, and judges it. Read-only for the server.
+ * Returns the problems; s.exportStats has the trail (what was exported, what was skipped).
+ */
+export async function checkDashboardExports(s, { outDir, max = 20 } = {}) {
+  const problems = []
+  const stats = { exported: [], skipped: [] }
+  mkdirSync(outDir, { recursive: true })
+  await s.goto('/dashboard')
+  const buttons = s.page.locator('main button', { hasText: /^\s*Export\s*$/ })
+  for (let waited = 0; waited < 30000 && (await buttons.count()) === 0; waited += 1000) await s.page.waitForTimeout(1000)
+  await s.page.waitForTimeout(12000) // the cards fill in one after another
+  const total = Math.min(await buttons.count(), max)
+  for (let i = 0; i < total; i++) {
+    const button = buttons.nth(i)
+    const cardText = await button.evaluate(CARD_TEXT)
+    const widget = `export ${i + 1} (${cardText.replace(/Refresh|Export|Select warehouse/g, '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'widget'})`
+    if (await button.isDisabled()) { stats.skipped.push(`${widget}: button disabled (no data)`); continue }
+    try {
+      const [download] = await Promise.all([s.page.waitForEvent('download', { timeout: 25000 }), button.click()])
+      const file = join(outDir, `${i + 1}-${download.suggestedFilename().replace(/[^\w. -]/g, '_')}`)
+      await download.saveAs(file)
+      const { readFileSync, statSync } = await import('node:fs')
+      const size = statSync(file).size
+      const table = parseExportHtml(readFileSync(file, 'utf8'))
+      stats.exported.push(`${widget}: ${download.suggestedFilename()}, ${size} bytes, ${table ? `${table.rows.length} rows${table.total ? ' + total' : ''}` : 'no table'}`)
+      problems.push(...judgeExport({ widget, filename: download.suggestedFilename(), size, table, card: parseCardTotals(cardText) }))
+    } catch (err) {
+      stats.skipped.push(`${widget}: no download within 25 s`)
+      problems.push(`${widget}: Export produced no file within 25 s`)
+    }
+    await s.page.waitForTimeout(500)
+  }
+  s.exportStats = stats
+  return problems
+}
