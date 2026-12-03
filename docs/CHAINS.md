@@ -42,6 +42,12 @@ Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocr
 | `role-to-visible-modules` | Role modules match the sub-admin's sidebar and hidden modules stay blocked | roles, dashboard | read-only, as superAdmin + subAdmin |
 | `stock-summary-adds-up` | Warehouse stock total equals the sum of its categories | warehouses, stock | read-only, as superAdmin |
 | `warehouse-form-requires-fields` | The add-warehouse form asks for its required fields | warehouses | read-only, as superAdmin |
+| `fleet-overview-matches-vehicles` | Fleet overview counts match the vehicle list, the Status filter narrows it and a vehicle opens its detail | warehouses | read-only, as superAdmin; verb `check-fleet` |
+| `outward-client-balance-adds-up` | Outward client list agrees with the detail page and the balance sheet adds up | warehouses | read-only, as superAdmin; verb `check-outward-clients` |
+| `warehouse-dismantled-popup` | Warehouse dismantled list is well formed and each row's popup lists its products | warehouses, stock | read-only, as superAdmin; verb `check-warehouse-dismantled` |
+| `warehouse-inward-matches-details` | Warehouse inward list agrees with its details pages and the Type filter narrows it | warehouses, stock | read-only, as superAdmin; verb `check-warehouse-inward` |
+| `warehouse-outward-matches-details` | Warehouse outward (individual and bulked) agrees with its details pages and vendor search narrows it | warehouses, stock | read-only, as superAdmin; verb `check-warehouse-outward` |
+| `warehouse-stock-detail-adds-up` | Warehouse stock: in-house is inward minus outward, categories add up to the total, products add up per category | warehouses, stock | read-only, as superAdmin; verb `check-warehouse-stock` |
 
 ## Chains marked as known issues
 

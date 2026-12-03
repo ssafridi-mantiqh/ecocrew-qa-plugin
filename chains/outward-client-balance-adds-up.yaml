@@ -1,0 +1,17 @@
+# Master directory > Outward client: up to three clients (different types first) agree with their detail page (name, mobile, type, balance) and the balance sheet adds up
+# (advances minus consumption = total balance). Read-only: it never presses Add Funds or Add. It reads the balance sheet's pages.
+id: outward-client-balance-adds-up
+title: Outward client list agrees with the detail page and the balance sheet adds up
+connects: [warehouses]
+tags: [warehouse-ops]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-outward-clients
+    args: { sample: 3 }
+    save: problems
+  - expect: empty
+    left: problems
+    explain: An outward client's list row disagrees with its detail page, or its balance sheet does not add up
