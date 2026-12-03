@@ -92,7 +92,7 @@ B2B order flow; UPI or Donation paid to the executive and the customer choosing 
 
 ## Portability
 
-No chain names a sandbox city or group any more. `{{city}}` is your configured city (blank = the Super Admin works across all cities), `{{comparisonCity}}` is `city.comparisonName` or the first other city in the header selector (the report says when it was picked automatically), and `{{group}}` is `customer.group`: if it is not set the run stops and asks you. Chains that need a login you did not configure are skipped with the reason.
+No chain names a sandbox city or group any more. `{{city}}` is your configured city (blank = the Super Admin works across all cities), `{{comparisonCity}}` is `city.comparisonName` or the first other city in the header selector (the report says when it was picked automatically), and `{{group}}` is `customer.group`, or else the group on the customer's most recent order in the admin panel (searched by `customer.mobile`; the report says when it was found that way). A customer with no order yet has no group to find, so the run stops and asks you. Chains that need a login you did not configure are skipped with the reason.
 
 Role permissions and sidebars are edited by hand while testing, so the tool reads them live and never compares with an earlier run. The report's "What this admin shows (live)" section lists sidebar items that are not in `data/routes.json` ("not tested yet") and `coverage.md` shows which modules have no chain at all.
 
