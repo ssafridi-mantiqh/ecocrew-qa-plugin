@@ -26,6 +26,7 @@ import { join } from 'node:path'
 import { checkServedPincodes } from '../admin/serviceability.mjs'
 import { cancelCustomerOrders } from '../admin/ordercancel.mjs'
 import { readRoleModules, readSidebar, probeUrl, expectedSidebar, setRoleModule } from '../admin/roles.mjs'
+import { makeCommentData, addComment, editComment, deleteComment, findComment, judgeRecord, makeRoleData, addRole, editRoleModules, readRoleChecked, roleListed, deleteRole } from '../admin/crud.mjs'
 
 /** Marks a verb that works on pages without a city selector (HQ pages), so the runner skips the city step before it. */
 const hq = (fn) => Object.assign(fn, { hq: true })
@@ -379,5 +380,47 @@ export const VOCABULARY = {
     const outcome = { ...seen, placed: seen.placed || flowSawPlaced(r.steps) }
     ctx.state.values.confirmAttempt = { placed: outcome.placed, notices: outcome.notices, flowPassed: r.passed, stoppedAt: r.failedStep ?? null }
     return judgeConfirm({ flowPassed: r.passed, failedStep: r.failedStep, outcome, label: `${args.slot ?? 'Evening Slot'} on day ${day}` })
-  }
+  },
+  /** CHANGES DATA: adds a QA-<run> executive comment (label, colour, message) and returns the problems found when it is read back from the list. */
+  'add-exec-comment': async (ctx, args, { session }) => {
+    const data = makeCommentData(ctx.state.runId)
+    const listed = await addComment(session, data)
+    return judgeRecord('Executive comment', { label: data.label, color: data.color, message: data.message }, listed)
+  },
+  /** CHANGES DATA: changes the message of the run's QA comment through its Edit dialog and returns the problems found in the list afterwards. */
+  'edit-exec-comment': async (ctx, args, { session }) => {
+    const data = makeCommentData(ctx.state.runId)
+    const listed = await editComment(session, data.label, data.editedMessage)
+    return judgeRecord('Executive comment', { label: data.label, color: data.color, message: data.editedMessage }, listed)
+  },
+  /** The run's QA comment label if it is listed after a fresh page load ([] otherwise). */
+  'find-exec-comment': async (ctx, args, { session }) => {
+    const data = makeCommentData(ctx.state.runId)
+    return (await findComment(session, data.label)) ? [data.label] : []
+  },
+  /** CHANGES DATA: deletes the run's QA comment (bin icon, Yes) and returns one problem when it was not listed to begin with. Throws if it is still listed after. */
+  'delete-exec-comment': async (ctx, args, { session }) => ((await deleteComment(session, makeCommentData(ctx.state.runId).label)) ? [] : ['the QA comment was not listed, so nothing was deleted']),
+  /** CLEANUP: deletes the run's QA comment if it is still listed. Safe to run when it is already gone. */
+  'remove-exec-comment': async (ctx, args, { session }) => ((await deleteComment(session, makeCommentData(ctx.state.runId).label)) ? ['deleted'] : ['nothing to delete']),
+  /** CHANGES DATA: adds a QA-<run> role (admin type, one module ticked) in Admin users > Roles and returns the problems found when its modules are read back. No admin user is attached to it. */
+  'add-qa-role': hq(async (ctx, args, { session }) => {
+    const data = makeRoleData(ctx.state.runId)
+    await addRole(session, data)
+    return judgeRecord('Role', { name: data.name, modules: data.modules }, { modules: await readRoleChecked(session, data.name) })
+  }),
+  /** CHANGES DATA: ticks one more module on the run's QA role, saves, reloads and returns the problems found in the modules read back. */
+  'edit-qa-role': hq(async (ctx, args, { session }) => {
+    const data = makeRoleData(ctx.state.runId)
+    await editRoleModules(session, data.name, data.addedModules)
+    return judgeRecord('Role', { name: data.name, modules: data.addedModules }, { modules: await readRoleChecked(session, data.name) })
+  }),
+  /** The run's QA role name if it is listed after a fresh search ([] otherwise). */
+  'find-qa-role': hq(async (ctx, args, { session }) => {
+    const data = makeRoleData(ctx.state.runId)
+    return (await roleListed(session, data.name, { waitMs: args.waitMs ?? 0 })) ? [data.name] : []
+  }),
+  /** CHANGES DATA: deletes the run's QA role (bin icon, confirm) and returns one problem when it was not listed. Throws if it is still listed after. */
+  'delete-qa-role': hq(async (ctx, args, { session }) => ((await deleteRole(session, makeRoleData(ctx.state.runId).name)) ? [] : ['the QA role was not listed, so nothing was deleted'])),
+  /** CLEANUP: deletes the run's QA role if it is still listed. Safe to run when it is already gone. */
+  'remove-qa-role': hq(async (ctx, args, { session }) => ((await deleteRole(session, makeRoleData(ctx.state.runId).name)) ? ['deleted'] : ['nothing to delete']))
 }
