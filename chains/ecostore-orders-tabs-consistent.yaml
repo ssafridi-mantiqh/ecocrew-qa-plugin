@@ -1,0 +1,17 @@
+# Eco store orders: each status tab lists only orders of its status, a page has as many rows as the API says (up to 100), no order is on two tabs, the table
+# shows the API's customer and mobile, and the pager offers enough pages for the total. Read-only. Skipped when every tab is empty.
+# Not covered: the Date column, the search box, and tabs whose data is empty on this environment.
+id: ecostore-orders-tabs-consistent
+title: Eco store orders tabs agree with their statuses and the API
+connects: [orders]
+tags: [ecostore]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-ecostore-tabs
+    save: problems
+  - expect: empty
+    left: problems
+    explain: An Eco store orders tab shows an order of another status, a different count than the API, an order twice, or too few pages

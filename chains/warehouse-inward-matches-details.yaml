@@ -1,0 +1,18 @@
+# Inward tab of the first warehouse with inward rows: types and dates are well formed (newest first), the Type filter (User / Manager) shows only that type, and up to three rows
+# (one per type first) agree with their details page: list amount = price x loaded quantity, list quantity = sum of the Quantity column, price x quantity = amount per material.
+# Read-only. It does not apply the Start/End date filter (the date pickers need a calendar click) and reads only the first page of rows.
+id: warehouse-inward-matches-details
+title: Warehouse inward list agrees with its details pages and the Type filter narrows it
+connects: [warehouses, stock]
+tags: [warehouse-ops]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-warehouse-inward
+    args: { sample: 3 }
+    save: problems
+  - expect: empty
+    left: problems
+    explain: An inward row disagrees with its details page, or the Type filter shows the wrong rows

@@ -1,0 +1,11 @@
+{
+  "name": "ecocrew-qa",
+  "owner": { "name": "Ecocrew QA" },
+  "plugins": [
+    {
+      "name": "ecocrew-qa",
+      "source": "./",
+      "description": "Web Admin QA chains and the B2C order flow across the Ecocrew phone apps"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+# B2B pickup lists (Ongoing, Completed, Cancelled) agree with each other and with their slot badges. Read-only. Uses the first city that has B2B orders (the configured city may have none); NotApplicable when no city has any.
+id: b2b-lists-consistent
+title: B2B pickup lists (Ongoing, Completed, Cancelled) agree with each other and with their slot badges
+connects: [orders]
+tags: [b2b]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-b2b-lists-consistent
+    save: problems
+  - expect: empty
+    left: problems
+    explain: A B2B list repeats or misplaces an order, its count or slot badge does not match its rows, or the page shows other rows than its API returned

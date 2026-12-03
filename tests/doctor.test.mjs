@@ -89,3 +89,10 @@ test('doctor passes with a fully healthy fake, checks in the documented order', 
   assert.deepEqual(checks.map((c) => c.id), ['node', 'adb', 'device', 'apps', 'maestro', 'secrets', 'notifications'])
   for (const c of checks) assert.equal(c.ok, true, `${c.id}: ${c.message}`)
 })
+
+test('web profile: a saved session counts as the login when no password is set', async () => {
+  const fetchFn = async () => ({ ok: true, status: 200 })
+  const run = (hasSession) => doctor({ exec: fakeExec({}), config: config(), env: {}, profile: 'web', fetchFn, hasSession })
+  assert.equal(byId(await run(() => false), 'secrets').ok, false)
+  assert.equal(byId(await run(() => true), 'secrets').ok, true)
+})

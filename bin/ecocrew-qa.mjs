@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { collectNetwork } from '../src/netrecorder.mjs'
 import { loadConfig, chooseProfile, personaNames, validateConfig } from '../src/config.mjs'
 import { resolveHome } from '../src/home.mjs'
+import { sessionFilePath } from '../src/admin/session.mjs'
 import { resolveApiBase } from '../src/apiguard.mjs'
 import { partitionByPersonas } from '../src/chains/personas.mjs'
 import { parseTerm, searchCity, summarizeFindings } from '../src/admin/diagnose.mjs'
@@ -50,6 +51,7 @@ async function main(argv) {
   const [cmd] = argv
   loadEnvFile()
   let config = loadConfig(existsSync(CONFIG_PATH) ? CONFIG_PATH : undefined)
+  const hasSession = (persona) => existsSync(sessionFilePath(home.sessionsDir(), config.env.adminUrl, persona))
   try { config = applyOverrides(config, argv) } catch (err) { console.error(err.message); return 2 }
   const allowProduction = argv.includes('--allow-production-writes')
   if (cmd === 'init') {
@@ -119,14 +121,14 @@ async function main(argv) {
     let profile
     try { profile = chooseProfile({ argv, needsPhone: needPhone }) } catch (err) { console.error(err.message); return 2 }
     const { run: personaOk, skipped: personaSkipped } = partitionByPersonas(chains, personaNames(config))
-    const gate = checkRequirements({ chains: personaOk, config, env: process.env })
+    const gate = checkRequirements({ chains: personaOk, config, env: process.env, hasSession })
     const blocked = gate.filter((g) => g.status !== 'ready').map((g) => ({ id: g.id, reason: `missing ${g.missing.map((m) => m.what).join(', ')}` }))
     const runnable = personaOk.filter((c) => !blocked.some((b) => b.id === c.id))
     const skipped = [...personaSkipped, ...blocked]
     // only the logins the chains that will run actually use need a password
     const neededPersonas = [...new Set(['superAdmin', ...runnable.flatMap((c) => c.needs.personas)])].filter((p) => personaNames(config).includes(p))
     if (profile === 'web') {
-      const problems = validateConfig(config, process.env, { profile, personas: neededPersonas })
+      const problems = validateConfig(config, process.env, { profile, personas: neededPersonas, hasSession })
       if (problems.length) { console.error(`Cannot start (web profile):\n${problems.map((p) => `  - ${p}`).join('\n')}`); return 2 }
     }
     for (const g of gate) for (const a of g.ask) console.log(`ask ${g.id}: ${a.what} is not set. ${a.fix}`)
@@ -173,7 +175,7 @@ async function main(argv) {
   if (cmd === 'diagnose') {
     let want
     try { want = parseTerm(argv) } catch (err) { console.error(err.message); return 2 }
-    const problems = validateConfig(config, process.env, { profile: 'web', personas: ['superAdmin'] })
+    const problems = validateConfig(config, process.env, { profile: 'web', personas: ['superAdmin'], hasSession })
     if (problems.length) { console.error(problems.join('\n')); return 2 }
     const rt = await openRuntime({ config, env: process.env, needPhone: false, sessionsDir: home.sessionsDir(), personas: ['superAdmin'] })
     try {
@@ -194,7 +196,7 @@ async function main(argv) {
     } catch (err) { console.error(err.message); return 1 }
   }
   if (cmd === 'discover') {
-    const problems = validateConfig(config, process.env, { profile: 'web', personas: ['superAdmin'] })
+    const problems = validateConfig(config, process.env, { profile: 'web', personas: ['superAdmin'], hasSession })
     if (problems.length) { console.error(problems.join('\n')); return 2 }
     const rt = await openRuntime({ config, env: process.env, needPhone: false, sessionsDir: home.sessionsDir(), personas: ['superAdmin'] })
     try {
@@ -223,7 +225,7 @@ async function main(argv) {
     if (plan.some((p) => p.kind === 'manager') && !warehouse) { console.error('Say which warehouse the manager belongs to: --warehouse <name or part of it>'); return 2 }
     if (plan.some((p) => p.kind === 'subAdmin') && !adminRole) { console.error('Say which existing admin role the franchise admin gets: --admin-role <role name> (roles are not edited by this tool)'); return 2 }
     try { assertDataChangesAllowed(config, { changesData: true, allowProduction }) } catch (err) { console.error(err.message); return 2 }
-    const problems = validateConfig(config, process.env, { profile: 'web', personas: ['superAdmin'] })
+    const problems = validateConfig(config, process.env, { profile: 'web', personas: ['superAdmin'], hasSession })
     if (problems.length) { console.error(problems.join('\n')); return 2 }
     const rl = createInterface({ input: process.stdin, output: process.stdout })
     const confirm = makeConfirm({ rl, yes: argv.includes('--yes') })
@@ -250,7 +252,7 @@ async function main(argv) {
       const args = parseChainsArgs(['chains', 'list', ...argv.slice(1)])
       chains = selectChains(loadChains(fileURLToPath(new URL('../chains/', import.meta.url)), VOCABULARY), args)
     } catch (err) { console.error(err.message); return 2 }
-    for (const g of checkRequirements({ chains, config, env: process.env })) {
+    for (const g of checkRequirements({ chains, config, env: process.env, hasSession })) {
       console.log(`${g.status.padEnd(7)} ${g.id}${g.mutates ? ' (changes data)' : ''}`)
       for (const m of g.missing) console.log(`          missing ${m.what}: ${m.fix}`)
       for (const a of g.ask) console.log(`          ask a person: ${a.what}: ${a.fix}`)
@@ -297,7 +299,7 @@ async function main(argv) {
   if (cmd === 'doctor') {
     let profile
     try { profile = chooseProfile({ argv, needsPhone: false }); if (!argv.includes('--profile')) profile = 'full' } catch (err) { console.error(err.message); return 2 }
-    const checks = await doctor({ exec: realExec, config, env: process.env, profile })
+    const checks = await doctor({ exec: realExec, config, env: process.env, profile, hasSession })
     for (const c of checks) {
       console.log(`${c.ok ? '✓' : '✗'} ${c.id}: ${c.message}${c.fix ? `\n    fix: ${c.fix}` : ''}`)
     }

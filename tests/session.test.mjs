@@ -209,3 +209,12 @@ test('sign-in is retried when the sandbox is slow: a first TimeoutError does not
   await assert.rejects(openSession({ persona: 'superAdmin', config: await cfg(), env: { ECOCREW_SUPERADMIN_PASSWORD: 'pw' }, browser: dead.browser }), /Timeout/)
   assert.equal(dead.attempts(), 3)
 })
+
+test('an expired saved session with no password is a skip (NotApplicable), not a failure', async () => {
+  const { openSession } = await import('../src/admin/session.mjs')
+  const { browser } = fakeBrowser()
+  await assert.rejects(
+    openSession({ persona: 'superAdmin', config: await cfg(), env: {}, browser }),
+    (err) => err.code === 'NOT_APPLICABLE' && /expired/.test(err.message)
+  )
+})

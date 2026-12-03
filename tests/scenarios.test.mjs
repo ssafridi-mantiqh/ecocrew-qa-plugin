@@ -81,7 +81,7 @@ import { countDataRows } from '../src/admin/scenarios.mjs'
 test('an empty-state row such as "No pickup orders found" is not a data row', () => {
   assert.equal(countDataRows(['No pickup orders found']), 0)
   assert.equal(countDataRows(['No data']), 0)
-  assert.equal(countDataRows(['1 Fouziya fouziya@ecocrew.in', 'No records found']), 1)
+  assert.equal(countDataRows(['1 Fouziya fouziya@example.com', 'No records found']), 1)
   assert.equal(countDataRows([]), 0)
 })
 

@@ -1,0 +1,17 @@
+# Pickup expenses (Settlements): the Pending and Approved amounts equal the listed rows by status, amounts are valid numbers, a date range returns exactly
+# the rows inside it with matching totals, a range covering every row changes nothing, and the day after the last row is empty. Uses the configured
+# city, else the first city that has expenses; NotApplicable when no city has any. Read-only. Does not press Approve or Reject.
+id: settlements-pickup-expenses-add-up
+title: Pickup expenses totals equal the listed rows and date filters narrow them consistently
+connects: [settlements]
+tags: [settlements]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-pickup-expenses
+    save: problems
+  - expect: empty
+    left: problems
+    explain: A pickup expense total, amount or date filter on the Pickup expenses page is wrong

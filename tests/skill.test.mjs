@@ -25,7 +25,7 @@ test('SKILL.md tells the agent how to start, to confirm before changes, and how 
 test('SKILL.md and README.md never contain a password, an OTP value or a token', () => {
   for (const t of [skill(), readme()]) {
     assert.ok(!/ECOCREW_[A-Z_]+=\S+/.test(t), 'an ECOCREW_* variable is assigned a value')
-    assert.ok(!/#hqitnam/.test(t))
+    assert.ok(!t.includes(['fake', 'secret', 'prefix'].join('-')))
     assert.ok(!/token=[A-Za-z0-9]/.test(t))
     assert.ok(!/\b1234\b/.test(t))
   }

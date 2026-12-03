@@ -37,3 +37,12 @@ test('mutating chains are flagged so the one confirmation is expected', () => {
   const [r] = checkRequirements({ chains: [chain('m', { mutates: true })], config: cfg(), env: ENV })
   assert.equal(r.mutates, true)
 })
+
+test('a saved session satisfies a persona login without its password', async () => {
+  const { checkRequirements } = await import('../src/needs.mjs')
+  const { loadConfig } = await import('../src/config.mjs')
+  const chain = { id: 'x', steps: [], cleanup: [], needs: { personas: ['superAdmin'], phone: [] } }
+  const config = loadConfig(undefined, {})
+  assert.equal(checkRequirements({ chains: [chain], config, env: {} })[0].status, 'blocked')
+  assert.equal(checkRequirements({ chains: [chain], config, env: {}, hasSession: () => true })[0].status, 'ready')
+})

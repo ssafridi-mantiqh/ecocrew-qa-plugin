@@ -1,0 +1,15 @@
+# Searching a customer's mobile in the B2B list returns exactly that customer's orders. Read-only. Uses the first city that has B2B orders (the configured city may have none); NotApplicable when no city has any.
+id: b2b-search-by-mobile
+title: Searching a customer's mobile in the B2B list returns exactly that customer's orders
+connects: [orders]
+tags: [b2b]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-b2b-search-by-mobile
+    save: problems
+  - expect: empty
+    left: problems
+    explain: The B2B mobile search returns the wrong orders, misses one, or the page shows other rows
