@@ -7,6 +7,7 @@ Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocr
 | `admin-expense-dialog-requires-fields` | The Add admin expense dialog asks for its required fields | settlements | read-only, as superAdmin |
 | `city-dialog-requires-fields` | The Add City dialog asks for its required fields | cities | read-only, as superAdmin |
 | `configuration-dialog-requires-fields` | The Add configuration dialog asks for its required fields | dashboard | read-only, as superAdmin |
+| `customer-issues-handoff` | The Customer issues sidebar link opens the Customer Support app signed in (the five CS sub-lists are not covered: they need a CS login) | roles | read-only, as superAdmin, KNOWN ISSUE |
 | `dashboard-scoped-by-city` | Dashboard B2C totals differ between two cities | dashboard, cities, orders | read-only, as superAdmin |
 | `executive-comment-dialog-requires-fields` | The Add executive comment dialog asks for its required fields | executives | read-only, as superAdmin |
 | `executive-form-requires-fields` | The add-executive form asks for every required field | executives | read-only, as superAdmin |
