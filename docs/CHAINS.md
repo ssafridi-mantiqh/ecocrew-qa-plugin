@@ -47,6 +47,11 @@ Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocr
 | `rbac-every-module-route` | The sub-admin reaches exactly the modules its role allows, by URL | roles, dashboard | read-only, as superAdmin + subAdmin |
 | `role-edit-takes-effect` | A role edit shows up in the sub-admin's sidebar | roles, dashboard | changes data, as superAdmin + subAdmin |
 | `role-to-visible-modules` | Role modules match the sub-admin's sidebar and hidden modules stay blocked | roles, dashboard | read-only, as superAdmin + subAdmin |
+| `settlements-admin-expenses-add-up` | Admin expenses month totals equal the listed rows and every row is in its month | settlements | read-only, as superAdmin |
+| `settlements-ngo-payments-add-up` | NGO payments Pending figure equals the listed NGOs and each row adds up | settlements | read-only, as superAdmin |
+| `settlements-pickup-expenses-add-up` | Pickup expenses totals equal the listed rows and date filters narrow them consistently | settlements | read-only, as superAdmin |
+| `settlements-referrals-well-formed` | Referral lists have valid amounts and dates and no repeated entries | settlements | read-only, as superAdmin |
+| `settlements-warehouse-expenses-reachable` | Warehouse expenses opens from its sidebar link | settlements | read-only, as superAdmin, KNOWN ISSUE |
 | `stock-summary-adds-up` | Warehouse stock total equals the sum of its categories | warehouses, stock | read-only, as superAdmin |
 | `warehouse-form-requires-fields` | The add-warehouse form asks for its required fields | warehouses | read-only, as superAdmin |
 
@@ -59,3 +64,4 @@ A failing check in these is reported as a known issue and does not fail the run.
 - `group-slot-limit-blocks-order`: VERIFIED 2026-12-02 the app confirms a pickup for a slot with limit 0 (order placed, then cancelled by hand); owner to say whether limit 0 means no limit or limits are not enforced. every run of this chain creates a real order, which the cleanup cancels from the admin panel
 - `group-slot-limit-reaches-user-app`: OBSERVED 2026-12-02 a zero-limit Evening slot looks and behaves like any other in the User App (selectable, payout option enabled, no notice); owner to say whether the limit is enforced only when the order is confirmed
 - `group-slot-limit-shows-in-calendar`: OBSERVED 2026-12-02 the group calendar and the month limits API did not change after a one-off override (Evening, limit 5); owner to say whether overrides should show there or only apply at booking
+- `settlements-warehouse-expenses-reachable`: OBSERVED 2026-12-03 the Warehouse expenses sidebar link is a path with a pasted error message (bugs-2026-12-02.csv B05, open), so the page shows "not been granted access"; remove the known marker once the route is fixed
