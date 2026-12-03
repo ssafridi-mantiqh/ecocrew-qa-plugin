@@ -40,6 +40,7 @@ Everything the tool writes (config, `.env`, `runs/`, browser `sessions/`, `feedb
 |---|---|
 | `ecocrew-qa init [--yes] [--profile web]` | Set up or update your config (`--profile web`: the short, no-phone questions). |
 | `ecocrew-qa doctor [--profile web]` | Check Node, adb, the phone, the apps, Maestro, your variables, Do Not Disturb. With `--profile web`: Node, the admin URL and your admin passwords only. |
+| `ecocrew-qa discover` | Read-only: signs in as the Super Admin and prints the live city list, sidebar entries, sidebar group headings and the detected API base, so you can pick names instead of typing them. |
 | `ecocrew-qa needs [--module <m>\|--tag <t>\|--id <chain>]` | The requirement gate: per chain, what is ready, skipped (login not configured), blocked (something missing) or needs a person's answer. Changes nothing. |
 | `ecocrew-qa preflight` | Read-only: wrong city, a still-open order, missing slot limit. Prints a network summary. |
 | `ecocrew-qa run b2c [--yes] [--resume <runId>]` | The order flow. **Creates and changes sandbox data**; asks first unless `--yes`. `--resume` continues a stopped run. |
