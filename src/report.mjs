@@ -1,4 +1,5 @@
 /** Markdown report of one run. Everything passes through redaction before it is written. */
+import { renderInventory } from './registry/inventory.mjs'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { redact } from './state.mjs'
@@ -20,6 +21,8 @@ const RESUMED = /^Skipped \(resumed from/
  * e.g. the tester declined), PASSED (all ran), or PASSED with a note when earlier steps were not re-run.
  */
 export function runOutcome(state) {
+  const waiting = state.steps.find((s) => s.status === 'needs-human')
+  if (waiting && !state.steps.some((s) => s.status === 'fail')) return { title: `NEEDS HUMAN at ${waiting.id}`, exitCode: 3 }
   const failed = state.steps.find((s) => s.status === 'fail')
   if (failed) return { title: `FAILED at ${failed.id}`, exitCode: 1 }
   const skipped = state.steps.filter((s) => s.status === 'skip')
@@ -51,6 +54,8 @@ export function renderReport(state, { secrets = [] } = {}) {
   lines.push(`- Date: ${state.startedAt}`)
   lines.push(`- City: ${state.config.city?.name ?? ''}`)
   lines.push(`- Admin views compared: ${personas.join(' and ')}`)
+  if (state.apiBase) lines.push(`- API base: ${state.apiBase.value || '(unknown)'} (${state.apiBase.source}${state.apiBase.source === 'detected' ? ', detected from the admin traffic' : ''})`)
+  if (state.profile) lines.push(`- Profile: ${state.profile}`)
   lines.push(`- Edge cases: ${state.config.run?.edgeCases ? 'on' : 'off'}`)
   lines.push('')
   if (state.chainsRun?.length) {
@@ -58,7 +63,23 @@ export function renderReport(state, { secrets = [] } = {}) {
     lines.push('')
     lines.push('| Chain | Result | Steps |')
     lines.push('|---|---|---|')
-    for (const r of summarizeChainResults(state.steps, state.chainsRun)) lines.push(`| ${r.chain} | ${r.result} | ${r.steps} |`)
+    for (const r of summarizeChainResults(state.steps, state.chainsRun, state.skippedChains ?? [])) lines.push(`| ${r.chain} | ${r.result}${r.result === 'skipped' ? ` (${state.skippedChains.find((x) => x.id === r.chain)?.reason})` : ''} | ${r.steps} |`)
+    lines.push('')
+  }
+  if (state.inventory) lines.push(renderInventory(state.inventory))
+  if (state.notes?.length) {
+    lines.push('## Notes')
+    lines.push('')
+    for (const n of state.notes) lines.push(`- ${n}`)
+    lines.push('')
+  }
+  if (state.gates?.length) {
+    lines.push('## Needs a human')
+    lines.push('')
+    for (const g of state.gates) {
+      lines.push(`- **${g.kind}**: ${g.reason}. If approved the tool will: ${g.willDo}.`)
+      lines.push(`  To continue: ${g.resume}.`)
+    }
     lines.push('')
   }
   lines.push('## Steps')

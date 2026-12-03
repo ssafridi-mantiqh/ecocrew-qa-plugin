@@ -43,7 +43,20 @@ test('the trial feedback example in the doc matches the schema fields', () => {
   for (const key of ['stuckPoints', 'unclearInstructions', 'retries', 'missingChecks', 'stepTimings']) assert.ok(doc.includes(key), key)
 })
 
-test('the README admits which chains still name Kadapa-specific values', () => {
+test('the README explains how chains take city and group names from config (no sandbox names are hardcoded)', () => {
   assert.ok(readme.includes('Portability'))
-  for (const word of ['Sanjeev Nagar', 'Tirupati']) assert.ok(readme.includes(word))
+  for (const word of ['{{comparisonCity}}', '{{group}}', 'customer.group', 'city.comparisonName']) assert.ok(readme.includes(word), word)
+})
+
+test('the README and skill document the v0.2 features', () => {
+  for (const word of ['ECOCREW_QA_HOME', '--profile web', 'ecocrew-qa needs', 'ecocrew-qa bug', '--env', '--approve', '--file', 'NEEDS HUMAN', '--tag', 'coverage.md']) assert.ok(readme.includes(word), `README does not mention "${word}"`)
+  for (const word of ['NEEDS HUMAN', 'ecocrew-qa bug', 'ecocrew-qa needs', '--approve', 'never sends anything to Google']) assert.ok(skill.includes(word), `SKILL.md does not mention "${word}"`)
+})
+
+test('plugin.json uses only fields the installed Antigravity plugins use, and starts with the same schema line', () => {
+  const m = JSON.parse(readFileSync(new URL('../plugin.json', import.meta.url), 'utf8'))
+  const allowed = ['$schema', 'name', 'displayName', 'description', 'version', 'logo', 'suggestedPrompts', 'category', 'keywords', 'author', 'homepage', 'repository', 'license']
+  assert.deepEqual(Object.keys(m).filter((k) => !allowed.includes(k)), [])
+  assert.equal(m.name, 'ecocrew-qa')
+  assert.ok(m.suggestedPrompts.length >= 2)
 })

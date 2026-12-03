@@ -1,14 +1,22 @@
 #!/usr/bin/env node
 import { existsSync } from 'node:fs'
 import { collectNetwork } from '../src/netrecorder.mjs'
-import { loadConfig } from '../src/config.mjs'
+import { loadConfig, chooseProfile, personaNames, validateConfig } from '../src/config.mjs'
+import { resolveHome } from '../src/home.mjs'
+import { resolveApiBase } from '../src/apiguard.mjs'
+import { partitionByPersonas } from '../src/chains/personas.mjs'
+import { checkRequirements } from '../src/needs.mjs'
+import { buildInventory } from '../src/registry/inventory.mjs'
+import { readSidebar } from '../src/admin/roles.mjs'
+import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs'
+import { buildBugRows, toCsv, parseCsv } from '../src/bug-report.mjs'
 import { realExec } from '../src/adb.mjs'
 import { doctor } from '../src/doctor.mjs'
 import { openRuntime } from '../src/runtime.mjs'
 import { runPreflight } from '../src/preflight.mjs'
-import { runInterview, saveConfig } from '../src/interview.mjs'
+import { runInterview, runWebInterview, saveConfig } from '../src/interview.mjs'
 import { createInterface } from 'node:readline/promises'
-import { join } from 'node:path'
+import { join, dirname } from 'node:path'
 import { createRunState, loadState } from '../src/state.mjs'
 import { executeSteps, firstUnfinished } from '../src/orchestrator.mjs'
 import { b2cSteps } from '../src/steps/b2c.mjs'
@@ -23,11 +31,14 @@ import { VOCABULARY } from '../src/chains/vocabulary.mjs'
 import { parseChainsArgs, selectChains, formatModuleMap, formatChainList } from '../src/chains/cli.mjs'
 import { fileURLToPath } from 'node:url'
 import { makeConfirm } from '../src/confirm.mjs'
+import { createGates, parseGateArgs } from '../src/human-gate.mjs'
 
-const CONFIG_PATH = process.env.ECOCREW_QA_CONFIG || 'ecocrew.qa.config.json'
+const home = resolveHome()
+const CONFIG_PATH = home.configPath()
+const RUNS = home.runsDir()
 
 function loadEnvFile() {
-  if (existsSync('.env')) process.loadEnvFile('.env')
+  for (const f of [home.envPath(), '.env']) if (existsSync(f)) { process.loadEnvFile(f); return }
 }
 
 async function main(argv) {
@@ -41,7 +52,9 @@ async function main(argv) {
     const rl = createInterface({ input: process.stdin, output: process.stdout })
     const ask = (question, def) => rl.question(`${question}${def !== '' ? ` [${def}]` : ''}: `)
     try {
-      const answered = await runInterview({ ask, existing: existsSync(CONFIG_PATH) ? config : null, yes })
+      const existingConfig = existsSync(CONFIG_PATH) ? config : null
+      const answered = argv.includes('--profile') && argv[argv.indexOf('--profile') + 1] === 'web' ? await runWebInterview({ ask, existing: existingConfig }) : await runInterview({ ask, existing: existingConfig, yes })
+      mkdirSync(dirname(CONFIG_PATH), { recursive: true })
       saveConfig(CONFIG_PATH, answered)
       console.log(`Saved ${CONFIG_PATH}. Passwords are never saved here: put them in your .env (see .env.example).`)
       return 0
@@ -57,14 +70,14 @@ async function main(argv) {
     const state = createRunState(config)
     let resumeFrom
     if (resumeId) {
-      const previous = loadState(join('runs', resumeId, 'run_state.json'))
+      const previous = loadState(join(RUNS, resumeId, 'run_state.json'))
       state.values = { ...previous.values }
       resumeFrom = firstUnfinished(b2cSteps.map((s) => s.id), previous.steps)
       console.log(`Resuming ${resumeId} from step: ${resumeFrom ?? '(nothing left to run)'}`)
     }
-    const runDir = join('runs', state.runId)
+    const runDir = join(RUNS, state.runId)
     const secrets = Object.entries(process.env).filter(([k]) => /^ECOCREW_.*(PASSWORD|OTP)$/.test(k)).map(([, v]) => v).filter(Boolean)
-    const rt = await openRuntime({ config, env: process.env })
+    const rt = await openRuntime({ config, env: process.env, sessionsDir: home.sessionsDir() })
     const rl = createInterface({ input: process.stdin, output: process.stdout })
     const confirm = makeConfirm({ rl, yes })
     try {
@@ -80,9 +93,11 @@ async function main(argv) {
   if (cmd === 'chains') {
     let args
     let chains
+    let allChains
     try {
       args = parseChainsArgs(argv)
       chains = loadChains(fileURLToPath(new URL('../chains/', import.meta.url)), VOCABULARY)
+      allChains = chains
       if (args.action === 'map') { console.log(formatModuleMap(chains)); return 0 }
       if (args.resume) throw new Error('--resume is not supported for chains yet: run the chain again')
       const picked = args.action === 'run-all' ? selectForRunAll(chains, args) : selectChains(chains, args)
@@ -93,16 +108,51 @@ async function main(argv) {
       console.error(err.message)
       return 2
     }
-    try { assertDataChangesAllowed(config, { changesData: chains.some((c) => c.needs?.mutates), allowProduction }) } catch (err) { console.error(err.message); return 2 }
-    const state = createRunState(config)
-    const runDir = join('runs', state.runId)
-    const secrets = Object.entries(process.env).filter(([k]) => /^ECOCREW_.*(PASSWORD|OTP)$/.test(k)).map(([, v]) => v).filter(Boolean)
+    const changesData = chains.some((c) => c.needs?.mutates)
+    try { assertDataChangesAllowed(config, { changesData, allowProduction }) } catch (err) { console.error(err.message); return 2 }
     const needPhone = chains.some((c) => c.needs?.phone?.length)
-    const rt = await openRuntime({ config, env: process.env, needPhone })
+    let profile
+    try { profile = chooseProfile({ argv, needsPhone: needPhone }) } catch (err) { console.error(err.message); return 2 }
+    if (profile === 'web') {
+      const problems = validateConfig(config, process.env, { profile })
+      if (problems.length) { console.error(`Cannot start (web profile):\n${problems.map((p) => `  - ${p}`).join('\n')}`); return 2 }
+    }
+    const { run: personaOk, skipped: personaSkipped } = partitionByPersonas(chains, personaNames(config))
+    const gate = checkRequirements({ chains: personaOk, config, env: process.env })
+    const blocked = gate.filter((g) => g.status !== 'ready').map((g) => ({ id: g.id, reason: `missing ${g.missing.map((m) => m.what).join(', ')}` }))
+    const runnable = personaOk.filter((c) => !blocked.some((b) => b.id === c.id))
+    const skipped = [...personaSkipped, ...blocked]
+    for (const g of gate) for (const a of g.ask) console.log(`ask ${g.id}: ${a.what} is not set. ${a.fix}`)
+    if (!runnable.length) { console.error(`Nothing can run with the configured logins:\n${skipped.map((x) => `  - ${x.id}: ${x.reason}`).join('\n')}`); return 2 }
+    for (const x of skipped) console.log(`skip ${x.id}: ${x.reason}`)
+    chains = runnable
+    const state = createRunState(config)
+    state.skippedChains = skipped
+    state.profile = profile
+    const runDir = join(RUNS, state.runId)
+    const secrets = Object.entries(process.env).filter(([k]) => /^ECOCREW_.*(PASSWORD|OTP)$/.test(k)).map(([, v]) => v).filter(Boolean)
+    const rt = await openRuntime({ config, env: process.env, needPhone: chains.some((c) => c.needs?.phone?.length), sessionsDir: home.sessionsDir() })
     const rl = createInterface({ input: process.stdin, output: process.stdout })
     try {
-      const ctx = { config, state, sessions: rt.sessions, maestro: rt.maestro, exec: rt.exec, env: process.env, secrets, runDir, confirm: makeConfirm({ rl, yes: args.yes }), log: console.log }
-      state.chainsRun = chains.map((c) => c.id)
+      const ctx = { config, state, sessions: rt.sessions, maestro: rt.maestro, exec: rt.exec, env: process.env, secrets, runDir, gates: createGates(parseGateArgs(argv)), confirm: makeConfirm({ rl, yes: args.yes }), log: console.log }
+      // detection needs a few API calls: give the dashboard a moment to make them
+      if (!config.env.apiBase) await Promise.all(Object.values(rt.sessions).map((x) => x.page.waitForTimeout(4000)))
+      try {
+        const api = resolveApiBase({ config, sessions: rt.sessions, changesData, allowProduction })
+        state.apiBase = { value: api.apiBase, source: api.source }
+        if (api.warning) (state.notes ??= []).push(api.warning)
+        console.log(`API base: ${api.apiBase || '(unknown)'} (${api.source})`)
+      } catch (err) { console.error(err.message); return 2 }
+      try {
+        const sidebars = {}
+        for (const [persona, session] of Object.entries(rt.sessions)) {
+          try { await session.goto('/dashboard'); sidebars[persona] = await readSidebar(session) } catch { sidebars[persona] = null }
+        }
+        const routes = JSON.parse(readFileSync(fileURLToPath(new URL('../data/routes.json', import.meta.url)), 'utf8')).routes
+        state.inventory = buildInventory({ sidebars, routes })
+      } catch { /* the inventory is context only */ }
+      state.chainMeta = [...chains, ...skipped.map((x) => allChains.find((c) => c.id === x.id)).filter(Boolean)].map((c) => ({ id: c.id, connects: c.connects, tags: c.tags ?? [], needs: { personas: c.needs.personas } }))
+      state.chainsRun = [...chains.map((c) => c.id), ...skipped.map((x) => x.id)]
       if (args.action === 'run-all') console.log(`Running ${chains.length} chains: ${chains.map((c) => c.id).join(', ')}`)
       await runChains(ctx, chains, VOCABULARY)
       return finishRun({ state, runDir, config, rt, secrets })
@@ -111,22 +161,48 @@ async function main(argv) {
       await rt.close()
     }
   }
+  if (cmd === 'needs') {
+    let chains
+    try {
+      const args = parseChainsArgs(['chains', 'list', ...argv.slice(1)])
+      chains = selectChains(loadChains(fileURLToPath(new URL('../chains/', import.meta.url)), VOCABULARY), args)
+    } catch (err) { console.error(err.message); return 2 }
+    for (const g of checkRequirements({ chains, config, env: process.env })) {
+      console.log(`${g.status.padEnd(7)} ${g.id}${g.mutates ? ' (changes data)' : ''}`)
+      for (const m of g.missing) console.log(`          missing ${m.what}: ${m.fix}`)
+      for (const a of g.ask) console.log(`          ask a person: ${a.what}: ${a.fix}`)
+    }
+    return 0
+  }
+  if (cmd === 'bug') {
+    const flag = (f) => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : null)
+    const runId = flag('--from') ?? (existsSync(RUNS) ? readdirSync(RUNS).filter((n) => n.startsWith('run-')).sort().at(-1) : null)
+    if (!runId || !existsSync(join(RUNS, runId, 'run_state.json'))) { console.error('No finished run found. Run a chain first, or pass --from <runId>.'); return 2 }
+    const existingFile = flag('--existing')
+    if (existingFile && !existsSync(existingFile)) { console.error(`No file ${existingFile}`); return 2 }
+    const secrets = Object.entries(process.env).filter(([k]) => /^ECOCREW_.*(PASSWORD|OTP)$/.test(k)).map(([, v]) => v).filter(Boolean)
+    const rows = buildBugRows({ state: loadState(join(RUNS, runId, 'run_state.json')), existing: existingFile ? parseCsv(readFileSync(existingFile, 'utf8')) : [], includeKnown: argv.includes('--include-known'), secrets })
+    const out = join(RUNS, runId, 'bugs.csv')
+    writeFileSync(out, toCsv(rows))
+    console.log(`${rows.length} bug row(s) written to ${out}. Nothing was sent anywhere: show the rows to the tester and ask before adding them to a spreadsheet.`)
+    return 0
+  }
   if (cmd === 'scrub-runs') {
     const secrets = Object.entries(process.env).filter(([k]) => /^ECOCREW_.*(PASSWORD|OTP)$/.test(k)).map(([, v]) => v).filter(Boolean)
     if (!secrets.length) { console.error('No ECOCREW_*_PASSWORD or *_OTP values are set, so there is nothing to look for (load your .env first)'); return 2 }
-    const r = scrubDirectory('runs', secrets)
-    console.log(`Removed your passwords and codes from ${r.changed} file(s) under runs/. New runs are scrubbed automatically.`)
+    const r = scrubDirectory(RUNS, secrets)
+    console.log(`Removed your passwords and codes from ${r.changed} file(s) under the runs folder. New runs are scrubbed automatically.`)
     return 0
   }
   if (cmd === 'feedback') {
     const runId = argv[1]
     if (!runId) { console.error('Usage: ecocrew-qa feedback <runId>  (put your agent_feedback.json in runs/<runId>/ first)'); return 2 }
-    const runDir = join('runs', runId)
+    const runDir = join(RUNS, runId)
     if (!existsSync(runDir)) { console.error(`No run folder ${runDir}`); return 2 }
     const secrets = Object.entries(process.env).filter(([k]) => /^ECOCREW_.*(PASSWORD|OTP)$/.test(k)).map(([, v]) => v).filter(Boolean)
     const failed = loadState(join(runDir, 'run_state.json')).steps.some((s) => s.status === 'fail')
     try {
-      const out = join('feedback-bundles', runId)
+      const out = join(home.feedbackDir(), runId)
       const res = bundleFeedback({ runDir, outDir: out, secrets, failed })
       console.log(`Bundle written to ${out}: ${res.files.join(', ')}. Send that folder to the maintainers.`)
       return 0
@@ -136,7 +212,9 @@ async function main(argv) {
     }
   }
   if (cmd === 'doctor') {
-    const checks = await doctor({ exec: realExec, config, env: process.env })
+    let profile
+    try { profile = chooseProfile({ argv, needsPhone: false }); if (!argv.includes('--profile')) profile = 'full' } catch (err) { console.error(err.message); return 2 }
+    const checks = await doctor({ exec: realExec, config, env: process.env, profile })
     for (const c of checks) {
       console.log(`${c.ok ? '✓' : '✗'} ${c.id}: ${c.message}${c.fix ? `\n    fix: ${c.fix}` : ''}`)
     }
@@ -166,7 +244,7 @@ async function main(argv) {
       await rt.close()
     }
   }
-  console.error('Usage: ecocrew-qa init [--yes] | doctor | preflight | run b2c [--yes] [--resume <runId>] | chains list|map|run ... | feedback <runId> | scrub-runs')
+  console.error('Usage: ecocrew-qa init [--yes] [--profile web] | doctor [--profile web|full] | preflight | run b2c [--yes] [--resume <runId>] | chains list|map|run ... | needs [--module <m>|--tag <t>|--id <chain>] | bug [--from <runId>] [--existing <csv>] [--include-known] | feedback <runId> | scrub-runs')
   return 2
 }
 

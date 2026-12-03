@@ -5,12 +5,25 @@ const MAESTRO_VERSION = '2.13.0'
 const ok = (id, message) => ({ id, ok: true, message, fix: null })
 const bad = (id, message, fix = null) => ({ id, ok: false, message, fix })
 
-/** Environment checks in a fixed order. `exec` runs external commands so tests can fake them. */
-export async function doctor({ exec, config, env = process.env }) {
+/** Environment checks in a fixed order. `exec` runs external commands so tests can fake them; `fetchFn` reaches the admin URL. */
+export async function doctor({ exec, config, env = process.env, profile = 'full', fetchFn = globalThis.fetch }) {
   const checks = []
 
   const major = Number(process.versions.node.split('.')[0])
   checks.push(major >= 24 ? ok('node', `Node ${process.versions.node}`) : bad('node', `Node ${process.versions.node} is too old`, 'Install Node 24 or newer'))
+
+  if (profile === 'web') {
+    const url = config.env?.adminUrl
+    try {
+      const res = await fetchFn(url, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(15000) })
+      checks.push(res.ok || res.status < 500 ? ok('admin-url', `${url} answers (HTTP ${res.status})`) : bad('admin-url', `${url} answered HTTP ${res.status}`, 'Check the deployment, or pass another --url'))
+    } catch (err) {
+      checks.push(bad('admin-url', `${url} is not reachable (${err.message})`, 'Check the address, your network, or pass --url <adminUrl>'))
+    }
+    const webProblems = validateConfig(config, env, { profile: 'web' })
+    checks.push(webProblems.length === 0 ? ok('secrets', 'Web Admin passwords are set') : bad('secrets', webProblems.join('; '), 'Put the missing values in your .env file'))
+    return checks
+  }
 
   const adbV = await exec('adb', ['version'])
   checks.push(adbV.code === 0 ? ok('adb', 'adb found') : bad('adb', 'adb not found', 'Install Android platform-tools and put adb on your PATH'))

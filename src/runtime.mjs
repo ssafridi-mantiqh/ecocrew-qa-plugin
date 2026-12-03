@@ -2,6 +2,7 @@
 import { realExec, listDevices } from './adb.mjs'
 import { readHierarchy } from './maestro.mjs'
 import { openSession } from './admin/session.mjs'
+import { personaNames } from './config.mjs'
 
 /** The device to use: the configured serial, or the only ready device; otherwise an explanatory error. */
 export function pickSerial(devices, wanted) {
@@ -22,13 +23,12 @@ export function browserLaunchOptions(config) {
 }
 
 /** Starts Chrome via Playwright, signs in each persona, and finds the phone. Call close() when finished. */
-export async function openRuntime({ config, env = process.env, needPhone = true, exec = realExec }) {
+export async function openRuntime({ config, env = process.env, needPhone = true, exec = realExec, sessionsDir = null, personas = null }) {
   const { chromium } = await import('playwright-core')
   const browser = await chromium.launch(browserLaunchOptions(config))
   const sessions = {}
   try {
-    sessions.superAdmin = await openSession({ persona: 'superAdmin', config, env, browser })
-    if (config.personas.subAdmin) sessions.subAdmin = await openSession({ persona: 'subAdmin', config, env, browser })
+    for (const persona of personas ?? personaNames(config)) sessions[persona] = await openSession({ persona, config, env, browser, sessionsDir })
   } catch (err) {
     await browser.close()
     throw err
