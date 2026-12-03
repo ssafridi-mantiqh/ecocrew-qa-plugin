@@ -13,6 +13,9 @@ Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocr
 | `franchise-cannot-read-other-cities` | A franchise sub-admin cannot read another city's data by sending its warehouse ids | roles, orders, groups, warehouses, cities | read-only, as superAdmin + subAdmin, KNOWN ISSUE |
 | `serviceability-served-pincodes` | The served pincode list is well formed and includes the QA customer's pincode | groups, user-app | read-only, as superAdmin |
 | `serviceability-user-app-matches-map` | The User App accepts an address inside a group area and refuses one outside every group ("AREA NOT SERVICEABLE"); needs `serviceability.inside/outside` in the config | groups, user-app | phone (customer), as superAdmin |
+| `ecostore-orders-tabs-consistent` | Eco store orders tabs hold only their own status, match the API's rows and total, share no order, and the pager covers the total; skipped when every tab is empty | orders | read-only, as superAdmin |
+| `ecostore-order-details-match-list` | The first two orders of each Eco store tab open a details page matching the list row (customer, mobile, product, quantity, executive, status, progress bar, cancellation reason) | orders | read-only, as superAdmin |
+| `ecostore-cancel-reasons-valid` | Cancel eco store Admin and User reasons exist, have no blank, deleted or duplicate entry, and the table matches the API | orders | read-only, as superAdmin |
 | `generic-a11y-basics` | Inputs are labelled and Tab moves through the page | dashboard | read-only, as superAdmin |
 | `generic-api-failure-handled` | Pages cope when the API fails | dashboard | read-only, as superAdmin |
 | `generic-dashboard-exports` | Dashboard exports download and match what the page shows | dashboard, orders | read-only, as superAdmin |
