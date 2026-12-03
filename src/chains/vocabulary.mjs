@@ -10,6 +10,7 @@ import { checkListBasics } from './listcheck.mjs'
 import { rbacRouteSweep, filterPathsByRole } from './rbac.mjs'
 import { readFileSync } from 'node:fs'
 import { createGates } from '../human-gate.mjs'
+import { checkDashboardExports } from '../admin/exportcheck.mjs'
 import { checkRefreshSafe, checkApiFailureHandled, checkSessionExpiry, checkSearchProbes, checkListFilters } from '../admin/scenarios.mjs'
 import { submitEmptyExecutiveForm, fillExecutiveForm, makeExecutiveData, writeTinyPng, findExecutive, blockExecutive } from '../admin/executive.mjs'
 import { captureScopedUrls, probeCrossCity } from './isolation.mjs'
@@ -144,6 +145,15 @@ export const VOCABULARY = {
     const st = session.filterStats
     ctx.log?.(`Filter checks: ${st.filters} filters on ${st.pages} pages, ${st.applied} applied`)
     for (const t of st.trail) ctx.log?.(`  applied ${t}`)
+    for (const k of st.skipped) ctx.log?.(`  skipped ${k}`)
+    return problems
+  },
+  /** Clicks every Export button on the dashboard, saves the files in the run folder, and returns the problems (no file, no table, a Total that does not add up, a total that differs from the screen). Read-only. */
+  'check-dashboard-exports': async (ctx, args, { session }) => {
+    const problems = await checkDashboardExports(session, { outDir: join(ctx.runDir, 'exports'), max: args.max ?? 20 })
+    const st = session.exportStats
+    ctx.log?.(`Export checks: ${st.exported.length} files downloaded, ${st.skipped.length} skipped`)
+    for (const t of st.exported) ctx.log?.(`  exported ${t}`)
     for (const k of st.skipped) ctx.log?.(`  skipped ${k}`)
     return problems
   },
