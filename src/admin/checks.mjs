@@ -149,14 +149,22 @@ export async function readPickupCode(s, ids, opts = {}) {
 /** In-house kg and value per category from the warehouse's Stock Summary. */
 export async function readStock(s, warehouseId, opts = {}) {
   await withReauth(s, () => s.goto(`/warhouse-and-manager/warhouse-details/${warehouseId}`))
+  // A warehouse that has never received stock shows the heading and total but no rows: after the page has stayed that way for a few reads it is empty
+  // (a table still loading looks the same for a moment, so one empty read is not enough).
+  let emptyReads = 0
   const raw = await pollUntil(
-    () => s.page.evaluate(() => {
-      const rows = [...document.querySelectorAll('main tbody tr')]
-        .map((r) => [...r.querySelectorAll('td')].map((td) => td.innerText.replace(/\s+/g, ' ').trim()))
-        .filter((c) => c.length > 3 && /\d/.test(c.join('')) && /[A-Za-z]/.test(c.join('')))
-      const total = (document.querySelector('main').innerText.match(/Total stock summary\s*₹\s*([\d,.]+)/) || [])[1]
-      return rows.length && total ? { total, rows } : null
-    }),
+    async () => {
+      const seen = await s.page.evaluate(() => {
+        const rows = [...document.querySelectorAll('main tbody tr')]
+          .map((r) => [...r.querySelectorAll('td')].map((td) => td.innerText.replace(/\s+/g, ' ').trim()))
+          .filter((c) => c.length > 3 && /\d/.test(c.join('')) && /[A-Za-z]/.test(c.join('')))
+        const text = document.querySelector('main')?.innerText ?? ''
+        return { rows, heading: /Total stock summary/i.test(text), total: (text.match(/Total stock summary\s*₹\s*([\d,.]+)/) || [])[1] }
+      })
+      if (seen.rows.length && seen.total) return { total: seen.total, rows: seen.rows }
+      emptyReads = seen.heading && !seen.rows.length ? emptyReads + 1 : 0
+      return emptyReads >= 4 ? { total: seen.total ?? '0', rows: [] } : null
+    },
     { ...POLL, ...opts, what: 'the warehouse stock summary' }
   )
   return parseStock(raw)

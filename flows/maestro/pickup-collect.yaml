@@ -15,8 +15,10 @@ appId: com.ecocrew.pickup.sit
       - hideKeyboard
       - tapOn: "Sign in"
 - assertVisible: "Complete Pickup"
+# centred, so the item is not half hidden behind the Continue bar (a tap on the covered label opens nothing)
 - scrollUntilVisible:
     element: ${MATERIAL}
+    centerElement: true
 - tapOn: ${MATERIAL}
 - inputText: ${WEIGHT_KG}
 - tapOn: "Add Material"
