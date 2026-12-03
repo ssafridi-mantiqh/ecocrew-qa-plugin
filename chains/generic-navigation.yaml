@@ -1,0 +1,20 @@
+# Opens each page the role can see and checks it has a title and that the sidebar highlights the page being shown, then checks the
+# browser's Back and Forward buttons return to the right pages. Read-only for the server.
+id: generic-navigation
+title: Titles, sidebar highlight and Back/Forward work
+connects: [dashboard]
+tags: [generic, navigation]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-navigation
+    args:
+      paths: "{{visiblePaths}}"
+      limit: 30
+      pairs: 4
+    save: problems
+  - expect: empty
+    left: problems
+    explain: A page has no title, highlights the wrong sidebar item, or breaks the Back/Forward buttons

@@ -242,3 +242,110 @@ export async function checkListFilters(s, paths, { maxFilters = 4 } = {}) {
   s.filterStats = stats
   return problems
 }
+
+/** Every sidebar label whose route is `path` (several labels can share one route). */
+export const labelsForPath = (path, routes) => Object.entries(routes).filter(([, p]) => p === path).map(([label]) => label)
+
+/** A page needs a title. */
+export function judgeTitle({ path, title }) {
+  return String(title).trim() ? [] : [`${path}: the page has no title`]
+}
+
+/** The sidebar item that is lit up must be the page being shown. A route the sidebar does not list cannot be judged. */
+export function judgeSidebarHighlight({ path, activeLabels, expectedLabels }) {
+  if (!expectedLabels.length) return []
+  if (!activeLabels.length) return [`${path}: no sidebar item is highlighted (expected ${expectedLabels.join(' or ')})`]
+  return activeLabels.some((l) => expectedLabels.includes(l)) ? [] : [`${path}: the sidebar highlights "${activeLabels.join(', ')}" but this is ${expectedLabels.join(' or ')}`]
+}
+
+/** After opening `from` then `to`: Back must return to `from`, Forward to `to`, and the app must still be on screen each time. */
+export function judgeHistory({ from, to, backPath, backShell, forwardPath, forwardShell }) {
+  const out = []
+  if (backPath !== from) out.push(`Back from ${to} went to ${backPath}, not ${from}`)
+  else if (!backShell) out.push(`${from}: blank after Back`)
+  if (forwardPath !== to) out.push(`Forward went to ${forwardPath}, not ${to}`)
+  else if (!forwardShell) out.push(`${to}: blank after Forward`)
+  return out
+}
+
+const ACTIVE_ITEMS = () => [...document.querySelectorAll('li.ec-sider-item-selected')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()).filter(Boolean)
+
+/** Title and sidebar highlight on each page, then Back/Forward across the first few neighbouring pairs. Read-only. */
+export async function checkNavigation(s, paths, routes, { pairs = 4 } = {}) {
+  const problems = []
+  for (const path of paths) {
+    try {
+      await s.goto(path)
+      await s.page.waitForSelector(SHELL, { timeout: 30000 }).catch(() => {})
+      await s.page.waitForTimeout(1200)
+      problems.push(...judgeTitle({ path, title: await s.page.title() }))
+      problems.push(...judgeSidebarHighlight({ path, activeLabels: await s.page.evaluate(ACTIVE_ITEMS), expectedLabels: labelsForPath(path, routes) }))
+    } catch (err) {
+      problems.push(`${path}: ${err.code === 'AUTH' ? 'signed out' : `did not load (${clip(err.message)})`}`)
+    }
+  }
+  const shell = async () => (await s.page.locator(SHELL).count()) > 0 && String(await s.page.evaluate(PAGE_TEXT)).trim().length >= 10
+  for (let i = 0; i + 1 < paths.length && i < pairs; i++) {
+    const [from, to] = [paths[i], paths[i + 1]]
+    try {
+      await s.goto(from)
+      await s.goto(to)
+      await s.page.goBack()
+      await s.page.waitForTimeout(2000)
+      const backPath = new URL(s.page.url()).pathname
+      const backShell = await shell()
+      await s.page.goForward()
+      await s.page.waitForTimeout(2000)
+      problems.push(...judgeHistory({ from, to, backPath, backShell, forwardPath: new URL(s.page.url()).pathname, forwardShell: await shell() }))
+    } catch (err) {
+      problems.push(`Back/Forward between ${from} and ${to}: ${clip(err.message)}`)
+    }
+  }
+  return problems
+}
+
+/** One problem per page listing the inputs a screen reader could not name. */
+export function judgeLabels({ path, unlabelled }) {
+  if (!unlabelled.length) return []
+  const n = unlabelled.length
+  return [`${path}: ${n} input${n === 1 ? ' has' : 's have'} no label, placeholder or aria-label: ${unlabelled.slice(0, 5).join('; ')}`]
+}
+
+/** Pressing Tab must move focus through the page's controls (a few are enough: it is a smoke check, not a full audit). */
+export function judgeKeyboard({ path, controls, reached }) {
+  const need = Math.min(controls, 3)
+  return reached >= need ? [] : [`${path}: pressing Tab reached ${reached} of ${controls} controls`]
+}
+
+function UNLABELLED_INPUTS() {
+  const visible = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' }
+  const named = (e) => e.getAttribute('aria-label') || e.getAttribute('aria-labelledby') || e.getAttribute('placeholder') || e.getAttribute('title') || (e.id && document.querySelector(`label[for="${CSS.escape(e.id)}"]`)) || e.closest('label') || e.closest('.ant-select, .ant-picker')?.getAttribute('aria-label')
+  return [...document.querySelectorAll('main input, main textarea, main select')]
+    .filter((e) => !['hidden', 'checkbox', 'radio', 'file'].includes(e.type) && !e.className.includes?.('ant-select-selection-search-input') && !e.closest('.ant-select, .ant-picker, .ant-pagination') && visible(e) && !named(e))
+    .map((e) => `${e.tagName.toLowerCase()}${e.type ? `[type=${e.type}]` : ''} near "${(e.closest('.ant-form-item, div')?.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 25)}"`)
+}
+
+/** On each page: inputs without a name, and whether Tab moves through the controls. Read-only. */
+export async function checkA11yBasics(s, paths) {
+  const problems = []
+  for (const path of paths) {
+    try {
+      await s.goto(path)
+      await s.page.waitForSelector(SHELL, { timeout: 30000 }).catch(() => {})
+      await s.page.waitForTimeout(1500)
+      problems.push(...judgeLabels({ path, unlabelled: await s.page.evaluate(UNLABELLED_INPUTS) }))
+      const controls = await s.page.locator('main button:visible, main a[href]:visible, main input:visible, main select:visible').count()
+      const seen = new Set()
+      await s.page.evaluate(() => document.activeElement?.blur?.())
+      for (let i = 0; i < 8; i++) {
+        await s.page.keyboard.press('Tab')
+        seen.add(await s.page.evaluate(() => { const a = document.activeElement; return a && a !== document.body ? `${a.tagName}|${a.id}|${(a.innerText || a.getAttribute('aria-label') || a.name || '').slice(0, 20)}|${a.getBoundingClientRect().top | 0}` : '' }))
+      }
+      seen.delete('')
+      problems.push(...judgeKeyboard({ path, controls, reached: seen.size }))
+    } catch (err) {
+      problems.push(`${path}: ${err.code === 'AUTH' ? 'signed out' : `did not load (${clip(err.message)})`}`)
+    }
+  }
+  return problems
+}
