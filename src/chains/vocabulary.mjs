@@ -23,6 +23,7 @@ import { NotApplicable, stockIsEmpty } from '../not-applicable.mjs'
 import { runMaestroFlow } from '../maestro.mjs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
+import { checkServedPincodes } from '../admin/serviceability.mjs'
 import { cancelCustomerOrders } from '../admin/ordercancel.mjs'
 import { readRoleModules, readSidebar, probeUrl, expectedSidebar, setRoleModule } from '../admin/roles.mjs'
 
@@ -154,6 +155,7 @@ export const VOCABULARY = {
   /** Opens each of args.paths and checks its title and highlighted sidebar item, then Back/Forward across the first pairs. Read-only. */
   'check-navigation': async (ctx, args, { session }) => checkNavigation(session, args.paths.slice(0, args.limit ?? 30), JSON.parse(readFileSync(fileURLToPath(new URL('../../data/routes.json', import.meta.url)), 'utf8')).routes, { pairs: args.pairs ?? 4 }),
   /** Checks each of args.paths for inputs with no label/placeholder/aria-label and that Tab moves through the controls. Read-only. */
+  'check-served-pincodes': async (ctx, args, { session }) => checkServedPincodes(session, { pincode: ctx.config.customer?.pincode ?? null }),
   'check-a11y-basics': async (ctx, args, { session }) => checkA11yBasics(session, args.paths.slice(0, args.limit ?? 30)),
   /** Searches each list page with awkward terms (no match, case, spaces, long, special characters) and returns the problems. */
   'check-search-probes': async (ctx, args, { session }) => checkSearchProbes(session, args.paths.slice(0, args.limit ?? 25)),

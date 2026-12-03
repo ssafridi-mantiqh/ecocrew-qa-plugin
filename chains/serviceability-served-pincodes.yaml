@@ -1,0 +1,17 @@
+# Pincodes available map (the list the User App serviceability follows): every pincode is 6 digits, listed once and drawable on the map, and
+# the QA customer's pincode (customer.pincode in your config, optional) is served. Read-only. The polygon inside/outside/hole test against
+# the User App address picker is not covered here: it needs the phone and exact coordinates.
+id: serviceability-served-pincodes
+title: The served pincode list is well formed and includes the QA customer's pincode
+connects: [groups, user-app]
+tags: [serviceability]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-served-pincodes
+    save: problems
+  - expect: empty
+    left: problems
+    explain: The served pincode list has a malformed or duplicate entry, or the QA customer's pincode is not served

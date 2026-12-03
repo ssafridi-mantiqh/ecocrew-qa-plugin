@@ -3,6 +3,8 @@
 # Ends on the "Complete Pickup" screen; pickup-collect.yaml continues from there WITHOUT relaunching.
 appId: com.ecocrew.pickup.sit
 ---
+# If the phone's Settings app is left on a stale screen (battery, notification history), the app's "Let app always run in background?" dialog is drawn over it and
+# denying the dialog reveals that screen instead of the app: run `adb shell am force-stop com.android.settings` before a run if the phone was used by hand.
 - launchApp:
     clearState: true
     permissions:

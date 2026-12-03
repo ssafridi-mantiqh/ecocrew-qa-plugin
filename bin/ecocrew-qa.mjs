@@ -212,7 +212,8 @@ async function main(argv) {
     const have = {
       executive: Boolean(process.env.ECOCREW_EXECUTIVE_PASSWORD && config.executive?.mobile),
       manager: Boolean(process.env.ECOCREW_MANAGER_PASSWORD && config.manager?.mobile),
-      subAdmin: Boolean(process.env.ECOCREW_SUBADMIN_PASSWORD && config.personas?.subAdmin?.email)
+      // --no-admin: skip the franchise admin (the UI cannot give it a warehouse, so it sees nothing)
+      subAdmin: argv.includes('--no-admin') || Boolean(process.env.ECOCREW_SUBADMIN_PASSWORD && config.personas?.subAdmin?.email)
     }
     const plan = planBootstrap(have)
     if (!plan.length) { console.log('Nothing to create: an executive, a manager and a franchise admin are already configured.'); return 0 }
@@ -326,7 +327,7 @@ async function main(argv) {
       await rt.close()
     }
   }
-  console.error('Usage: ecocrew-qa init [--yes] [--profile web] | doctor [--profile web|full] | preflight | run b2c [--yes] [--resume <runId>] | chains list|map|run ... | diagnose --order <id>|--phone <mobile> [--all-cities] | screen | discover | bootstrap [--warehouse <name>] [--admin-role <role>] [--yes] | needs [--module <m>|--tag <t>|--id <chain>] | bug [--from <runId>] [--existing <csv>] [--include-known] | feedback <runId> | scrub-runs')
+  console.error('Usage: ecocrew-qa init [--yes] [--profile web] | doctor [--profile web|full] | preflight | run b2c [--yes] [--resume <runId>] | chains list|map|run ... | diagnose --order <id>|--phone <mobile> [--all-cities] | screen | discover | bootstrap [--warehouse <name>] [--admin-role <role>] [--no-admin] [--yes] | needs [--module <m>|--tag <t>|--id <chain>] | bug [--from <runId>] [--existing <csv>] [--include-known] | feedback <runId> | scrub-runs')
   return 2
 }
 
