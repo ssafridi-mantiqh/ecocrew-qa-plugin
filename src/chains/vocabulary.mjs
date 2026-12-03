@@ -10,7 +10,7 @@ import { checkListBasics } from './listcheck.mjs'
 import { rbacRouteSweep, filterPathsByRole } from './rbac.mjs'
 import { readFileSync } from 'node:fs'
 import { createGates } from '../human-gate.mjs'
-import { checkRefreshSafe, checkApiFailureHandled, checkSessionExpiry, checkSearchProbes } from '../admin/scenarios.mjs'
+import { checkRefreshSafe, checkApiFailureHandled, checkSessionExpiry, checkSearchProbes, checkListFilters } from '../admin/scenarios.mjs'
 import { submitEmptyExecutiveForm, fillExecutiveForm, makeExecutiveData, writeTinyPng, findExecutive, blockExecutive } from '../admin/executive.mjs'
 import { captureScopedUrls, probeCrossCity } from './isolation.mjs'
 import { readDashboardTotals } from '../admin/dashboard.mjs'
@@ -138,6 +138,15 @@ export const VOCABULARY = {
   'check-api-failure-handled': async (ctx, args, { session }) => checkApiFailureHandled(session, args.paths.slice(0, args.limit ?? 10), ctx.state.apiBase?.value || ctx.config.env.apiBase),
   /** Clears this browser's cookies and checks each page sends the person to sign-in; signs in again after. */
   'check-session-expiry': async (ctx, args, { session }) => checkSessionExpiry(session, args.paths.slice(0, args.limit ?? 3)),
+  /** Applies the first option of each filter on each list page and returns the problems (page breaks, more rows than before, choice not shown). Read-only. */
+  'check-list-filters': async (ctx, args, { session }) => {
+    const problems = await checkListFilters(session, args.paths.slice(0, args.limit ?? 12), { maxFilters: args.maxFilters ?? 4 })
+    const st = session.filterStats
+    ctx.log?.(`Filter checks: ${st.filters} filters on ${st.pages} pages, ${st.applied} applied`)
+    for (const t of st.trail) ctx.log?.(`  applied ${t}`)
+    for (const k of st.skipped) ctx.log?.(`  skipped ${k}`)
+    return problems
+  },
   /** Pure: the list given in args.items (an expected value to compare against). */
   list: async (ctx, args) => args.items,
   /** Presses SAVE on the empty add-executive form and returns the validation messages. Creates nothing. */
