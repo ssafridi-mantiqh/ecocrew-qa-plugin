@@ -48,8 +48,8 @@ export function renderReport(state, { secrets = [] } = {}) {
   const lines = []
   lines.push(`# QA run report: ${runOutcome(state).title}`)
   lines.push('')
-  const personas = ['super admin']
-  if (state.config.personas?.subAdmin) personas.push(`sub-admin (${state.config.personas.subAdmin.role})`)
+  const personas = state.personasRun ? state.personasRun.map((p) => (p === 'superAdmin' ? 'super admin' : p)) : ['super admin']
+  if (!state.personasRun && state.config.personas?.subAdmin) personas.push(`sub-admin (${state.config.personas.subAdmin.role})`)
   lines.push(`- Run: ${state.runId}`)
   lines.push(`- Date: ${state.startedAt}`)
   lines.push(`- City: ${state.config.city?.name ?? ''}`)

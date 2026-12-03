@@ -48,3 +48,11 @@ test('doctor web profile reports an unreachable admin URL with a fix', async () 
   assert.equal(c.ok, false)
   assert.match(c.fix, /--url|adminUrl/)
 })
+
+test('validateConfig can be limited to the personas a run needs: an unused configured login does not block it', () => {
+  const c = config()
+  c.personas.subAdmin = { email: 's@x.in', role: 'r' }
+  const env = { ECOCREW_SUPERADMIN_PASSWORD: 'x' }
+  assert.deepEqual(validateConfig(c, env, { profile: 'web', personas: ['superAdmin'] }), [])
+  assert.deepEqual(validateConfig(c, env, { profile: 'web' }), ['ECOCREW_SUBADMIN_PASSWORD is not set'])
+})
