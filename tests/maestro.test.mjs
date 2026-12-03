@@ -143,3 +143,10 @@ test('user-closeout only taps "No tip" when the tip choice is on screen (small o
   const text = readFileSync(new URL('user-closeout.yaml', FLOW_DIR), 'utf8')
   assert.match(text, /- runFlow:\s*\n\s+when:\s*\n\s+visible: "\.\*No tip"\s*\n\s+commands:\s*\n\s+- tapOn: "\.\*No tip"/)
 })
+
+test('a Maestro that cannot start says so, instead of leaving the failed step unknown', async () => {
+  const exec = async () => ({ stdout: 'spawn maestro ENOENT', code: 127 })
+  const r = await runMaestroFlow({ maestroBin: 'maestro', device: 'D', flow: 'f.yaml', env: {}, debugDir: '/tmp/eqa-dbg-none', exec, secrets: [] })
+  assert.equal(r.passed, false)
+  assert.match(r.failedStep, /Maestro could not be started.*MAESTRO_BIN/)
+})
