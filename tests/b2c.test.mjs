@@ -52,15 +52,16 @@ test('flowEnv leaves out values that are not known yet instead of passing "undef
   assert.ok(!('PICKUP_CODE' in e) && !('WAREHOUSE' in e))
 })
 
-test('b2cSteps has the thirteen steps in the planned order, with the right mutating and admin flags', () => {
+test('b2cSteps has the fourteen steps in the planned order, with the right mutating and admin flags', () => {
   assert.deepEqual(b2cSteps.map((s) => s.id), [
     'doctor', 'preflight', 'place-order', 'admin-sees-placed', 'rule-open-order', 'assign', 'rule-assigned-order', 'pickup-trip',
-    'pickup-collect', 'pickup-handover', 'warehouse-unload', 'customer-closeout', 'report'
+    'pickup-collect', 'pickup-handover', 'warehouse-unload', 'customer-closeout', 'cancel-leftover-order', 'report'
   ])
   const mutating = b2cSteps.filter((s) => s.mutates).map((s) => s.id)
-  assert.deepEqual(mutating, ['place-order', 'assign', 'pickup-trip', 'pickup-collect', 'pickup-handover', 'warehouse-unload', 'customer-closeout'])
+  assert.deepEqual(mutating, ['place-order', 'assign', 'pickup-trip', 'pickup-collect', 'pickup-handover', 'warehouse-unload', 'customer-closeout', 'cancel-leftover-order'])
   const admin = b2cSteps.filter((s) => s.usesAdmin).map((s) => s.id)
-  assert.deepEqual(admin, ['preflight', 'admin-sees-placed', 'assign', 'pickup-trip', 'pickup-collect', 'pickup-handover', 'warehouse-unload', 'customer-closeout'])
+  assert.deepEqual(admin, ['preflight', 'admin-sees-placed', 'assign', 'pickup-trip', 'pickup-collect', 'pickup-handover', 'warehouse-unload', 'customer-closeout', 'cancel-leftover-order'])
+  assert.deepEqual(b2cSteps.filter((s) => s.always).map((s) => s.id), ['cancel-leftover-order'])
   for (const s of b2cSteps) assert.equal(typeof s.run, 'function')
 })
 

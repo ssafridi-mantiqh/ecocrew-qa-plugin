@@ -7,6 +7,7 @@ import { runPreflight } from '../preflight.mjs'
 import { pollUntil } from '../wait.mjs'
 import { setValue, recordDifferences, saveState } from '../state.mjs'
 import { writeReport } from '../report.mjs'
+import { cancelCustomerOrders } from '../admin/ordercancel.mjs'
 import { extractOtpFromHierarchy, stockDelta, STATUS } from '../parsers.mjs'
 import {
   compareViews, discoverWarehouse, findOrderIds, readExecutiveName, readListStatus, readOcc,
@@ -283,6 +284,14 @@ export const b2cSteps = [
       const stars = await readBoth(ctx, (s) => waitForStars(s, 5, () => readRatingStars(s, ids(ctx))))
       const diffs = compareAll(ctx, 'customer-closeout', stars)
       return { label: diffs.length ? 'OBSERVED' : 'VERIFIED', detail: 'Customer confirmed the order and rated 5 stars; every admin view shows 5 filled stars', evidence: [r.debugDir] }
+    }
+  },
+  {
+    // runs even when an earlier step failed, so a stopped run does not leave an open order that blocks the next one
+    id: 'cancel-leftover-order', title: 'Cleanup: cancel the QA customer\'s order if the run left it open', mutates: true, usesAdmin: true, always: true,
+    async run(ctx) {
+      const r = await cancelCustomerOrders(ctx.sessions.superAdmin, ctx.config.customer.mobile)
+      return { label: 'VERIFIED', detail: r.cancelled ? `Cancelled ${r.cancelled} open order(s) left by this run: ${r.ids.join(', ')}` : 'No open order left, nothing to cancel' }
     }
   },
   {
