@@ -175,6 +175,15 @@ export async function readSidebar(s) {
   return parseSidebarItems(await s.page.evaluate(SIDEBAR_ITEMS))
 }
 
+function SIDEBAR_GROUPS() {
+  return [...document.querySelectorAll('aside .ec-sider-submenu > .ec-sider-submenu-title, aside .ant-menu-submenu > .ant-menu-submenu-title')].map((t) => t.innerText.replace(/\s+/g, ' ').trim()).filter(Boolean)
+}
+
+/** Labels of sidebar parents that only open a submenu (they are headings, not pages). */
+export async function readSidebarGroups(s) {
+  return s.page.evaluate(SIDEBAR_GROUPS)
+}
+
 function PAGE_TEXT() { return (document.querySelector('main') || document.body).innerText }
 
 /** Types a module URL directly and reports whether it loads, is blocked, or signed the admin out. */

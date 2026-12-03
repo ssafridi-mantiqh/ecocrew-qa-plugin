@@ -7,7 +7,7 @@ import { resolveApiBase } from '../src/apiguard.mjs'
 import { partitionByPersonas } from '../src/chains/personas.mjs'
 import { checkRequirements } from '../src/needs.mjs'
 import { buildInventory } from '../src/registry/inventory.mjs'
-import { readSidebar } from '../src/admin/roles.mjs'
+import { readSidebar, readSidebarGroups } from '../src/admin/roles.mjs'
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs'
 import { buildBugRows, toCsv, parseCsv } from '../src/bug-report.mjs'
 import { realExec } from '../src/adb.mjs'
@@ -148,11 +148,12 @@ async function main(argv) {
       } catch (err) { console.error(err.message); return 2 }
       try {
         const sidebars = {}
+        const groups = {}
         for (const [persona, session] of Object.entries(rt.sessions)) {
-          try { await session.goto('/dashboard'); sidebars[persona] = await readSidebar(session) } catch { sidebars[persona] = null }
+          try { await session.goto('/dashboard'); sidebars[persona] = await readSidebar(session); groups[persona] = await readSidebarGroups(session) } catch { sidebars[persona] = null }
         }
-        const routes = JSON.parse(readFileSync(fileURLToPath(new URL('../data/routes.json', import.meta.url)), 'utf8')).routes
-        state.inventory = buildInventory({ sidebars, routes })
+        const routeData = JSON.parse(readFileSync(fileURLToPath(new URL('../data/routes.json', import.meta.url)), 'utf8'))
+        state.inventory = buildInventory({ sidebars, routes: routeData.routes, groups, external: routeData.external ?? [] })
       } catch { /* the inventory is context only */ }
       state.chainMeta = [...chains, ...skipped.map((x) => allChains.find((c) => c.id === x.id)).filter(Boolean)].map((c) => ({ id: c.id, connects: c.connects, tags: c.tags ?? [], needs: { personas: c.needs.personas } }))
       state.chainsRun = [...chains.map((c) => c.id), ...skipped.map((x) => x.id)]
@@ -163,6 +164,19 @@ async function main(argv) {
       rl.close()
       await rt.close()
     }
+  }
+  if (cmd === 'discover') {
+    const problems = validateConfig(config, process.env, { profile: 'web', personas: ['superAdmin'] })
+    if (problems.length) { console.error(problems.join('\n')); return 2 }
+    const rt = await openRuntime({ config, env: process.env, needPhone: false, sessionsDir: home.sessionsDir(), personas: ['superAdmin'] })
+    try {
+      const s = rt.sessions.superAdmin
+      await s.goto('/dashboard')
+      const out = { cities: await s.cityOptions().catch(() => []), sidebar: await readSidebar(s), groups: await readSidebarGroups(s), apiBase: s.detectedApiBase?.() ?? null }
+      console.log(JSON.stringify(out, null, 2))
+      console.log('\nThese are read from the live admin. Use a city name for city.name or city.comparisonName in your config.')
+      return 0
+    } finally { await rt.close() }
   }
   if (cmd === 'needs') {
     let chains
@@ -247,7 +261,7 @@ async function main(argv) {
       await rt.close()
     }
   }
-  console.error('Usage: ecocrew-qa init [--yes] [--profile web] | doctor [--profile web|full] | preflight | run b2c [--yes] [--resume <runId>] | chains list|map|run ... | needs [--module <m>|--tag <t>|--id <chain>] | bug [--from <runId>] [--existing <csv>] [--include-known] | feedback <runId> | scrub-runs')
+  console.error('Usage: ecocrew-qa init [--yes] [--profile web] | doctor [--profile web|full] | preflight | run b2c [--yes] [--resume <runId>] | chains list|map|run ... | discover | needs [--module <m>|--tag <t>|--id <chain>] | bug [--from <runId>] [--existing <csv>] [--include-known] | feedback <runId> | scrub-runs')
   return 2
 }
 
