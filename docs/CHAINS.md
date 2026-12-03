@@ -11,10 +11,12 @@ Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocr
 | `executive-comment-dialog-requires-fields` | The Add executive comment dialog asks for its required fields | executives | read-only, as superAdmin |
 | `executive-form-requires-fields` | The add-executive form asks for every required field | executives | read-only, as superAdmin |
 | `franchise-cannot-read-other-cities` | A franchise sub-admin cannot read another city's data by sending its warehouse ids | roles, orders, groups, warehouses, cities | read-only, as superAdmin + subAdmin, KNOWN ISSUE |
+| `generic-a11y-basics` | Inputs are labelled and Tab moves through the page | dashboard | read-only, as superAdmin |
 | `generic-api-failure-handled` | Pages cope when the API fails | dashboard | read-only, as superAdmin |
 | `generic-dashboard-exports` | Dashboard exports download and match what the page shows | dashboard, orders | read-only, as superAdmin |
 | `generic-field-validation` | Required fields reject whitespace and cleared values | cities, settlements, rate-card, ngos, managers, warehouses, executives | read-only, as superAdmin |
 | `generic-list-filters` | List-page filters narrow the list and keep the page working | orders, executives, settlements, groups | read-only, as superAdmin |
+| `generic-navigation` | Titles, sidebar highlight and Back/Forward work | dashboard | read-only, as superAdmin |
 | `generic-refresh-safe` | Every page the admin shows survives a refresh | dashboard | read-only, as superAdmin |
 | `generic-search-probes` | List-page search copes with awkward terms | dashboard | read-only, as superAdmin |
 | `generic-session-expiry` | An expired session sends the person to sign-in | dashboard | read-only, as superAdmin |
