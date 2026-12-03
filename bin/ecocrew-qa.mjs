@@ -113,15 +113,17 @@ async function main(argv) {
     const needPhone = chains.some((c) => c.needs?.phone?.length)
     let profile
     try { profile = chooseProfile({ argv, needsPhone: needPhone }) } catch (err) { console.error(err.message); return 2 }
-    if (profile === 'web') {
-      const problems = validateConfig(config, process.env, { profile })
-      if (problems.length) { console.error(`Cannot start (web profile):\n${problems.map((p) => `  - ${p}`).join('\n')}`); return 2 }
-    }
     const { run: personaOk, skipped: personaSkipped } = partitionByPersonas(chains, personaNames(config))
     const gate = checkRequirements({ chains: personaOk, config, env: process.env })
     const blocked = gate.filter((g) => g.status !== 'ready').map((g) => ({ id: g.id, reason: `missing ${g.missing.map((m) => m.what).join(', ')}` }))
     const runnable = personaOk.filter((c) => !blocked.some((b) => b.id === c.id))
     const skipped = [...personaSkipped, ...blocked]
+    // only the logins the chains that will run actually use need a password
+    const neededPersonas = [...new Set(['superAdmin', ...runnable.flatMap((c) => c.needs.personas)])].filter((p) => personaNames(config).includes(p))
+    if (profile === 'web') {
+      const problems = validateConfig(config, process.env, { profile, personas: neededPersonas })
+      if (problems.length) { console.error(`Cannot start (web profile):\n${problems.map((p) => `  - ${p}`).join('\n')}`); return 2 }
+    }
     for (const g of gate) for (const a of g.ask) console.log(`ask ${g.id}: ${a.what} is not set. ${a.fix}`)
     if (!runnable.length) { console.error(`Nothing can run with the configured logins:\n${skipped.map((x) => `  - ${x.id}: ${x.reason}`).join('\n')}`); return 2 }
     for (const x of skipped) console.log(`skip ${x.id}: ${x.reason}`)
@@ -129,9 +131,10 @@ async function main(argv) {
     const state = createRunState(config)
     state.skippedChains = skipped
     state.profile = profile
+    state.personasRun = neededPersonas
     const runDir = join(RUNS, state.runId)
     const secrets = Object.entries(process.env).filter(([k]) => /^ECOCREW_.*(PASSWORD|OTP)$/.test(k)).map(([, v]) => v).filter(Boolean)
-    const rt = await openRuntime({ config, env: process.env, needPhone: chains.some((c) => c.needs?.phone?.length), sessionsDir: home.sessionsDir() })
+    const rt = await openRuntime({ config, env: process.env, needPhone: chains.some((c) => c.needs?.phone?.length), sessionsDir: home.sessionsDir(), personas: neededPersonas })
     const rl = createInterface({ input: process.stdin, output: process.stdout })
     try {
       const ctx = { config, state, sessions: rt.sessions, maestro: rt.maestro, exec: rt.exec, env: process.env, secrets, runDir, gates: createGates(parseGateArgs(argv)), confirm: makeConfirm({ rl, yes: args.yes }), log: console.log }

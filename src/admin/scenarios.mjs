@@ -39,11 +39,11 @@ export function pathsForLabels(labels, routes) {
 }
 
 /** Problems after one search probe on a list page. */
-export function judgeSearchProbe({ path, probe, rowsAfter, shellVisible, pageErrors = [] }) {
+export function judgeSearchProbe({ path, probe, rowsAfter, shellVisible, pageErrors = [], boxCount = 1 }) {
   const out = []
   if (!shellVisible) out.push(`${path}: the page broke after searching for "${probe.name}"`)
   for (const e of pageErrors) out.push(`${path}: page error after searching for "${probe.name}": ${clip(e)}`)
-  if (probe.name === 'no-match' && rowsAfter > 0) out.push(`${path}: a search that matches nothing still shows ${rowsAfter} rows`)
+  if (probe.name === 'no-match' && rowsAfter > 0 && boxCount === 1) out.push(`${path}: a search that matches nothing still shows ${rowsAfter} rows`)
   return out
 }
 
@@ -96,6 +96,13 @@ export async function checkApiFailureHandled(s, paths, apiBase) {
     }
   }
   await s.goto('/dashboard').catch(() => {})
+  return collapseBlankPages(problems, paths.length)
+}
+
+/** If every page tried was blank, say so once. */
+export function collapseBlankPages(problems, tried) {
+  const blank = problems.filter((p) => /blank or no app shell/.test(p))
+  if (tried > 1 && blank.length === tried && problems.length === tried) return [`Every page (${tried} of ${tried} tried) is blank, with no app shell, when the API fails; first seen on ${blank[0].split(':')[0]}`]
   return problems
 }
 
@@ -116,7 +123,11 @@ export async function checkSessionExpiry(s, paths) {
 }
 
 const SEARCH_BOX = 'main input[placeholder*="earch" i], main input[type="search"]:not([id*="rc_select"])'
-function ROW_COUNT() { return document.querySelectorAll('main tbody tr:not(.ant-table-measure-row):not(.ant-table-placeholder)').length }
+/** Number of real data rows: custom empty-state rows ("No pickup orders found", "No data") do not count. */
+export function countDataRows(texts) {
+  return texts.filter((t) => !/^\s*no\b[^]{0,60}\b(found|data|records?|results?)\b\s*\.?\s*$/i.test(t)).length
+}
+function ROW_TEXTS() { return [...document.querySelectorAll('main tbody tr:not(.ant-table-measure-row):not(.ant-table-placeholder)')].map((r) => r.innerText.replace(/\s+/g, ' ').trim()) }
 
 /** Tries each search probe on every list page that has a search box (pages without one are not a problem). */
 export async function checkSearchProbes(s, paths) {
@@ -132,8 +143,14 @@ export async function checkSearchProbes(s, paths) {
       try {
         await box.first().fill(probe.value)
         await s.page.keyboard.press('Enter')
-        await s.page.waitForTimeout(3000)
-        problems.push(...judgeSearchProbe({ path, probe, rowsAfter: await s.page.evaluate(ROW_COUNT), shellVisible: (await s.page.locator(SHELL).count()) > 0, pageErrors: errors }))
+        // the list refreshes a little after Enter: wait (up to 9 s) for a no-match search to settle on zero rows
+        let rowsAfter = 0
+        for (let waited = 0; waited < 9000; waited += 1500) {
+          await s.page.waitForTimeout(1500)
+          rowsAfter = countDataRows(await s.page.evaluate(ROW_TEXTS))
+          if (probe.name !== 'no-match' || rowsAfter === 0) break
+        }
+        problems.push(...judgeSearchProbe({ path, probe, rowsAfter, shellVisible: (await s.page.locator(SHELL).count()) > 0, pageErrors: errors, boxCount: await box.count() }))
       } finally {
         s.page.off('pageerror', onError)
       }
