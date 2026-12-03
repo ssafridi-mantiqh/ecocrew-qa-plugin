@@ -109,3 +109,49 @@ test('skeleton rows (blank cells) are not a settled list; real rows or an empty-
   assert.equal(hasSettledRows(['1 Anita Rao']), true)
   assert.equal(hasSettledRows(['No pickup orders found']), true)
 })
+
+import { judgeTitle, judgeSidebarHighlight, judgeHistory, labelsForPath } from '../src/admin/scenarios.mjs'
+
+test('labelsForPath lists every sidebar label that points at a route', () => {
+  assert.deepEqual(labelsForPath('/dashboard', { Dashboard: '/dashboard', 'All details': '/dashboard', City: '/master-directory/city' }), ['Dashboard', 'All details'])
+  assert.deepEqual(labelsForPath('/nowhere', { City: '/master-directory/city' }), [])
+})
+
+test('judgeTitle: a page needs a title', () => {
+  assert.deepEqual(judgeTitle({ path: '/a', title: 'ecocrew' }), [])
+  assert.match(judgeTitle({ path: '/a', title: '  ' })[0], /^\/a: the page has no title$/)
+})
+
+test('judgeSidebarHighlight: the highlighted item must be the page the route belongs to', () => {
+  assert.deepEqual(judgeSidebarHighlight({ path: '/c', activeLabels: ['City'], expectedLabels: ['City'] }), [])
+  assert.deepEqual(judgeSidebarHighlight({ path: '/d', activeLabels: ['All details'], expectedLabels: ['Dashboard', 'All details'] }), [])
+  assert.match(judgeSidebarHighlight({ path: '/c', activeLabels: ['Warehouse'], expectedLabels: ['City'] })[0], /highlights "Warehouse" but this is City/)
+  assert.match(judgeSidebarHighlight({ path: '/c', activeLabels: [], expectedLabels: ['City'] })[0], /no sidebar item is highlighted/)
+  assert.deepEqual(judgeSidebarHighlight({ path: '/x', activeLabels: [], expectedLabels: [] }), [], 'a route the sidebar does not list cannot be judged')
+})
+
+test('judgeHistory: Back returns to the page before, Forward to the page after, and both still show the app', () => {
+  const ok = { from: '/a', to: '/b', backPath: '/a', backShell: true, forwardPath: '/b', forwardShell: true }
+  assert.deepEqual(judgeHistory(ok), [])
+  assert.match(judgeHistory({ ...ok, backPath: '/b' })[0], /Back from \/b went to \/b, not \/a/)
+  assert.match(judgeHistory({ ...ok, forwardPath: '/a' })[0], /Forward went to \/a, not \/b/)
+  assert.match(judgeHistory({ ...ok, backShell: false })[0], /blank after Back/)
+  assert.match(judgeHistory({ ...ok, forwardShell: false })[0], /blank after Forward/)
+})
+
+import { judgeLabels, judgeKeyboard } from '../src/admin/scenarios.mjs'
+
+test('judgeLabels: every visible input needs a name a screen reader can announce', () => {
+  assert.deepEqual(judgeLabels({ path: '/a', unlabelled: [] }), [])
+  const out = judgeLabels({ path: '/a', unlabelled: ['input[type=text] near "Amount"', 'textarea'] })
+  assert.equal(out.length, 1, 'one problem per page, not per input')
+  assert.match(out[0], /^\/a: 2 inputs have no label, placeholder or aria-label: input\[type=text\] near "Amount"; textarea$/)
+  assert.match(judgeLabels({ path: '/a', unlabelled: ['x'] })[0], /1 input has no label/)
+})
+
+test('judgeKeyboard: Tab must move through the page when it has controls', () => {
+  assert.deepEqual(judgeKeyboard({ path: '/a', controls: 12, reached: 6 }), [])
+  assert.deepEqual(judgeKeyboard({ path: '/a', controls: 0, reached: 0 }), [])
+  assert.match(judgeKeyboard({ path: '/a', controls: 12, reached: 1 })[0], /^\/a: pressing Tab reached 1 of 12 controls/)
+  assert.deepEqual(judgeKeyboard({ path: '/a', controls: 2, reached: 2 }), [], 'a page with only two controls needs only those two')
+})
