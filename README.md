@@ -13,7 +13,7 @@ Two ways to test:
 
 Every run writes a report with: what passed, what failed, **known issues** (work in progress on the product side), differences between the two admin views, **backend and network findings** (5xx, slow calls, console errors), anything **Left behind** on the sandbox, and a last line saying whether a stronger model is needed (`Needs a stronger model: yes|no`).
 
-Chain list: [docs/CHAINS.md](docs/CHAINS.md). What it is and why (for Ecocrew staff): [docs/OVERVIEW.md](docs/OVERVIEW.md). Earlier acceptance notes: [docs/archive/](docs/archive/). Bugs found so far: [docs/bugs-2026-12-02.csv](docs/bugs-2026-12-02.csv).
+Chain list: [docs/CHAINS.md](docs/CHAINS.md). What it is and why (for Ecocrew staff): [docs/OVERVIEW.md](docs/OVERVIEW.md). Earlier acceptance notes: [docs/archive/](docs/archive/).
 
 ## What you need
 
@@ -58,7 +58,8 @@ You need a Web Admin URL and a Super Admin login. Use a sandbox or staging URL.
 | `ecocrew-qa chains run --module <m>` | Run every chain that touches that module. `--id <chain>` runs one; `--tag <suite>` runs a suite (`generic`, `resilience`, `lists`, ...). |
 | `ecocrew-qa chains run-all` | Run every **read-only** chain that needs **no phone**, in one run with one report and a per-chain summary. |
 | `ecocrew-qa chains run-all --with-phone` / `--with-changes` | Also the read-only chains that use the phone (the customer must have no open order) / also the chains that **create or change data** (they clean up after themselves; see Safety). |
-| `ecocrew-qa bug [--from <runId>] [--existing <csv>] [--include-known]` | Write `runs/<runId>/bugs.csv` (the team bug-sheet columns) from a run's failures and backend errors. Nothing is sent anywhere; an agent adds the rows to the spreadsheet after the tester approves. |
+| `ecocrew-qa bug add` | Asks about a bug you found by hand and appends a row to `runs/manual-bugs.csv` (same sheet columns). Nothing is sent anywhere. |
+| `ecocrew-qa bug [--from <runId>] [--existing <csv>] [--include-known]` | Write `runs/<runId>/bugs.csv` (the team bug-sheet columns) from a run's failures and backend errors. A run also offers this itself at the end ("Save them to a bugs file?"). Nothing is sent anywhere; an agent adds the rows to the spreadsheet after the tester approves. |
 | `ecocrew-qa feedback <runId>` | Bundle a run (redacted, no raw device logs) with your `agent_feedback.json` to send back. |
 | `ecocrew-qa scrub-runs` | Remove your passwords and codes from any older `runs/` folders. |
 

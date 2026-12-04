@@ -2,6 +2,8 @@
  * Turns a finished run into bugs.csv in the team bug-sheet format. The tool never talks to Google Sheets: the agent shows the rows
  * to the tester, asks where they go, and appends them with its own Sheets plugin after approval.
  */
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { redact } from './state.mjs'
 
 export const BUG_COLUMNS = ['ID', 'Priority', 'Title', 'Module / App', 'Status', 'Steps to reproduce', 'Expected', 'Actual', 'Evidence (chain / where)', 'Notes']
@@ -108,4 +110,50 @@ export function parseCsv(text) {
   if (cell !== '' || row.length) { row.push(cell); if (row.some((c) => c !== '')) table.push(row) }
   const [head, ...rest] = table
   return rest.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])))
+}
+
+/** The next free B<n> id given the rows already in a sheet or file. */
+const nextId = (rows) => `B${String(Math.max(0, ...rows.map((r) => Number(/^B(\d+)$/.exec(r.ID ?? '')?.[1] ?? 0))) + 1).padStart(2, '0')}`
+
+/** Appends rows to a bugs CSV, writing the header when the file is new. */
+export function appendBugRows(file, rows) {
+  const had = existsSync(file)
+  const text = toCsv(rows)
+  appendFileSync(file, had ? text.slice(text.indexOf('\n') + 1) : text)
+}
+
+/** End of a run: shows the bugs found and, only after a yes, writes runs/<runId>/bugs.csv. Nothing is sent anywhere. */
+export async function offerBugs({ state, runDir, confirm, secrets = [], log = console.log }) {
+  const rows = buildBugRows({ state, secrets })
+  if (!rows.length) return 0
+  log(`\n${rows.length} possible bug(s) found in this run:`)
+  for (const r of rows) log(`  ${r.ID} ${r.Priority}  ${r.Title}`)
+  if (!(await confirm('Save them to a bugs file you can add to your bug sheet?'))) { log('Not saved. Run "ecocrew-qa bug" later to save them.'); return 0 }
+  const out = join(runDir, 'bugs.csv')
+  writeFileSync(out, toCsv(rows))
+  log(`Saved to ${out}. Add the rows to your bug sheet (same columns). Nothing was sent anywhere.`)
+  return rows.length
+}
+
+/** `bug add`: asks about a bug the tester found by hand and appends one row to `file`. ask(question, default) returns the answer. */
+export async function addManualBug({ ask, file, existing = [], secrets = [] }) {
+  const need = async (q) => { for (;;) { const a = String(await ask(q, '')).trim(); if (a) return a } }
+  const title = await need('What is the bug? (one line)')
+  const app = String(await ask('Where? (e.g. User App > Business Home)', '')).trim()
+  const steps = await need('Steps to reproduce')
+  const expected = await need('What should happen?')
+  const actual = await need('What happens instead?')
+  const guess = suggestPriority(`${title} ${actual}`)
+  const pick = String(await ask('Priority P1 (data/security/payments), P2, P3 (cosmetic)', guess)).trim().toUpperCase()
+  const notes = String(await ask('Notes (optional)', '')).trim()
+  const known = [...existing, ...(existsSync(file) ? parseCsv(readFileSync(file, 'utf8')) : [])]
+  const dup = known.find((e) => norm(e.Title) === norm(title))
+  const row = {
+    ID: nextId(known), Priority: /^P[123]$/.test(pick) ? pick : guess, Title: title, 'Module / App': app, Status: 'New',
+    'Steps to reproduce': steps, Expected: expected, Actual: actual, 'Evidence (chain / where)': 'Manual find by tester',
+    Notes: [notes, dup ? `possible duplicate of ${dup.ID}` : null].filter(Boolean).join(' ')
+  }
+  const clean1 = Object.fromEntries(BUG_COLUMNS.map((c) => [c, clean(row[c] ?? '', secrets)]))
+  appendBugRows(file, [clean1])
+  return clean1
 }

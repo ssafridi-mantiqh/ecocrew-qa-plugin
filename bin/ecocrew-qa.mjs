@@ -15,7 +15,7 @@ import { checkRequirements } from '../src/needs.mjs'
 import { buildInventory } from '../src/registry/inventory.mjs'
 import { readSidebar, readSidebarGroups } from '../src/admin/roles.mjs'
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs'
-import { buildBugRows, toCsv, parseCsv } from '../src/bug-report.mjs'
+import { buildBugRows, toCsv, parseCsv, offerBugs, addManualBug } from '../src/bug-report.mjs'
 import { realExec } from '../src/adb.mjs'
 import { doctor } from '../src/doctor.mjs'
 import { openRuntime } from '../src/runtime.mjs'
@@ -112,7 +112,9 @@ async function main(argv) {
       const ctx = { config, state, sessions: rt.sessions, maestro: rt.maestro, exec: rt.exec, env: process.env, secrets, runDir, confirm, log: console.log }
       if (resumeFrom === undefined && resumeId) return 0
       await executeSteps(flowSteps, ctx, { resumeFrom })
-      return finishRun({ state, runDir, config, rt, secrets })
+      const code = finishRun({ state, runDir, config, rt, secrets })
+      await offerBugs({ state, runDir, confirm, secrets })
+      return code
     } finally {
       rl.close()
       await rt.close()
@@ -187,7 +189,9 @@ async function main(argv) {
       state.chainsRun = [...chains.map((c) => c.id), ...skipped.map((x) => x.id)]
       if (args.action === 'run-all' || args.action === 'run-flow') console.log(`Running ${chains.length} chains: ${chains.map((c) => c.id).join(', ')}`)
       await runChains(ctx, chains, VOCABULARY)
-      return finishRun({ state, runDir, config, rt, secrets })
+      const code = finishRun({ state, runDir, config, rt, secrets })
+      await offerBugs({ state, runDir, confirm: ctx.confirm, secrets })
+      return code
     } finally {
       rl.close()
       await rt.close()
@@ -280,6 +284,24 @@ async function main(argv) {
     }
     return 0
   }
+  if (cmd === 'bug' && argv[1] === 'add') {
+    const rl = createInterface({ input: process.stdin, output: process.stdout })
+    const lines = rl[Symbol.asyncIterator]()
+    const ask = async (q, def) => {
+      process.stdout.write(`${q}${def ? ` [${def}]` : ''}: `)
+      const { value, done } = await lines.next()
+      if (done) throw new Error('Input ended before the bug was complete; nothing saved')
+      return value.trim() || def
+    }
+    const secrets = Object.entries(process.env).filter(([k]) => /^ECOCREW_.*(PASSWORD|OTP)$/.test(k)).map(([, v]) => v).filter(Boolean)
+    const file = join(RUNS, 'manual-bugs.csv')
+    try {
+      mkdirSync(RUNS, { recursive: true })
+      const row = await addManualBug({ ask, file, secrets })
+      console.log(`${row.ID} saved to ${file}. Add the row to your bug sheet (same columns). Nothing was sent anywhere.`)
+      return 0
+    } finally { rl.close() }
+  }
   if (cmd === 'bug') {
     const flag = (f) => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : null)
     const runId = flag('--from') ?? (existsSync(RUNS) ? readdirSync(RUNS).filter((n) => n.startsWith('run-')).sort().at(-1) : null)
@@ -350,7 +372,7 @@ async function main(argv) {
       await rt.close()
     }
   }
-  console.error('Usage: ecocrew-qa init [--yes] [--profile web] | doctor [--profile web|full] | preflight | run [b2c|b2b|groups|pincodes|warehouses|settlements|roles|rate-card|ecostore|executives|all] [--yes] [--resume <runId>] [--with-phone] [--with-changes] | edgecase add|list|suggest | chains list|map|run ... | diagnose --order <id>|--phone <mobile> [--all-cities] | screen | discover | bootstrap [--warehouse <name>] [--admin-role <role>] [--no-admin] [--yes] | needs [--module <m>|--tag <t>|--id <chain>] | bug [--from <runId>] [--existing <csv>] [--include-known] | feedback <runId> | scrub-runs')
+  console.error('Usage: ecocrew-qa init [--yes] [--profile web] | doctor [--profile web|full] | preflight | run [b2c|b2b|groups|pincodes|warehouses|settlements|roles|rate-card|ecostore|executives|all] [--yes] [--resume <runId>] [--with-phone] [--with-changes] | edgecase add|list|suggest | chains list|map|run ... | diagnose --order <id>|--phone <mobile> [--all-cities] | screen | discover | bootstrap [--warehouse <name>] [--admin-role <role>] [--no-admin] [--yes] | needs [--module <m>|--tag <t>|--id <chain>] | bug add | bug [--from <runId>] [--existing <csv>] [--include-known] | feedback <runId> | scrub-runs')
   return 2
 }
 

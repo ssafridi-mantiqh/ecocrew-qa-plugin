@@ -1,7 +1,7 @@
 # Warehouse expenses (Settlements): the sidebar link must lead to a real /settlements/ page that opens, and any amounts it lists are valid numbers.
-# OBSERVED 2026-12-03 (docs/bugs-2026-12-02.csv B05): the route path in the admin contains a pasted error message, so the page is unreachable.
+# OBSERVED 2026-12-03 (bug B05 in the QA team's bug sheet): the route path in the admin contains a pasted error message, so the page is unreachable.
 id: settlements-warehouse-expenses-reachable
-known: "Route path is broken in the admin (bugs-2026-12-02.csv B05, open): the sidebar link contains a pasted error message, so Warehouse expenses is unreachable"
+known: "Route path is broken in the admin (bug B05 in the QA team's bug sheet, open): the sidebar link contains a pasted error message, so Warehouse expenses is unreachable"
 title: Warehouse expenses opens from its sidebar link
 connects: [settlements]
 tags: [settlements]

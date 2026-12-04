@@ -55,6 +55,5 @@ Live state over recorded state (it reads the admin, nothing is hard-coded to one
 
 ## Where things are
 - `docs/CHAINS.md`: every check, what it connects and whether it changes data.
-- `docs/bugs-2026-12-02.csv`: bugs found so far.
 - `docs/archive/`: dated acceptance notes from earlier phases.
 - `AGENTS.md`: how the code is organised, for engineers and coding agents.
