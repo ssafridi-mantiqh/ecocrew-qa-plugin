@@ -1,0 +1,59 @@
+/** `ecocrew-qa run <flow>`: tester-friendly names for the chain selections, and the menu shown when no flow is given. */
+import { selectChains } from './cli.mjs'
+import { selectForRunAll } from './runall.mjs'
+
+/** The two phone order flows (they have their own step lists, not chains). */
+export const ORDER_FLOWS = ['b2c', 'b2b']
+
+/** Web flows: a name -> which chains it means. `module` or `tag` is what selectChains understands. */
+export const WEB_FLOWS = Object.freeze({
+  groups: { module: 'groups', about: 'Groups, slot limits, service days' },
+  pincodes: { tag: 'serviceability', about: 'Serviceable pincodes (web only; --with-phone adds the User App checks)' },
+  warehouses: { module: 'warehouses', about: 'Warehouses, stock, inward and outward' },
+  settlements: { module: 'settlements', about: 'Expenses, NGO payments, referrals' },
+  roles: { module: 'roles', about: 'Roles, sidebars and permissions' },
+  'rate-card': { module: 'rate-card', about: 'Rate card prices and categories' },
+  ecostore: { tag: 'ecostore', about: 'Eco store orders and master data' },
+  executives: { module: 'executives', about: 'Pickup executives and their forms' }
+})
+
+const ABOUT = { b2c: 'B2C order, end to end (phone, changes sandbox data)', b2b: 'B2B business order, end to end (phone, changes sandbox data)', all: 'Every read-only chain without a phone (chains run-all)' }
+
+/** Menu order. */
+export const FLOW_NAMES = [...ORDER_FLOWS, ...Object.keys(WEB_FLOWS), 'all']
+
+export const isWebFlow = (name) => name === 'all' || Object.hasOwn(WEB_FLOWS, name)
+
+const valueOf = (argv, flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] ?? null : null)
+
+/** Arguments for `run <web flow>` in the shape the chains handler uses. */
+export function parseFlowArgs(argv) {
+  const flow = argv[1]
+  if (!isWebFlow(flow)) throw new Error(`Unknown flow "${flow}". Flows: ${FLOW_NAMES.join(', ')}`)
+  return { action: 'run-flow', flow, module: null, tag: null, id: null, yes: argv.includes('--yes'), resume: valueOf(argv, '--resume'), withPhone: argv.includes('--with-phone'), withChanges: argv.includes('--with-changes') }
+}
+
+/**
+ * The chains a web flow runs. Same rules as `chains run-all`: no phone and no data changes
+ * unless --with-phone / --with-changes say so. `all` is run-all itself.
+ */
+export function chainsForFlow(chains, flow, { withPhone = false, withChanges = false } = {}) {
+  if (!isWebFlow(flow)) throw new Error(`Unknown flow "${flow}". Flows: ${FLOW_NAMES.join(', ')}`)
+  const base = flow === 'all' ? chains : selectChains(chains, WEB_FLOWS[flow])
+  const picked = selectForRunAll(base, { withPhone, withChanges })
+  if (!picked.length) throw new Error(`No chain of flow "${flow}" can run with these options (try --with-phone or --with-changes)`)
+  return picked
+}
+
+/** The numbered menu. */
+export function formatFlowMenu() {
+  const rows = FLOW_NAMES.map((n, i) => `  ${String(i + 1).padStart(2)}. ${n.padEnd(11)} ${ABOUT[n] ?? WEB_FLOWS[n].about}`)
+  return ['Which flow do you want to run?', ...rows].join('\n')
+}
+
+/** A typed menu answer (number or name) to a flow name, or null. */
+export function pickFlow(answer) {
+  const a = String(answer ?? '').trim().toLowerCase()
+  if (FLOW_NAMES.includes(a)) return a
+  return /^\d+$/.test(a) ? FLOW_NAMES[Number(a) - 1] ?? null : null
+}
