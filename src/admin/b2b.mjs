@@ -107,7 +107,7 @@ const adminOrdersUrl = (url, status, extra = {}) => {
 }
 
 /** Opens one list as the admin in `city` and returns what the page itself asked for and got: {url, auth, body}. */
-async function openList(session, status, city) {
+export async function openList(session, status, city) {
   const seen = []
   const listen = async (r) => {
     if (!r.url().includes(API)) return
@@ -140,7 +140,7 @@ async function fetchJson(session, url, auth) {
 }
 
 /** Every order of one list in the city of `ref` (a result of openList), across all pages and slots. */
-async function fetchAll(session, ref, status, { maxPages = 30 } = {}) {
+export async function fetchAll(session, ref, status, { maxPages = 30 } = {}) {
   const orders = []
   let first = null
   for (let page = 1; page <= maxPages; page++) {

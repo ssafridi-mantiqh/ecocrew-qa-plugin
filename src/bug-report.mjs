@@ -29,6 +29,23 @@ export function buildBugRows({ state, existing = [], includeKnown = false, secre
     const chain = meta[chainId]
     const area = chain ? `Web Admin (${chain.connects.join('; ')})` : 'Web Admin'
     const detail = clean(s.detail, secrets)
+    const edge = /^edgecase:(b2c|b2b):(.+)$/.exec(s.id)
+    if (edge) {
+      // a tester's own edge case: report their wording, and how to run the flow again
+      const parts = /^Edge case \S+ failed\. Expected: (.*?) \| Actual: (.*)$/s.exec(detail)
+      const expected = parts?.[1] ?? ''
+      const actual = parts?.[2] ?? detail
+      return {
+        Priority: suggestPriority(detail),
+        Title: clean(s.title, secrets),
+        'Module / App': `Order flow (${edge[1]})`,
+        'Steps to reproduce': `1) Open ${url}. 2) Run: ecocrew-qa run ${edge[1]} with edge case "${edge[2]}" in ecocrew.edgecases.yaml.`,
+        Expected: clean(expected || `${s.title} passes.`, secrets),
+        Actual: actual,
+        'Evidence (chain / where)': [`edge case ${edge[2]}`, `run ${state.runId}`, ...(s.evidence ?? []).map((e) => clean(e, secrets))].join('; '),
+        known: s.status === 'known'
+      }
+    }
     return {
       Priority: suggestPriority(detail),
       Title: clean(s.title, secrets),

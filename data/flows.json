@@ -1,0 +1,95 @@
+{
+  "surfaces": [
+    { "id": "web-admin", "name": "Web Admin", "who": "HQ super admin, franchise city admin, city ops, finance, customer support", "does": "Configures cities, warehouses, groups, slots, rate card, roles; watches orders, stock, settlements" },
+    { "id": "user-app", "name": "User App", "who": "Customers", "does": "Books a pickup; sees only what the admin made serviceable and bookable" },
+    { "id": "pickup-app", "name": "Pickup App", "who": "Pickup executives", "does": "Collects, weighs, charges, pays out, closes pickups; prices come from the rate card" },
+    { "id": "warehouse-app", "name": "Warehouse App", "who": "Warehouse managers, drivers", "does": "Receives (inward), sorts stock, dismantles, sells (outward); mirrors the admin warehouse pages" }
+  ],
+  "flows": [
+    {
+      "id": "city-setup",
+      "title": "Franchise city set-up (Flowchart A)",
+      "summary": "HQ creates a city, a franchise admin runs it. A city becomes bookable only when slots, warehouse and group are active, the group has a polygon and slot limits above zero.",
+      "run": "chains run --id <chain>",
+      "steps": [
+        { "id": "city", "title": "HQ creates the city", "modules": ["cities"], "rule": "A city needs a name and valid coordinates; search radius and similar numbers must be positive.", "chains": ["city-dialog-requires-fields", "city-coordinates-reject-blank", "numeric-fields-known-defects"] },
+        { "id": "franchise-admin", "title": "Roles and the franchise admin", "modules": ["roles"], "rule": "A role's accessible modules decide the sidebar and routes; a franchise admin sees only their own city and warehouse.", "chains": ["role-crud-persists", "role-edit-takes-effect", "role-to-visible-modules", "rbac-every-module-route", "franchise-cannot-read-other-cities", "dashboard-scoped-by-city", "customer-issues-handoff", "two-admins-edit-same-record"] },
+        { "id": "warehouse-manager", "title": "Warehouse and its manager", "modules": ["warehouses", "managers"], "rule": "Each city has at least one active warehouse with a manager who logs in to the Warehouse App.", "chains": ["warehouse-form-requires-fields", "manager-form-requires-fields"] },
+        { "id": "executives", "title": "Pickup executives and drivers", "modules": ["executives", "pickup-app"], "rule": "A new executive can sign in to the Pickup App. Executives cannot be deleted, only blocked.", "chains": ["executive-form-requires-fields", "executive-comment-crud", "executive-comment-dialog-requires-fields", "new-executive-to-login", "generic-new-executive-to-login"] },
+        { "id": "rate-card", "title": "Rate card", "modules": ["rate-card", "pickup-app", "orders"], "rule": "Material prices set here are what the Pickup App offers and what an order amount is built from.", "chains": ["ratecard-category-dialog-requires-fields", "ratecard-price-to-order-amount", "ratecard-to-pickup-app"] },
+        { "id": "group-slots", "title": "Group, polygon and slot limits", "modules": ["groups", "orders", "user-app"], "rule": "A group's polygon and slot limits decide which slots the User App offers; limit 0 or a full slot closes it.", "chains": ["group-slot-limit-shows-in-calendar", "group-slot-limit-reaches-user-app", "group-slot-limit-blocks-order"] },
+        { "id": "serviceability", "title": "Serviceability on the User App", "modules": ["groups", "user-app"], "rule": "Open: slots active, warehouse active, group active with polygon and limits above zero. Closed by group off, a hole, limit 0 or full.", "chains": ["serviceability-served-pincodes", "serviceability-user-app-matches-map"] },
+        { "id": "payments-ngos", "title": "Payment modes, NGOs, configuration", "modules": ["payment-modes", "ngos", "dashboard", "user-app"], "rule": "Payment modes and NGOs set here are the choices the apps show; Configuration switches such as the B2C pickup charge change app screens.", "chains": ["payment-modes-to-user-app", "ngo-form-requires-fields", "configuration-dialog-requires-fields"] }
+      ]
+    },
+    {
+      "id": "b2c-order",
+      "title": "B2C order lifecycle (Flowchart B, customer side)",
+      "summary": "Placed, assigned, on route, arrived, in progress, weighed, paid, closed. Driven end to end by one command that touches the User App, the Web Admin and the Pickup App.",
+      "run": "run b2c",
+      "steps": [
+        { "id": "place", "title": "Customer books a pickup", "modules": ["user-app", "groups"], "rule": "Needs a served pincode and an open slot; one open order blocks the next on purpose.", "chains": [], "covered_by": "run b2c" },
+        { "id": "assign", "title": "Admin assigns an executive", "modules": ["orders", "executives"], "rule": "The order's group and city come from its address pincode.", "chains": [], "covered_by": "run b2c" },
+        { "id": "collect", "title": "Executive collects, weighs and closes", "modules": ["pickup-app", "rate-card"], "rule": "Payout mode follows the customer's last mode (Cash, UPI, Donation); the charges sheet shows only when B2C pickup charge is Active.", "chains": [], "covered_by": "run b2c" },
+        { "id": "settle", "title": "Admin shows the closed order with the right amounts", "modules": ["orders", "dashboard"], "rule": "Admin received amount, material value and the User App total must agree.", "chains": ["dashboard-scoped-by-city"], "covered_by": "run b2c" }
+      ]
+    },
+    {
+      "id": "b2b-order",
+      "title": "B2B pickups",
+      "summary": "A business registers in the User App, the admin approves it, it places a pickup, an executive collects it, and the admin lists agree. Order steps run with `run b2b`; the list checks are chains.",
+      "run": "run b2b",
+      "steps": [
+        { "id": "register", "title": "Customer registers a business", "modules": ["user-app"], "rule": "Name, city, UPI ID, photo and address are required; the app thanks the customer and shows the details.", "chains": [], "covered_by": "run b2b" },
+        { "id": "approve", "title": "Admin approves it under Businesses", "modules": ["orders"], "rule": "A new business waits under Pending and moves to Active once verified.", "chains": [], "covered_by": "run b2b" },
+        { "id": "place", "title": "Business places a one-time pickup", "modules": ["user-app"], "rule": "Switch Profile to the business, Raise Request, date, slot, payment; one open order per business.", "chains": [], "covered_by": "run b2b" },
+        { "id": "assign", "title": "Admin assigns an executive", "modules": ["orders", "executives"], "rule": "Cancel and edit are offered before assignment and gone after.", "chains": [], "covered_by": "run b2b" },
+        { "id": "collect", "title": "Executive collects and closes", "modules": ["pickup-app", "rate-card"], "rule": "Business pickups use the business rate card; the admin shows the closed order with the amount and payment mode chosen.", "chains": [], "covered_by": "run b2b" },
+        { "id": "b2b-lists", "title": "Status tabs and rows", "modules": ["orders"], "rule": "A row sits in exactly one status tab; its detail page shows the same customer, status and slot.", "chains": ["b2b-lists-consistent", "b2b-detail-matches-list", "b2b-search-by-mobile"] }
+      ]
+    },
+    {
+      "id": "ecostore",
+      "title": "Eco store orders and master data",
+      "summary": "Eco store products, cancel reasons and orders.",
+      "run": "chains run --id <chain>",
+      "steps": [
+        { "id": "ecostore-master", "title": "Products and cancel reasons", "modules": ["orders"], "rule": "No duplicate active products; discounted price not above price; cancel reasons non-empty and unique.", "chains": ["ecostore-master-data-well-formed", "ecostore-master-filters-and-details", "ecostore-cancel-reasons-valid"] },
+        { "id": "ecostore-orders", "title": "Order tabs and details", "modules": ["orders"], "rule": "Tabs are consistent and a row's detail matches the list.", "chains": ["ecostore-orders-tabs-consistent", "ecostore-order-details-match-list"] }
+      ]
+    },
+    {
+      "id": "warehouse-stock",
+      "title": "Warehouse stock, inward, outward (Flowchart B, warehouse side)",
+      "summary": "Reached warehouse, unloaded, finalized, stock, dismantle, outward sale, dashboard profit. The Warehouse App mirrors the admin pages.",
+      "run": "chains run --id <chain>",
+      "steps": [
+        { "id": "inward", "title": "Inward", "modules": ["warehouses", "stock"], "rule": "Inward list rows agree with their details.", "chains": ["warehouse-inward-matches-details"] },
+        { "id": "stock", "title": "Stock and dismantle", "modules": ["warehouses", "stock", "warehouse-app"], "rule": "Stock rows add up to the totals; the Warehouse App shows the same stock as the admin.", "chains": ["stock-summary-adds-up", "warehouse-stock-detail-adds-up", "warehouse-dismantled-popup", "warehouse-app-stock-matches-admin"] },
+        { "id": "outward", "title": "Outward sales and client balance", "modules": ["warehouses", "stock"], "rule": "Outward rows agree with their details; a client's balance equals billed minus paid.", "chains": ["warehouse-outward-matches-details", "outward-client-balance-adds-up"] },
+        { "id": "fleet", "title": "Drivers and fleet", "modules": ["warehouses"], "rule": "Fleet overview counts match the vehicle list.", "chains": ["fleet-overview-matches-vehicles"] }
+      ]
+    },
+    {
+      "id": "settlements",
+      "title": "Settlements and expenses",
+      "summary": "Money out: pickup, warehouse and admin expenses, NGO payments, referrals.",
+      "run": "chains run --id <chain>",
+      "steps": [
+        { "id": "expenses", "title": "Expense lists and add forms", "modules": ["settlements"], "rule": "Totals equal the sum of the rows; amounts are valid numbers; add forms require their fields.", "chains": ["settlements-pickup-expenses-add-up", "settlements-warehouse-expenses-reachable", "settlements-admin-expenses-add-up", "admin-expense-dialog-requires-fields", "pickup-expense-dialog-requires-fields"] },
+        { "id": "ngo-referrals", "title": "NGO payments and referrals", "modules": ["settlements", "ngos"], "rule": "NGO totals add up; referral totals match their rows.", "chains": ["settlements-ngo-payments-add-up", "settlements-referrals-well-formed"] }
+      ]
+    },
+    {
+      "id": "cross-cutting",
+      "title": "Checks that apply to every module",
+      "summary": "Smoke, lists, filters, forms, navigation, resilience, accessibility, exports.",
+      "run": "chains run-all",
+      "steps": [
+        { "id": "pages-lists", "title": "Pages load and lists behave", "modules": ["dashboard"], "rule": "Every module page opens; lists search and filter.", "chains": ["module-pages-smoke", "list-pages-basics", "list-pages-basics-subadmin", "generic-list-filters", "generic-search-probes", "generic-dashboard-exports", "generic-navigation"] },
+        { "id": "forms", "title": "Forms reject bad input", "modules": ["dashboard"], "rule": "Required fields and numeric fields refuse blank or invalid values.", "chains": ["generic-field-validation", "numeric-fields-reject-invalid"] },
+        { "id": "resilience", "title": "Resilience and accessibility", "modules": ["dashboard"], "rule": "Refresh, API failure and session expiry are handled; basic accessibility holds.", "chains": ["generic-refresh-safe", "generic-api-failure-handled", "generic-session-expiry", "generic-a11y-basics"] }
+      ]
+    }
+  ]
+}
