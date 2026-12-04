@@ -1,0 +1,74 @@
+# Pickup App: collect a BUSINESS order. Business orders go "Out for pickup" then "Start collection", which asks only for a confirmation (no security code). Then the same Complete Pickup screen as a personal order, but with no order type.
+# Params: PHONE, PASSWORD, MATERIAL, WEIGHT_KG, EXEC_PAYMENT (Cash|UPI|Donation).
+appId: com.ecocrew.pickup.sit
+---
+# If the phone's Settings app is left on a stale screen (battery, notification history), the app's "Let app always run in background?" dialog is drawn over it and
+# denying the dialog reveals that screen instead of the app: run `adb shell am force-stop com.android.settings` before a run if the phone was used by hand.
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- runFlow:
+    when:
+      visible: "Enter Mobile Number"
+    commands:
+      - tapOn: "Enter Mobile Number"
+      - inputText: ${PHONE}
+      - tapOn: "Password"
+      - inputText: ${PASSWORD}
+      - hideKeyboard
+      - tapOn: "Sign in"
+- runFlow: dismiss-battery.yaml
+- extendedWaitUntil:
+    visible: "Out for pickup|Start collection"
+    timeout: 30000
+# a business order still starts as "Out for pickup" (no security code is asked); a re-run of a half-done order may already show "Start collection"
+- runFlow:
+    when:
+      visible: "Out for pickup"
+    commands:
+      - tapOn: "Out for pickup"
+      - runFlow:
+          when:
+            visible: "Are you sure.*"
+          commands:
+            - tapOn: "Confirm"
+      - extendedWaitUntil:
+          visible: "Start collection"
+          timeout: 20000
+- takeScreenshot: b2b-before-start
+- tapOn: "Start collection"
+- extendedWaitUntil:
+    visible: "Are you sure you want to proceed to start the.*"
+    timeout: 10000
+- tapOn: "Confirm"
+- assertVisible: "Complete Pickup"
+- scrollUntilVisible:
+    element: ${MATERIAL}
+    centerElement: true
+- tapOn: ${MATERIAL}
+- inputText: ${WEIGHT_KG}
+- tapOn: "Add Material"
+- tapOn: "Continue"
+- assertVisible: "Item Summary"
+- assertVisible: ${MATERIAL}
+- takeScreenshot: b2b-summary
+- scrollUntilVisible:
+    element: "Payment details"
+- tapOn: ${EXEC_PAYMENT}
+- runFlow:
+    when:
+      visible: "Select Donations.*"
+    commands:
+      - tapOn:
+          text: "Select"
+          index: 0
+      - extendedWaitUntil:
+          visible: "Close Pickup"
+          timeout: 10000
+- takeScreenshot: b2b-payment
+- tapOn: "Close Pickup"
+- extendedWaitUntil:
+    visible: "Pickup completed.*"
+    timeout: 20000
+- takeScreenshot: b2b-closed
