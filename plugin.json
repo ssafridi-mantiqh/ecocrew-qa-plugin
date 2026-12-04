@@ -1,5 +1,4 @@
 {
-  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "ecocrew-qa",
   "displayName": "Ecocrew QA",
   "version": "0.2.0",
@@ -8,7 +7,5 @@
     "Check my setup for testing the Web Admin",
     "Run every read-only check on a Web Admin URL",
     "Test one module as Super Admin and list the bugs you find"
-  ],
-  "category": "Developer Tools",
-  "keywords": ["qa", "testing", "web-admin", "playwright", "rbac", "ecocrew"]
+  ]
 }
