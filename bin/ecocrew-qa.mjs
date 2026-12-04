@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { collectNetwork } from '../src/netrecorder.mjs'
 import { loadConfig, chooseProfile, personaNames, validateConfig } from '../src/config.mjs'
 import { resolveHome } from '../src/home.mjs'
+import { loadEnvInto } from '../src/envfile.mjs'
 import { sessionFilePath } from '../src/admin/session.mjs'
 import { resolveApiBase } from '../src/apiguard.mjs'
 import { partitionByPersonas } from '../src/chains/personas.mjs'
@@ -44,7 +45,7 @@ const CONFIG_PATH = home.configPath()
 const RUNS = home.runsDir()
 
 function loadEnvFile() {
-  for (const f of [home.envPath(), '.env']) if (existsSync(f)) { process.loadEnvFile(f); return }
+  for (const f of [home.envPath(), '.env']) if (existsSync(f)) { loadEnvInto(f); return }
 }
 
 async function main(argv) {

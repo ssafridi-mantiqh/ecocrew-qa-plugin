@@ -48,6 +48,17 @@ appId: com.ecocrew.pickup.sit
 - scrollUntilVisible:
     element: "Payment details"
 - tapOn: ${EXEC_PAYMENT}
+# OBSERVED 2026-12-04: Donation opens "Select Donations" (an NGO list); choose the first NGO to come back to Complete Pickup.
+- runFlow:
+    when:
+      visible: "Select Donations.*"
+    commands:
+      - tapOn:
+          text: "Select"
+          index: 0
+      - extendedWaitUntil:
+          visible: "Close Pickup"
+          timeout: 10000
 - takeScreenshot: p3-payment
 - tapOn: "Close Pickup"
 - extendedWaitUntil:

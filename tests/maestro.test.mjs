@@ -63,7 +63,7 @@ test('readHierarchy parses the JSON that follows any warning lines', async () =>
 const flows = () => readdirSync(FLOW_DIR).filter((f) => f.endsWith('.yaml'))
 const PARAMS = ['PICK', 'DAY', 'EXPECT_CANCEL', 'PHONE', 'OTP', 'PASSWORD', 'PICKUP_CODE', 'UNLOAD_OTP', 'WEIGHT_KG', 'SLOT', 'EXEC_PAYMENT', 'EDGE_CASES', 'CUSTOMER_PAYOUT', 'MATERIAL', 'WAREHOUSE', 'PLACE', 'RESULT']
 
-test('the fourteen phone flows exist', () => {
+test('the fifteen phone flows exist', () => {
   assert.deepEqual(flows().sort(), [
     'dismiss-battery.yaml',
     'pickup-collect.yaml',
@@ -78,6 +78,7 @@ test('the fourteen phone flows exist', () => {
     'user-schedule-screen.yaml',
     'user-serviceability-check.yaml',
     'user-try-confirm.yaml',
+    'warehouse-stock-summary.yaml',
     'warehouse-unload.yaml'
   ])
 })

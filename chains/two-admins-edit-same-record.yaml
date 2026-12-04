@@ -1,0 +1,34 @@
+# CHANGES DATA (temporarily): adds an executive comment labelled QA-<run>-comment, then superAdmin and subAdmin both open its Edit dialog, save one
+# after the other, and a fresh page load shows which edit survived. Fails when the page crashes or when the second save silently replaces the first
+# (no conflict message). The observed behaviour (silent last-write-wins, conflict message, refusal) is written into the run notes either way.
+# The cleanup deletes the comment even when a step failed. Needs a subAdmin persona that can open Master directory > Executive comments; skipped
+# (NotApplicable) when none is configured. Cannot catch: concurrent edits of other record types, or more than two admins.
+id: two-admins-edit-same-record
+title: Two admins editing one record do not crash the page or silently lose an edit
+connects: [executives, roles]
+needs:
+  personas: [superAdmin, subAdmin]
+  mutates: true
+steps:
+  - admin: superAdmin
+    do: add-exec-comment
+    save: added
+  - expect: empty
+    left: added
+    explain: The new executive comment is not listed as it was saved
+  - admin: superAdmin
+    do: concurrent-edit-exec-comment
+    save: conflicts
+  - expect: empty
+    left: conflicts
+    explain: Two admins saved edits to the same record and one edit was lost without a message, or the page crashed
+  - admin: superAdmin
+    do: delete-exec-comment
+    save: deleted
+  - expect: empty
+    left: deleted
+    explain: The comment could not be deleted
+cleanup:
+  - admin: superAdmin
+    do: remove-exec-comment
+    how: Open Master directory > Executive comments, find the comment labelled QA-<run>-comment, press its bin icon and choose Yes
