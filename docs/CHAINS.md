@@ -2,7 +2,7 @@
 
 Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocrew-qa chains list` shows the same live.
 
-**Totals: 63 chains.** 52 are read-only and need no phone (`chains run-all`); 3 are read-only and use the phone (`--with-phone`); 9 change data (`--with-changes`), of which 4 also use the phone. 7 chains use the phone in all.
+**Totals: 65 chains.** 52 are read-only and need no phone (`chains run-all`); 4 are read-only and use the phone (`--with-phone`); 9 change data (`--with-changes`), of which 4 also use the phone. 8 chains use the phone in all.
 
 | Chain | What it checks | Modules | Needs |
 |---|---|---|---|
