@@ -300,6 +300,10 @@ async function main(argv) {
       const row = await addManualBug({ ask, file, secrets })
       console.log(`${row.ID} saved to ${file}. Add the row to your bug sheet (same columns). Nothing was sent anywhere.`)
       return 0
+    } catch (e) {
+      if (!/^Input ended/.test(e.message)) throw e
+      console.error(`\n${e.message}`)
+      return 1
     } finally { rl.close() }
   }
   if (cmd === 'bug') {

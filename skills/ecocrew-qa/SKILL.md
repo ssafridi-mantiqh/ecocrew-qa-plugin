@@ -49,7 +49,8 @@ The tool reports the failed Maestro step and its folder. To look at the phone yo
 - After a manual fix, resume with `--resume`; do not redo steps the report shows as passed.
 
 ## Bugs from a run, and the spreadsheet
-- After a run with failures run `ecocrew-qa bug [--from <runId>] [--existing <csv of the team sheet>]`. It writes `runs/<runId>/bugs.csv` with the team's columns (`ID, Priority, Title, Module / App, Status, Steps to reproduce, Expected, Actual, Evidence (chain / where), Notes`). Priorities are suggestions; say so.
+- A run ends by listing the possible bugs and asking "Save them to a bugs file?"; on yes it writes `runs/<runId>/bugs.csv`. If the tester found a bug by hand, run `ecocrew-qa bug add` (it asks, then appends to `runs/manual-bugs.csv`). Both stay on the tester's machine.
+- To rebuild the file later, run `ecocrew-qa bug [--from <runId>] [--existing <csv of the team sheet>]`. It writes `runs/<runId>/bugs.csv` with the team's columns (`ID, Priority, Title, Module / App, Status, Steps to reproduce, Expected, Actual, Evidence (chain / where), Notes`). Priorities are suggestions; say so.
 - **The tool never sends anything to Google.** You do that part: show the rows to the tester, ask which spreadsheet and tab (the team sheet has one tab per tester), get their approval for the external write, then append with your own Sheets plugin. If you have no Sheets access, hand over the CSV for manual import.
 
 ## What this does not cover yet
@@ -83,6 +84,6 @@ Web Admin now has chains for B2B pickups, Eco store, serviceability, role editin
 - `ecocrew-qa chains run-all` runs every read-only chain that needs no phone (one report, one summary table). Add `--with-phone` for the read-only phone chains and `--with-changes` for the chains that create or change sandbox data (ask the person first). 65 chains today: 52 read-only no phone, 4 read-only phone, 9 change data (see `docs/CHAINS.md`).
 - A saved login session (kept per admin URL after a sign-in) lets runs go without the password until it expires; `doctor` and `chains run-all` then do not demand `ECOCREW_*_PASSWORD` for that login. When it expires and no password is set, the affected chains are skipped with that reason (never failed); set the password and rerun.
 - `ecocrew-qa bootstrap [--warehouse <name>] [--admin-role <role>] [--no-admin] [--yes]` creates missing QA logins; `--no-admin` skips the franchise admin (the admin form cannot give it a warehouse).
-- `ecocrew-qa bug [--from <runId>]` writes `runs/<runId>/bugs.csv`; nothing is sent until the tester approves.
+- `ecocrew-qa bug add` records a bug found by hand; `ecocrew-qa bug [--from <runId>]` writes `runs/<runId>/bugs.csv`; nothing is sent until the tester approves.
 - Read the report's first line and its "Chain summary" table. `known` rows are work in progress on the product side: report them, do not try to fix them.
 - If a chain says the result is inconclusive, fix what it names (login, open order, phone state) and run only that chain again with `chains run --id <chain>`.
