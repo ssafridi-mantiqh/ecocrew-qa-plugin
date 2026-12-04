@@ -1,0 +1,23 @@
+# Master directory > Eco store: search and the Active/Inactive filter narrow the lists (Active + Inactive = all, search ignores case, a search with
+# no match is empty, names returned contain the term, the search box on screen shows the same), and the first products' edit form (opened, then
+# closed with Escape, never saved) and the first brands' View page show the same data as the list row and the API. Read-only.
+id: ecostore-master-filters-and-details
+title: Eco store search, filters and detail views agree with the lists
+connects: [orders]
+tags: [ecostore]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-ecostore-master-filters
+    save: filterProblems
+  - expect: empty
+    left: filterProblems
+    explain: Eco store search or the Active/Inactive filter does not narrow the list correctly
+  - admin: superAdmin
+    do: check-ecostore-master-details
+    save: detailProblems
+  - expect: empty
+    left: detailProblems
+    explain: An Eco store product form or brand page differs from its list row or the API

@@ -2,7 +2,7 @@
 
 Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocrew-qa chains list` shows the same live.
 
-**Totals: 58 chains.** 47 are read-only and need no phone (`chains run-all`); 3 are read-only and use the phone (`--with-phone`); 8 change data (`--with-changes`), of which 4 also use the phone. 7 chains use the phone in all.
+**Totals: 63 chains.** 52 are read-only and need no phone (`chains run-all`); 3 are read-only and use the phone (`--with-phone`); 9 change data (`--with-changes`), of which 4 also use the phone. 7 chains use the phone in all.
 
 | Chain | What it checks | Modules | Needs |
 |---|---|---|---|
@@ -22,6 +22,12 @@ Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocr
 | `ecostore-orders-tabs-consistent` | Eco store orders tabs hold only their own status, match the API's rows and total, share no order, and the pager covers the total; skipped when every tab is empty | orders | read-only, as superAdmin |
 | `ecostore-order-details-match-list` | The first two orders of each Eco store tab open a details page matching the list row (customer, mobile, product, quantity, executive, status, progress bar, cancellation reason) | orders | read-only, as superAdmin |
 | `ecostore-cancel-reasons-valid` | Cancel eco store Admin and User reasons exist, have no blank, deleted or duplicate entry, and the table matches the API | orders | read-only, as superAdmin |
+| `ecostore-master-data-well-formed` | Master directory > Eco store: KPI, category and brand counts add up to the products, names present and unique, prices valid (discounted not above price), categories and brands exist, no two active twins, tables match the API; KNOWN: four real product defects | orders | read-only, as superAdmin, KNOWN ISSUE |
+| `ecostore-master-filters-and-details` | Eco store search and the Active/Inactive filter narrow the lists (API and screen); a product's edit form (never saved) and a brand's page match the list row and API | orders | read-only, as superAdmin |
+| `numeric-fields-reject-invalid` | Numeric fields (coordinates, radius, limits, expense amounts, rate card prices, Eco store product prices) refuse negative, letters, blank, whitespace, huge and out-of-range values; Save never pressed, writes aborted | cities, groups, settlements, rate-card, dashboard, orders | read-only, as superAdmin |
+| `numeric-fields-known-defects` | The invalid numbers seen accepted with no message (city search radius, configuration EcoPoints, slot limit, expense amounts) | cities, groups, settlements, dashboard | read-only, as superAdmin, KNOWN ISSUE |
+| `city-coordinates-reject-blank` | Add City latitude and longitude refuse blank, whitespace and letters (letters accepted; the reported blank case was not reproduced at the field level) | cities | read-only, as superAdmin, KNOWN ISSUE |
+| `two-admins-edit-same-record` | superAdmin and subAdmin save edits to one QA executive comment one after the other: no crash and no silent loss of the first edit; observed behaviour goes into the run notes | executives, roles | changes data, as superAdmin + subAdmin |
 | `generic-a11y-basics` | Inputs are labelled and Tab moves through the page | dashboard | read-only, as superAdmin |
 | `generic-api-failure-handled` | Pages cope when the API fails | dashboard | read-only, as superAdmin |
 | `generic-dashboard-exports` | Dashboard exports download and match what the page shows | dashboard, orders | read-only, as superAdmin |

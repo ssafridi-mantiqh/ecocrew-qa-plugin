@@ -1,0 +1,59 @@
+# Numeric fields on the add/edit forms must refuse values that are not valid numbers for them: negative (counts, amounts, percent), letters,
+# whitespace only, blank, huge, and out of range (coordinates, percent). Forms: Add City (coordinates, search radius), Add configuration (points),
+# Manage-by-date slot limit, admin and pickup expense amounts, rate card material prices and footprint numbers, an Eco store product's prices.
+# Save is never pressed and any write the page sends is aborted by the browser and reported, so no record can be created or changed.
+# OBSERVED 2026-12-04: these inputs are plain text boxes; the messages come only from the form rules. Blank/whitespace/letters on Add City
+# latitude and longitude are covered by city-coordinates-reject-blank, which carries the owner-reported finding.
+# Cannot catch: a value the form accepts on screen but the server refuses (or the reverse): that needs a save, which this chain never does.
+id: numeric-fields-reject-invalid
+title: Numeric fields refuse negative, letters, blank, whitespace and huge values
+connects: [cities, groups, settlements, rate-card, dashboard, orders]
+tags: [generic, forms]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-numeric-validation
+    args:
+      targets:
+        - path: /master-directory/city
+          openLabel: Add City
+          fields:
+            - { id: city-form_latitude, label: Latitude, kind: lat, probes: [out-of-range] }
+            - { id: city-form_longitude, label: Longitude, kind: lng, probes: [out-of-range] }
+            - { id: city-form_searchRadius, label: Search radius, kind: count, probes: [whitespace, blank] }
+        - path: /master-directory/configuration
+          openLabel: Add
+          fields:
+            - { id: ecoCoinsConfigureForm_rewardingEcoPoints, label: Rewarding EcoPoints, kind: count, probes: [blank] }
+        - path: /master-directory/groups-pincodes/manage-by-date
+          openLabel: Add
+          fields:
+            - { id: SlotForm_limit, label: Limit, kind: count, probes: [whitespace, blank] }
+        - path: /settlements/admin-expenses
+          openLabel: Create new expense
+          fields:
+            - { id: adminExpense_amount, label: Expense amount, kind: amount, probes: [letters, whitespace, blank] }
+        - path: /settlements/list-pickup-expenses
+          openLabel: Create new expense
+          fields:
+            - { id: pickupExpense_amount, label: Expense amount, kind: amount, probes: [letters, whitespace, blank] }
+        - open: ratecard-material
+          fields:
+            - { id: basic_price, label: Price, kind: amount }
+            - { id: basic_b2bPrice, label: B2B price, kind: amount }
+            - { id: basic_capPrice, label: Cap price, kind: amount }
+            - { id: basic_trees, label: Trees, kind: count }
+        - open: ecostore-product
+          fields:
+            - { id: basic_originalPrice, label: Original price, kind: amount }
+            - { id: basic_discountedPrice, label: Discount price, kind: amount }
+            - { id: basic_discount, label: Discount %, kind: percent }
+            - { id: basic_tax, label: Tax, kind: percent }
+            - { id: basic_maxBuyableQty, label: Qty, kind: count }
+            - { id: basic_redeemableEcoPoints, label: Eco points, kind: count }
+    save: problems
+  - expect: empty
+    left: problems
+    explain: A numeric field accepts a value that is not a valid number for it, with no message
