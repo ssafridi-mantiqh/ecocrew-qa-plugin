@@ -8,7 +8,7 @@ You need the finished product and test credentials. You do **not** need the sour
 
 Two ways to test:
 
-1. **Order flow** (`run b2c`): places a real B2C order on the sandbox and walks it through the User App, the admin, the Pickup App, the Warehouse App and back, checking both admin views at every step.
+1. **Order flows** (`run b2c`, `run b2b`; `run` alone shows a menu): `run b2b` registers a business in the User App, approves it in the admin, places a business pickup, assigns and collects it. `run b2c` places a real B2C order on the sandbox and walks it through the User App, the admin, the Pickup App, the Warehouse App and back, checking both admin views at every step.
 2. **Chains** (`chains ...`): small checks that follow one change across connected modules ("change a role, does the sub-admin's sidebar change?", "is every rate-card item offered in the Pickup App?", "can a franchise admin read another city's data?"). Pick a module and run every chain that touches it, or run everything.
 
 Every run writes a report with: what passed, what failed, **known issues** (work in progress on the product side), differences between the two admin views, **backend and network findings** (5xx, slow calls, console errors), anything **Left behind** on the sandbox, and a last line saying whether a stronger model is needed (`Needs a stronger model: yes|no`).
@@ -34,7 +34,7 @@ You need a Web Admin URL and a Super Admin login. Use a sandbox or staging URL.
 2. **Set the password.** Copy `.env.example` to `.env` and put your Super Admin password in `ECOCREW_SUPERADMIN_PASSWORD` (or export it). Other names: `ECOCREW_SUBADMIN_PASSWORD`, `ECOCREW_CUSTOMER_OTP`, `ECOCREW_EXECUTIVE_PASSWORD`, `ECOCREW_MANAGER_PASSWORD`, `MAESTRO_BIN` (phone only). `.env` is never committed and passwords never reach the config, reports or logs.
 3. **`ecocrew-qa init --profile web`** asks for the admin URL, an optional environment name, your Super Admin email, optionally one more login (`name=email`; password variable `ECOCREW_<NAME>_PASSWORD`) and a city. It writes `ecocrew.qa.config.json` (no secrets).
 4. **`ecocrew-qa doctor --profile web`** checks Node, that the admin URL answers and that your passwords are set. Fix every `✗`. Once a run has signed in, the tool keeps a saved login session for that URL; runs then go without the password until the session expires (then chains are skipped with a reason until you set the password again). Plain `doctor` also checks the phone, apps and Maestro.
-5. **`ecocrew-qa chains run-all`** runs every read-only chain that needs no phone, in one run with one report. Add `--with-phone` or `--with-changes` only when you mean it (see Safety).
+5. **`ecocrew-qa run all`** (same as `chains run-all`) runs every read-only chain that needs no phone, in one run with one report. Add `--with-phone` or `--with-changes` only when you mean it (see Safety).
 6. **Read the report** (below) and run **`ecocrew-qa bug`** to turn the failures into `runs/<runId>/bugs.csv`.
 
 ## Commands
@@ -49,18 +49,24 @@ You need a Web Admin URL and a Super Admin login. Use a sandbox or staging URL.
 | `ecocrew-qa needs [--module <m>\|--tag <t>\|--id <chain>]` | The requirement gate: per chain, what is ready, skipped (login not configured), blocked (something missing) or needs a person's answer. Changes nothing. |
 | `ecocrew-qa preflight` | Read-only: wrong city, a still-open order, missing slot limit. Prints a network summary. |
 | `ecocrew-qa bootstrap [--warehouse <name>] [--admin-role <role>] [--no-admin] [--yes]` | Creates the QA logins a new environment lacks (executive, warehouse manager, franchise admin) from the Super Admin and saves them to `.env` and your config. `--no-admin` skips the franchise admin. Executives and managers cannot be deleted, only blocked. The franchise admin gets an existing role (roles are not edited) and, as seen on 2026-12-03, no warehouse: the admin form has no way to assign one. |
+| `ecocrew-qa run b2b [--yes] [--resume <runId>] [--cancel-on-stop]` | The business flow: register a business (or reuse `business.name`), approve it, place a one-time pickup, assign, collect with the Pickup App's Business tab. Stops at the closed order (unloading is not part of it). **Creates sandbox data**; asks first unless `--yes`. Optional config: `business.{name,upiId,addressLine}`, `run.b2bMaterial`, `run.b2bWeightKg`, `run.b2bRatePerKg` (checks the amount against that rate). |
 | `ecocrew-qa run b2c [--yes] [--resume <runId>]` | The order flow. **Creates and changes sandbox data**; asks first unless `--yes`. `--resume` continues a stopped run. `--executive-payment Cash|UPI|Donation` and `--payout Donation|UPI` pick the payment variant for one run. A stopped run keeps its open order so `--resume` can carry on (a new run cannot start while it is open); `--cancel-on-stop` cancels it instead. |
+| `ecocrew-qa run [<flow>]` | Natural names for the checks. `b2c` and `b2b` are the order flows above; `groups`, `pincodes`, `warehouses`, `settlements`, `roles`, `rate-card`, `ecostore`, `executives` run the matching chains (web only, read-only); `all` is `chains run-all`. `--with-phone` adds the phone chains (pincodes is web only without it), `--with-changes` the data-changing ones. No flow prints a numbered menu (without a terminal it prints the list and exits 2). `chains ...` keeps working. |
+| `ecocrew-qa edgecase add\|list\|suggest [--from <runId>] [--accept 1,3]` | Teach the plugin your own edge cases (next section). |
 | `ecocrew-qa chains map` | Which chains touch each module. |
 | `ecocrew-qa chains list [--module <m>]` | Describe the chains (needs the phone? changes data? which persona?). |
 | `ecocrew-qa chains run --module <m>` | Run every chain that touches that module. `--id <chain>` runs one; `--tag <suite>` runs a suite (`generic`, `resilience`, `lists`, ...). |
 | `ecocrew-qa chains run-all` | Run every **read-only** chain that needs **no phone**, in one run with one report and a per-chain summary. |
-| `ecocrew-qa chains run-all --with-phone` | Also the read-only chains that use the phone (the customer must have no open order). |
-| `ecocrew-qa chains run-all --with-changes` | Also the chains that **create or change data** (they clean up after themselves; see Safety). |
+| `ecocrew-qa chains run-all --with-phone` / `--with-changes` | Also the read-only chains that use the phone (the customer must have no open order) / also the chains that **create or change data** (they clean up after themselves; see Safety). |
 | `ecocrew-qa bug [--from <runId>] [--existing <csv>] [--include-known]` | Write `runs/<runId>/bugs.csv` (the team bug-sheet columns) from a run's failures and backend errors. Nothing is sent anywhere; an agent adds the rows to the spreadsheet after the tester approves. |
 | `ecocrew-qa feedback <runId>` | Bundle a run (redacted, no raw device logs) with your `agent_feedback.json` to send back. |
 | `ecocrew-qa scrub-runs` | Remove your passwords and codes from any older `runs/` folders. |
 
 Add `--yes` to skip the one question asked before data is changed (it never approves a human gate, below). Add `--url <adminUrl>` to point one run at another environment, for example a PR preview: the API base is detected from the admin's traffic and shown in the report (`--api <apiBase>` sets it yourself). `--city <name>` picks the header city for that run (a new environment may not have the city in your config). `--env <name>` uses an environment saved in your config (`environments: { uat: { adminUrl } }`).
+
+## Edge cases you know
+
+`ecocrew.edgecases.yaml` (git-ignored; path in config `edgeCases.file`) lists cases `run b2c` and `run b2b` check after a step you name. Each has `id, flow, after, title, expect` (your words) and one `check`: `admin-stage-is` (`stage`), `admin-amount-equals` (`value`), `admin-payment-mode-is` (`mode`), `ui-text-visible` (`app`, `text`; needs the phone) or `note-only` (reported as NOT TESTED). They only read. A case that is not met fails its step with its id and your wording, and `ecocrew-qa bug` turns it into a bug row. `edgecase add` asks the questions, `edgecase suggest` lists candidates from your last run (steps that were only OBSERVED, failed or not run; `--accept 1,3` adds them as notes). Example: [examples/ecocrew.edgecases.example.yaml](examples/ecocrew.edgecases.example.yaml).
 
 ## Human gates
 
@@ -92,7 +98,7 @@ Write one YAML file in `chains/` (see any existing one). Steps are `admin: <pers
 
 ## Not covered yet
 
-B2B order flow; UPI or Donation paid to the executive and the customer choosing UPI on a phone; payout visibility after the customer submits; an executive getting a new order before the warehouse unloads (needs a second customer); the Warehouse App beyond unloading; successful create or edit flows for most forms (only the executive and the slot override have one); filters on list pages; Eco store, Drives, Fleet and Driver (left out of the franchise model). See the acceptance doc for the full list.
+UPI or Donation paid to the executive and the customer choosing UPI on a phone; payout visibility after the customer submits; an executive getting a new order before the warehouse unloads (needs a second customer); the Warehouse App beyond unloading; successful create or edit flows for most forms (only the executive and the slot override have one); filters on list pages; Eco store, Drives, Fleet and Driver (left out of the franchise model). See the acceptance doc for the full list.
 
 ## Portability
 

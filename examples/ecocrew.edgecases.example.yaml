@@ -1,0 +1,43 @@
+# Copy to ecocrew.edgecases.yaml (git-ignored) and edit. Each case runs, read-only, right after the step named in "after".
+# Add one by questions instead: ecocrew-qa edgecase add      List: ecocrew-qa edgecase list
+# Checks: admin-stage-is (stage) | admin-amount-equals (value) | admin-payment-mode-is (mode)
+#         ui-text-visible (app: user|pickup|warehouse, text) | note-only (recorded as NOT TESTED)
+- id: assigned-stage-shows
+  flow: b2c
+  after: assign
+  title: Admin shows the order as assigned
+  expect: Once an executive is assigned, the order list says it is assigned to the pickup executive.
+  check: admin-stage-is
+  stage: assigned
+
+- id: cash-amount-matches-rate
+  flow: b2c
+  after: pickup-collect
+  title: Cash amount received
+  expect: The amount received is 245 rupees for the weight we collected.
+  check: admin-amount-equals
+  value: 245
+
+- id: b2b-pays-by-upi
+  flow: b2b
+  after: assign-b2b
+  title: Business order is paid by UPI
+  expect: The admin shows UPI as the payment mode.
+  check: admin-payment-mode-is
+  mode: UPI
+
+- id: no-cancel-after-assign-text
+  flow: b2c
+  after: rule-assigned-order
+  title: No Cancel Pickup text on the phone
+  expect: The User App shows "Track Pickup" while the order is assigned.
+  check: ui-text-visible
+  app: user
+  text: Track Pickup
+
+- id: customer-sms-sent
+  flow: b2c
+  after: place-order
+  title: Customer gets an SMS
+  expect: An SMS with the pickup code reaches the customer's phone (cannot be read by the plugin yet).
+  check: note-only

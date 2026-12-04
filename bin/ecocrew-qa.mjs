@@ -26,6 +26,7 @@ import { join, dirname } from 'node:path'
 import { createRunState, loadState } from '../src/state.mjs'
 import { executeSteps, firstUnfinished } from '../src/orchestrator.mjs'
 import { b2cSteps } from '../src/steps/b2c.mjs'
+import { b2bSteps } from '../src/steps/b2b.mjs'
 import { finishRun } from '../src/finish.mjs'
 import { bundleFeedback } from '../src/feedback.mjs'
 import { scrubDirectory } from '../src/redact-files.mjs'
@@ -36,6 +37,9 @@ import { runChains } from '../src/chains/run.mjs'
 import { VOCABULARY } from '../src/chains/vocabulary.mjs'
 import { parseChainsArgs, selectChains, formatModuleMap, formatChainList } from '../src/chains/cli.mjs'
 import { fileURLToPath } from 'node:url'
+import { ORDER_FLOWS, isWebFlow, parseFlowArgs, chainsForFlow, formatFlowMenu, pickFlow } from '../src/chains/flows.mjs'
+import { withEdgeCases } from '../src/edgecases.mjs'
+import { runEdgeCaseCommand } from '../src/edgecases-cli.mjs'
 import { makeConfirm } from '../src/confirm.mjs'
 import { createGates, parseGateArgs } from '../src/human-gate.mjs'
 import { planBootstrap, upsertEnv, runBootstrap } from '../src/admin/bootstrap.mjs'
@@ -70,8 +74,24 @@ async function main(argv) {
       rl.close()
     }
   }
-  if (cmd === 'run') {
-    if (argv[1] !== 'b2c') { console.error('Usage: ecocrew-qa run b2c [--yes] [--resume <runId>]'); return 2 }
+  if (cmd === 'run' && (!argv[1] || argv[1].startsWith('--'))) {
+    // no flow named: show the numbered menu (a question on a terminal, a plain list otherwise)
+    console.log(formatFlowMenu())
+    if (!process.stdin.isTTY) { console.error('Say which one: ecocrew-qa run <flow>'); return 2 }
+    const rl = createInterface({ input: process.stdin, output: process.stdout })
+    let picked
+    try { picked = pickFlow(await rl.question('Number or name: ')) } finally { rl.close() }
+    if (!picked) { console.error('Not one of the flows above.'); return 2 }
+    return main(['run', picked, ...argv.slice(1)])
+  }
+  if (cmd === 'edgecase') {
+    const rl = createInterface({ input: process.stdin, output: process.stdout })
+    try { return await runEdgeCaseCommand({ argv, config, home, runsDir: RUNS, ask: (q) => rl.question(q), interactive: Boolean(process.stdin.isTTY), stepIds: { b2c: b2cSteps.map((s) => s.id), b2b: b2bSteps.map((s) => s.id) }, secrets: Object.entries(process.env).filter(([k]) => /^ECOCREW_.*(PASSWORD|OTP)$/.test(k)).map(([, v]) => v).filter(Boolean), log: console.log, error: console.error }) } finally { rl.close() }
+  }
+  if (cmd === 'run' && ORDER_FLOWS.includes(argv[1])) {
+    let flowSteps = { b2c: b2cSteps, b2b: b2bSteps }[argv[1]]
+    // the tester's own edge cases (ecocrew.edgecases.yaml), merged in after the steps they name; none when the file does not exist
+    try { flowSteps = withEdgeCases(flowSteps, argv[1], config, { baseDir: home.root }) } catch (err) { console.error(err.message); return 2 }
     try { assertDataChangesAllowed(config, { changesData: true, allowProduction }) } catch (err) { console.error(err.message); return 2 }
     const yes = argv.includes('--yes')
     const resumeId = argv.includes('--resume') ? argv[argv.indexOf('--resume') + 1] : null
@@ -80,7 +100,7 @@ async function main(argv) {
     if (resumeId) {
       const previous = loadState(join(RUNS, resumeId, 'run_state.json'))
       state.values = { ...previous.values }
-      resumeFrom = firstUnfinished(b2cSteps.map((s) => s.id), previous.steps)
+      resumeFrom = firstUnfinished(flowSteps.map((s) => s.id), previous.steps)
       console.log(`Resuming ${resumeId} from step: ${resumeFrom ?? '(nothing left to run)'}`)
     }
     const runDir = join(RUNS, state.runId)
@@ -91,24 +111,24 @@ async function main(argv) {
     try {
       const ctx = { config, state, sessions: rt.sessions, maestro: rt.maestro, exec: rt.exec, env: process.env, secrets, runDir, confirm, log: console.log }
       if (resumeFrom === undefined && resumeId) return 0
-      await executeSteps(b2cSteps, ctx, { resumeFrom })
+      await executeSteps(flowSteps, ctx, { resumeFrom })
       return finishRun({ state, runDir, config, rt, secrets })
     } finally {
       rl.close()
       await rt.close()
     }
   }
-  if (cmd === 'chains') {
+  if (cmd === 'chains' || (cmd === 'run' && isWebFlow(argv[1]))) {
     let args
     let chains
     let allChains
     try {
-      args = parseChainsArgs(argv)
+      args = cmd === 'run' ? parseFlowArgs(argv) : parseChainsArgs(argv)
       chains = loadChains(fileURLToPath(new URL('../chains/', import.meta.url)), VOCABULARY)
       allChains = chains
       if (args.action === 'map') { console.log(formatModuleMap(chains)); return 0 }
       if (args.resume) throw new Error('--resume is not supported for chains yet: run the chain again')
-      const picked = args.action === 'run-all' ? selectForRunAll(chains, args) : selectChains(chains, args)
+      const picked = args.action === 'run-flow' ? chainsForFlow(chains, args.flow, args) : args.action === 'run-all' ? selectForRunAll(chains, args) : selectChains(chains, args)
       if (args.action === 'list') { console.log(formatChainList(picked)); return 0 }
       if (!picked.length) throw new Error('No chains match: nothing to run')
       chains = picked
@@ -165,7 +185,7 @@ async function main(argv) {
       } catch { /* the inventory is context only */ }
       state.chainMeta = [...chains, ...skipped.map((x) => allChains.find((c) => c.id === x.id)).filter(Boolean)].map((c) => ({ id: c.id, connects: c.connects, tags: c.tags ?? [], needs: { personas: c.needs.personas } }))
       state.chainsRun = [...chains.map((c) => c.id), ...skipped.map((x) => x.id)]
-      if (args.action === 'run-all') console.log(`Running ${chains.length} chains: ${chains.map((c) => c.id).join(', ')}`)
+      if (args.action === 'run-all' || args.action === 'run-flow') console.log(`Running ${chains.length} chains: ${chains.map((c) => c.id).join(', ')}`)
       await runChains(ctx, chains, VOCABULARY)
       return finishRun({ state, runDir, config, rt, secrets })
     } finally {
@@ -330,7 +350,7 @@ async function main(argv) {
       await rt.close()
     }
   }
-  console.error('Usage: ecocrew-qa init [--yes] [--profile web] | doctor [--profile web|full] | preflight | run b2c [--yes] [--resume <runId>] | chains list|map|run ... | diagnose --order <id>|--phone <mobile> [--all-cities] | screen | discover | bootstrap [--warehouse <name>] [--admin-role <role>] [--no-admin] [--yes] | needs [--module <m>|--tag <t>|--id <chain>] | bug [--from <runId>] [--existing <csv>] [--include-known] | feedback <runId> | scrub-runs')
+  console.error('Usage: ecocrew-qa init [--yes] [--profile web] | doctor [--profile web|full] | preflight | run [b2c|b2b|groups|pincodes|warehouses|settlements|roles|rate-card|ecostore|executives|all] [--yes] [--resume <runId>] [--with-phone] [--with-changes] | edgecase add|list|suggest | chains list|map|run ... | diagnose --order <id>|--phone <mobile> [--all-cities] | screen | discover | bootstrap [--warehouse <name>] [--admin-role <role>] [--no-admin] [--yes] | needs [--module <m>|--tag <t>|--id <chain>] | bug [--from <runId>] [--existing <csv>] [--include-known] | feedback <runId> | scrub-runs')
   return 2
 }
 

@@ -179,8 +179,8 @@ export async function readStock(s, warehouseId, opts = {}) {
  * (Waiting for the text "Pickup Executive Assigned" is wrong: the stepper label "Pickup executive assigned"
  * matches it case-insensitively and it passes at once.)
  */
-export async function assignExecutive(s, { orderId, slotId, name }, opts = {}) {
-  await withReauth(s, () => s.goto(`/pickup-schedule/occ-info-details/${orderId}/${slotId}`))
+export async function assignExecutive(s, { orderId, slotId, name, path = `/pickup-schedule/occ-info-details/${orderId}/${slotId}`, alreadyOpen = false }, opts = {}) {
+  if (!alreadyOpen) await withReauth(s, () => s.goto(path))
   const page = s.page
   const box = page.getByRole('combobox').filter({ hasText: 'Please select pickup executive' })
   await box.click({ timeout: 30000 })
