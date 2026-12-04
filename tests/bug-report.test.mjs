@@ -104,3 +104,14 @@ test('addManualBug appends rows with the next id, a duplicate note and no secret
   assert.match(b.Notes, /duplicate of B01/)
   assert.equal(pc(rf(file, 'utf8')).length, 2)
 })
+
+test('bug add: input that ends early exits 1 with a message, not a stack trace', async () => {
+  const { spawnSync } = await import('node:child_process')
+  const { mkdtempSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const home = mkdtempSync(`${tmpdir()}/bugadd-`)
+  const r = spawnSync('node', ['bin/ecocrew-qa.mjs', 'bug', 'add'], { input: 'x\n', encoding: 'utf8', env: { ...process.env, ECOCREW_QA_HOME: home } })
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /nothing saved/)
+  assert.doesNotMatch(r.stderr, /\n\s+at /)
+})
