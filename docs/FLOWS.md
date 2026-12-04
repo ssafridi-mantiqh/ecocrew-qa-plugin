@@ -56,11 +56,26 @@ Run: `ecocrew-qa run b2c`
 
 ## B2B pickups
 
-`b2b-order`. Business pickups listed under Ongoing, Completed and Cancelled.
+`b2b-order`. A business registers in the User App, the admin approves it, it places a pickup, an executive collects it, and the admin lists agree. Order steps run with `run b2b`; the list checks are chains.
 
-Run: `ecocrew-qa chains run --id <chain>`
+Run: `ecocrew-qa run b2b`
 
-1. **Status tabs and rows** (orders)
+1. **Customer registers a business** (user-app)
+   - Rule: Name, city, UPI ID, photo and address are required; the app thanks the customer and shows the details.
+   - Covered by: `ecocrew-qa run b2b`
+2. **Admin approves it under Businesses** (orders)
+   - Rule: A new business waits under Pending and moves to Active once verified.
+   - Covered by: `ecocrew-qa run b2b`
+3. **Business places a one-time pickup** (user-app)
+   - Rule: Switch Profile to the business, Raise Request, date, slot, payment; one open order per business.
+   - Covered by: `ecocrew-qa run b2b`
+4. **Admin assigns an executive** (orders, executives)
+   - Rule: Cancel and edit are offered before assignment and gone after.
+   - Covered by: `ecocrew-qa run b2b`
+5. **Executive collects and closes** (pickup-app, rate-card)
+   - Rule: Business pickups use the business rate card; the admin shows the closed order with the amount and payment mode chosen.
+   - Covered by: `ecocrew-qa run b2b`
+6. **Status tabs and rows** (orders)
    - Rule: A row sits in exactly one status tab; its detail page shows the same customer, status and slot.
    - Chains: `b2b-lists-consistent`, `b2b-detail-matches-list`, `b2b-search-by-mobile`
 

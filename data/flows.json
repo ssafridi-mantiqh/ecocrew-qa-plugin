@@ -37,9 +37,14 @@
     {
       "id": "b2b-order",
       "title": "B2B pickups",
-      "summary": "Business pickups listed under Ongoing, Completed and Cancelled.",
-      "run": "chains run --id <chain>",
+      "summary": "A business registers in the User App, the admin approves it, it places a pickup, an executive collects it, and the admin lists agree. Order steps run with `run b2b`; the list checks are chains.",
+      "run": "run b2b",
       "steps": [
+        { "id": "register", "title": "Customer registers a business", "modules": ["user-app"], "rule": "Name, city, UPI ID, photo and address are required; the app thanks the customer and shows the details.", "chains": [], "covered_by": "run b2b" },
+        { "id": "approve", "title": "Admin approves it under Businesses", "modules": ["orders"], "rule": "A new business waits under Pending and moves to Active once verified.", "chains": [], "covered_by": "run b2b" },
+        { "id": "place", "title": "Business places a one-time pickup", "modules": ["user-app"], "rule": "Switch Profile to the business, Raise Request, date, slot, payment; one open order per business.", "chains": [], "covered_by": "run b2b" },
+        { "id": "assign", "title": "Admin assigns an executive", "modules": ["orders", "executives"], "rule": "Cancel and edit are offered before assignment and gone after.", "chains": [], "covered_by": "run b2b" },
+        { "id": "collect", "title": "Executive collects and closes", "modules": ["pickup-app", "rate-card"], "rule": "Business pickups use the business rate card; the admin shows the closed order with the amount and payment mode chosen.", "chains": [], "covered_by": "run b2b" },
         { "id": "b2b-lists", "title": "Status tabs and rows", "modules": ["orders"], "rule": "A row sits in exactly one status tab; its detail page shows the same customer, status and slot.", "chains": ["b2b-lists-consistent", "b2b-detail-matches-list", "b2b-search-by-mobile"] }
       ]
     },

@@ -6,8 +6,11 @@ A Node 24 (ESM, no build step) command-line tool plus a skill that tests the Eco
 
 - `npm test` runs the whole suite (`node --test`, about 1 s, no network, no phone). Run it before every commit; it must be green.
 - `node bin/ecocrew-qa.mjs doctor [--profile web|full]` checks the setup. `preflight` is read-only.
+- `node bin/ecocrew-qa.mjs run [<flow>] [--with-phone] [--with-changes]`: `<flow>` is `b2c`, `b2b` (below) or a web flow (`groups`, `pincodes`, `warehouses`, `settlements`, `roles`, `rate-card`, `ecostore`, `executives`, `all`) that selects chains by module or tag (`src/chains/flows.mjs`, same rules as run-all). No flow prints a numbered menu (exit 2 without a terminal). The `chains ...` commands below stay as aliases.
+- `node bin/ecocrew-qa.mjs edgecase add | list | suggest [--from <runId>] [--accept 1,3]` manages the tester's `ecocrew.edgecases.yaml` (git-ignored, `src/edgecases.mjs`): read-only extra steps that `run b2c|b2b` merge in after the step each names (`withEdgeCases`); an unmet case fails as `edgecase:<flow>:<id>` and `bug` reports it. Example: `examples/ecocrew.edgecases.example.yaml`.
 - `node bin/ecocrew-qa.mjs chains list | map | run --id <chain> | run-all [--with-phone] [--with-changes]` runs chains. `needs --id <chain>` says what a chain still requires.
 - `node bin/ecocrew-qa.mjs run b2c [--resume <runId>] [--cancel-on-stop]` places and completes a real order. It changes data.
+- `node bin/ecocrew-qa.mjs run b2b [--resume <runId>] [--cancel-on-stop]` registers and approves a business, places, assigns and collects a business pickup. It changes data.
 - `bootstrap --city <c> --warehouse <w> [--no-admin]` creates the QA executive and manager from the Super Admin.
 
 ## Where things live
