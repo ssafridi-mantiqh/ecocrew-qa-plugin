@@ -15,9 +15,8 @@ const state = (over = {}) => ({
   ...over
 })
 
-test('the header is exactly the team bug sheet header', () => {
-  const header = readFileSync(new URL('../docs/bugs-2026-12-02.csv', import.meta.url), 'utf8').split('\n')[0]
-  assert.equal(BUG_COLUMNS.join(','), header)
+test('the header is the team bug sheet header', () => {
+  assert.equal(toCsv([]).split('\n')[0], 'ID,Priority,Title,Module / App,Status,Steps to reproduce,Expected,Actual,Evidence (chain / where),Notes')
 })
 
 test('failed steps and error-level network findings become rows; passes, warnings and known issues do not (unless asked)', () => {
@@ -67,4 +66,41 @@ test('errors the tool injected on purpose (API-failure chain) are never reported
     { severity: 'error', kind: 'server-error', endpoint: 'GET /order', detail: '2 times: GET 500 in 90 ms: {"message":"db down"}' }
   ] } }), secrets: [] })
   assert.deepEqual(rows.map((r) => r.Title), ['Backend error on GET /order'])
+})
+
+test('offerBugs saves bugs.csv only after a yes, and nothing when there are no failures', async () => {
+  const { mkdtempSync, existsSync: ex, readFileSync: rf } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join: j } = await import('node:path')
+  const { offerBugs } = await import('../src/bug-report.mjs')
+  const state = { runId: 'run-x', config: { env: { adminUrl: 'https://a' } }, steps: [{ id: 'c:s', title: 'Step', status: 'fail', detail: 'boom' }] }
+  const no = mkdtempSync(j(tmpdir(), 'bug-'))
+  assert.equal(await offerBugs({ state, runDir: no, confirm: async () => false, log: () => {} }), 0)
+  assert.equal(ex(j(no, 'bugs.csv')), false)
+  const yes = mkdtempSync(j(tmpdir(), 'bug-'))
+  assert.equal(await offerBugs({ state, runDir: yes, confirm: async () => true, log: () => {} }), 1)
+  assert.match(rf(j(yes, 'bugs.csv'), 'utf8'), /Step/)
+  let asked = false
+  assert.equal(await offerBugs({ state: { ...state, steps: [] }, runDir: yes, confirm: async () => { asked = true; return true }, log: () => {} }), 0)
+  assert.equal(asked, false)
+})
+
+test('addManualBug appends rows with the next id, a duplicate note and no secrets', async () => {
+  const { mkdtempSync, readFileSync: rf } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join: j } = await import('node:path')
+  const { addManualBug, parseCsv: pc } = await import('../src/bug-report.mjs')
+  const file = j(mkdtempSync(j(tmpdir(), 'bug-')), 'm.csv')
+  const answers = ['Back is stuck', 'User App', 'place order, press back', 'goes back', 'nothing, secret1234 shown', '', '']
+  const ask = async (q, def) => answers.shift() || def
+  const a = await addManualBug({ ask, file, secrets: ['secret1234'] })
+  assert.equal(a.ID, 'B01')
+  assert.equal(a.Priority, 'P2')
+  assert.doesNotMatch(a.Actual, /secret1234/)
+  const again = ['Back is stuck', '', 's', 'e', 'a', 'p1', 'n']
+  const b = await addManualBug({ ask: async (q, def) => again.shift() || def, file })
+  assert.equal(b.ID, 'B02')
+  assert.equal(b.Priority, 'P1')
+  assert.match(b.Notes, /duplicate of B01/)
+  assert.equal(pc(rf(file, 'utf8')).length, 2)
 })
