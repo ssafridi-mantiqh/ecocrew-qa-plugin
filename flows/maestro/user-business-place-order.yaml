@@ -1,0 +1,73 @@
+# User App: switch to the approved business profile and raise a One time pickup. Changes data: places a B2B order.
+# Params: PHONE, OTP, SLOT (Morning|Evening), BUSINESS_NAME (the profile to switch to).
+# The business pickup screen has the same rules as the personal one: the UPI saved on the business is preselected, and a sheet asks to
+# acknowledge the pickup charge (even when it is Rs 0).
+appId: com.ecocrew.app.sit
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- runFlow:
+    when:
+      visible: "WELCOME TO ECOCREW"
+    commands:
+      - tapOn: "Server Switch"
+      - tapOn: "SIT Server"
+      - waitForAnimationToEnd:
+          timeout: 4000
+      - tapOn: "Enter Mobile Number"
+      - inputText: ${PHONE}
+      - tapOn: "Continue"
+      - assertVisible: "Enter verification code"
+      - inputText: ${OTP}
+- extendedWaitUntil:
+    visible: "Explore Ecocrew"
+    timeout: 8000
+    optional: true
+- runFlow:
+    when:
+      visible: "Explore Ecocrew"
+    commands:
+      - tapOn: "Skip"
+- extendedWaitUntil:
+    visible: "Refer and Earn"
+    timeout: 30000
+- scrollUntilVisible:
+    element: "Business Profile"
+- scrollUntilVisible:
+    element: "Switch Profile"
+    centerElement: true
+- tapOn: "Switch Profile"
+# with more than one business the app asks which one to switch to: pick ours by name (the app title-cases it)
+- runFlow:
+    when:
+      visible: "Switch Business Profile"
+    commands:
+      - tapOn: "(?i)${BUSINESS_NAME}"
+- extendedWaitUntil:
+    visible: "Schedule a pickup request now"
+    timeout: 20000
+- tapOn: "Raise Request"
+- tapOn: "One time"
+- extendedWaitUntil:
+    visible: "Select your preferred slot"
+    timeout: 15000
+- tapOn: ".*${SLOT} Slot.*"
+- assertVisible: "Select payment acceptance mode"
+- tapOn: "Confirm pickup"
+- extendedWaitUntil:
+    visible: "Pickup charges applicable"
+    timeout: 8000
+    optional: true
+- runFlow:
+    when:
+      visible: "Pickup charges applicable"
+    commands:
+      - tapOn:
+          point: "10%,87%"
+      - tapOn: "Confirm pickup"
+- extendedWaitUntil:
+    visible: "Pickup request placed"
+    timeout: 30000
+- takeScreenshot: business-order-placed
