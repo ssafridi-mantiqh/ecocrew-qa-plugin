@@ -53,9 +53,9 @@ test('the README and skill document the v0.2 features', () => {
   for (const word of ['NEEDS HUMAN', 'ecocrew-qa bug', 'ecocrew-qa needs', '--approve', 'never sends anything to Google']) assert.ok(skill.includes(word), `SKILL.md does not mention "${word}"`)
 })
 
-test('plugin.json uses only fields the installed Antigravity plugins use, and starts with the same schema line', () => {
+test('plugin.json uses only the supported Antigravity fields', () => {
   const m = JSON.parse(readFileSync(new URL('../plugin.json', import.meta.url), 'utf8'))
-  const allowed = ['$schema', 'name', 'displayName', 'description', 'version', 'logo', 'suggestedPrompts', 'category', 'keywords', 'author', 'homepage', 'repository', 'license']
+  const allowed = ['name', 'displayName', 'version', 'description', 'suggestedPrompts']
   assert.deepEqual(Object.keys(m).filter((k) => !allowed.includes(k)), [])
   assert.equal(m.name, 'ecocrew-qa')
   assert.ok(m.suggestedPrompts.length >= 2)

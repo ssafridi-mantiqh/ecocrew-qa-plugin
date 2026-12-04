@@ -8,6 +8,7 @@ description: Use when a tester wants to test the Ecocrew Web Admin on any deploy
 You drive a small command-line tool. The tool does the repeatable work; you ask the questions, confirm before anything changes, hand every human decision to the human, and recover from surprises.
 
 ## Start here: ask, then choose
+Resolving the command: use `ecocrew-qa` if it is on the PATH; otherwise run `node <plugin-dir>/bin/ecocrew-qa.mjs` (everything below says `ecocrew-qa`), and run `npm install` in `<plugin-dir>` first if `node_modules` is missing.
 1. **Target.** Ask for the Web Admin URL (or a saved environment name) and which logins the tester has. **A Super Admin login alone is enough**; a city sub-admin or any other role is optional and enables more chains. Use `--url <adminUrl>` (the API base is detected; add `--api <apiBase>` only if asked) or `--env <name>`.
 2. **Profile.** Web Admin only is the default (`--profile web`: no phone, no Maestro). The phone apps need `--profile full` (chosen automatically for `run b2c` and `--with-phone`).
 3. Run `ecocrew-qa doctor --profile web` (or plain `doctor` for the phone setup). Fix every line marked `✗`. A Do Not Disturb warning is only a warning.
@@ -49,7 +50,7 @@ The tool reports the failed Maestro step and its folder. To look at the phone yo
 - **The tool never sends anything to Google.** You do that part: show the rows to the tester, ask which spreadsheet and tab (the team sheet has one tab per tester), get their approval for the external write, then append with your own Sheets plugin. If you have no Sheets access, hand over the CSV for manual import.
 
 ## What this does not cover yet
-B2B, eco store, serviceability, role editing, multiple warehouses, and the rules "customer cannot cancel after assignment" and "executive cannot get a new order until the warehouse unloads". Executive payment by UPI or Donation, and customer payout by UPI, have not been run on a phone. Say so rather than claiming coverage.
+Web Admin now has chains for B2B pickups, Eco store, serviceability, role editing (CRUD and role-edit effects), settlements and warehouse operations. Not covered: the Customer Support portal's five sub-lists (an external app), polygon edge and hole cases for serviceability (the admin exposes no geometry), the Warehouse App beyond its stock summary (outward, dismantle, fleet, expenses, finance and recyclable shifting are planned), numeric validation on the rate card and Eco store product forms, and a customer payout by UPI (it errors on the QA environment: "The id provided does not exist"). Executive payment by Donation has been run on a phone; UPI got as far as the payout. Say so rather than claiming coverage.
 
 
 ## Chains: test connected modules (`ecocrew-qa chains`)
