@@ -1,0 +1,20 @@
+# Master directory > Eco store (Categories, Brands, All products): the KPI strip matches the lists, category and brand product counts add up to
+# the products, names are present and unique, prices are valid numbers (discounted price not above the price, eco points whole numbers), each
+# product's category and brand exist, no two ACTIVE products share a name and brand, and each tab's table shows the API's first page. Read-only.
+# OBSERVED 2026-12-04 on the sandbox: a product whose discounted price is above its price, and active products listed twice under one brand.
+# Cannot catch: images, descriptions or how the User App shows a product.
+id: ecostore-master-data-well-formed
+known: "Four real data defects on the sandbox (2026-12-04): 'Daaham – Ecofriendly Water Bag – 5ltr' has a discounted price (1725) above its price (1500); 'Neem Wood Comb - set of 3', 'Bamboo Earbuds/ Ear Swabs - Pack of 80 x 2' and 'Eco Friendly Canvas Weekender Duffel Bag' are each active twice under one brand"
+title: Eco store categories, brands and products are well formed and add up
+connects: [orders]
+tags: [ecostore]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-ecostore-master
+    save: problems
+  - expect: empty
+    left: problems
+    explain: The Eco store master data has a missing name, a duplicate, an invalid price, a count that does not add up, or a table that differs from the API
