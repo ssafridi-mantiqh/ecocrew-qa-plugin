@@ -13,7 +13,7 @@ steps:
     args:
       paths: "{{visiblePaths}}"
       limit: 12
-      maxFilters: 4
+      maxFilters: 2
     save: problems
   - expect: empty
     left: problems
