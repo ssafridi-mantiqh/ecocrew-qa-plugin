@@ -33,7 +33,7 @@ export function judgeBlockedWrites(attempts) {
   return attempts.map((a) => `The form tried to save while only numbers were typed (blocked): ${a}`)
 }
 
-const FORM_CAP_MS = 60000 // one form may take at most this long; a stuck form is skipped with the reason, not waited on forever
+const FORM_CAP_MS = 40000 // one form may take at most this long; a stuck form is skipped with the reason, not waited on forever
 
 /** Runs fn but gives up after ms (the work may linger; the caller moves on). */
 function withCap(ms, fn, what) {

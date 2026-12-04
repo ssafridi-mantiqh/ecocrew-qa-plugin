@@ -1,6 +1,7 @@
 # Types whitespace only, and a value typed then cleared, into the required text fields of each add form and dialog, and checks the form
 # shows a message. SAVE is never pressed, so nothing is created. Forms are the ones the empty-form chains already cover.
 id: generic-field-validation
+known: OBSERVED 2026-12-04 the Add City Latitude field accepts a whitespace-only value with no message (reported by the owner; Save was never pressed, so the effect on saving is NOT TESTED); remove this marker once the form refuses it
 title: Required fields reject whitespace and cleared values
 connects: [cities, settlements, rate-card, ngos, managers, warehouses, executives]
 tags: [generic, forms]
