@@ -13,7 +13,8 @@
   "scripts": {
     "test": "node --test",
     "doctor": "node bin/ecocrew-qa.mjs doctor",
-    "run:b2c": "node bin/ecocrew-qa.mjs run b2c"
+    "run:b2c": "node bin/ecocrew-qa.mjs run b2c",
+    "install:antigravity": "bash scripts/install-antigravity.sh"
   },
   "dependencies": {
     "playwright-core": "^1.65.1",

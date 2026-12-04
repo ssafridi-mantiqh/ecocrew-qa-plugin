@@ -1,6 +1,6 @@
 # Ecocrew QA plugin: setup and first run
 
-Share this with anyone who will use the plugin, whatever agent they use. The Claude Code route is tested. The route for other agents (Antigravity, Codex) is not tested yet.
+Share this with anyone who will use the plugin, whatever agent they use. The Claude Code route is tested. The Antigravity install and the Codex route have not been run on a real machine yet.
 
 It tests the Ecocrew Web Admin, and optionally the User, Pickup and Warehouse phone apps. It writes a report and a bug list. A Super Admin login is enough to start.
 
@@ -14,7 +14,15 @@ It tests the Ecocrew Web Admin, and optionally the User, Pickup and Warehouse ph
 
 **Claude Code:** run `/plugin marketplace add ssafridi-mantiqh/ecocrew-qa-plugin`, then `/plugin install ecocrew-qa@ecocrew-qa`.
 
-**Any other agent (Antigravity, Codex, ...) or no agent:**
+**Antigravity:**
+```bash
+git clone https://github.com/ssafridi-mantiqh/ecocrew-qa-plugin.git
+cd ecocrew-qa-plugin
+bash scripts/install-antigravity.sh     # npm install, npm link, agy plugin install
+```
+Keep that folder: the `ecocrew-qa` command links to it. Then open Antigravity in any workspace. Click a suggested prompt on the plugin's page under **Customizations > Installed**, or ask it to test your Web Admin URL. The plugin's rules point it at the skill by themselves, so you don't need to tell it to read anything.
+
+**Codex, other agents, or no agent:**
 ```bash
 git clone https://github.com/ssafridi-mantiqh/ecocrew-qa-plugin.git
 cd ecocrew-qa-plugin
