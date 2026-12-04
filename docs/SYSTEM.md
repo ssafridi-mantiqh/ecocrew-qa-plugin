@@ -49,12 +49,13 @@ flowchart LR
 | Groups, Slots | Franchise admin, Ops | User App serviceability | `city-setup` |
 | Rate card, Payment modes, NGOs | HQ, Finance | Pickup App, User App | `city-setup` |
 | Orders (B2C) | Ops | all apps | `b2c-order` (`run b2c`) |
-| B2B pickups, Eco store | Ops | admin only | `b2b-order`, `ecostore` |
+| B2B pickups | Ops | all apps | `b2b-order` (`run b2b`, plus list chains) |
+| Eco store | Ops | admin only | `ecostore` |
 | Stock, Inward, Outward, Fleet | Warehouse | Warehouse App | `warehouse-stock` |
 | Settlements | Finance | orders, executives, NGOs | `settlements` |
 | Every page | all | | `cross-cutting` |
 
-Not covered yet: Warehouse App flows beyond stock (outward, dismantle, fleet, expenses, finance), the B2B order created end to end through the phone apps.
+Not covered yet: Warehouse App flows beyond stock (outward, dismantle, fleet, expenses, finance), the B2B warehouse unload and settlement legs.
 
 ## Rules a tester or agent must keep in mind
 
