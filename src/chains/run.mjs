@@ -85,6 +85,7 @@ export function chainToSteps(chain, vocabulary) {
     async run(ctx) {
       if (step.expect) return { label: 'VERIFIED', detail: compare(step, vars) }
       const handler = vocabulary[step.do]
+      process.stderr.write(`  [${new Date().toISOString().slice(11, 19)}] ${id} ${step.do}\n`) // progress, so a slow step is not mistaken for a hang
       const session = step.admin !== undefined ? ctx.sessions?.[step.admin] : undefined
       if (step.admin !== undefined && !session) throw new Error(`Persona ${step.admin} is not configured in this run`)
       ctx.autoPicked ??= {}

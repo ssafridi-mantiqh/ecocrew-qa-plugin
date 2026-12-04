@@ -218,7 +218,9 @@ export async function checkListFilters(s, paths, { maxFilters = 4 } = {}) {
       try {
         stats.filters++
         const before = countDataRows(await evalAfterNavigation(s.page, ROW_TEXTS_ALL))
-        await trigger.click()
+        // a filter that is hidden or disabled on this page (some depend on another filter) is skipped with the reason, not reported as broken
+        if (!(await trigger.isVisible().catch(() => false)) || !(await trigger.isEnabled().catch(() => false))) { stats.skipped.push(`${path}: ${label} is hidden or disabled`); stats.filters--; continue }
+        await trigger.click({ timeout: 10000 })
         await s.page.waitForTimeout(1200)
         const option = s.page.locator(OPTIONS).first()
         if ((await option.count()) === 0) { await s.page.keyboard.press('Escape'); continue }
