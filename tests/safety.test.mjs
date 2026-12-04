@@ -86,3 +86,16 @@ test('--cancel-on-stop turns on cancelOnStop for that run only', () => {
   assert.equal(applyOverrides(base, ['run', 'b2c']).run.cancelOnStop, undefined)
   assert.equal(base.run.cancelOnStop, undefined)
 })
+
+test('payment variant flags set the run options and reject unknown values', async () => {
+  const { applyOverrides } = await import('../src/safety.mjs')
+  const { loadConfig } = await import('../src/config.mjs')
+  const c = loadConfig(undefined, {})
+  const o = applyOverrides(c, ['run', 'b2c', '--executive-payment', 'UPI', '--payout', 'UPI', '--cancel-on-stop'])
+  assert.equal(o.run.executivePayment, 'UPI')
+  assert.equal(o.run.customerPayout, 'UPI')
+  assert.equal(o.run.cancelOnStop, true)
+  assert.equal(c.run.executivePayment, 'Cash')
+  assert.throws(() => applyOverrides(c, ['--payout', 'Cash']), /Donation or UPI/)
+  assert.throws(() => applyOverrides(c, ['--executive-payment', 'Bitcoin']), /Cash, UPI or Donation/)
+})

@@ -50,6 +50,12 @@ export function applyOverrides(config, argv) {
   const out = { ...config, env: { ...config.env } }
   if (city) out.city = { ...config.city, name: city }
   if (argv.includes('--cancel-on-stop')) out.run = { ...config.run, cancelOnStop: true }
+  const exec = valueOf(argv, '--executive-payment')
+  const payout = valueOf(argv, '--payout')
+  if (exec !== null && !['Cash', 'UPI', 'Donation'].includes(exec)) throw new Error(`--executive-payment must be Cash, UPI or Donation (got "${exec}")`)
+  if (payout !== null && !['Donation', 'UPI'].includes(payout)) throw new Error(`--payout must be Donation or UPI (got "${payout}"); Cash is chosen by the executive`)
+  if (exec) out.run = { ...(out.run ?? config.run), executivePayment: exec }
+  if (payout) out.run = { ...(out.run ?? config.run), customerPayout: payout }
   if (envName) {
     const known = Object.keys(config.environments ?? {})
     const e = config.environments?.[envName]

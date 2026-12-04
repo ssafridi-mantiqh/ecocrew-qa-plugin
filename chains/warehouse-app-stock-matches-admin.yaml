@@ -1,0 +1,25 @@
+# The Warehouse App's Stock Summary (Profile > Stock Summary) shows the same stock as the admin's warehouse page: total, and kg and value per category.
+# Needs the phone and the manager login (manager.mobile and ECOCREW_MANAGER_PASSWORD); the manager must belong to the warehouse the admin shows for this city.
+# Read-only. OBSERVED 2026-12-04 on Kadapa: the app showed Total ₹76.00 and Plastic 11.00 kg / ₹76.00.
+id: warehouse-app-stock-matches-admin
+title: The Warehouse App stock summary matches the admin's warehouse stock
+connects: [warehouses, stock, warehouse-app]
+tags: [warehouse-app]
+needs:
+  personas: [superAdmin]
+  phone: [manager]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: read-stock
+    save: adminStock
+  - app: warehouse
+    do: read-warehouse-app-stock
+    save: appStock
+  - app: calc
+    do: compare-app-admin-stock
+    args: { app: appStock, admin: adminStock }
+    save: problems
+  - expect: empty
+    left: problems
+    explain: The Warehouse App stock summary differs from the admin's

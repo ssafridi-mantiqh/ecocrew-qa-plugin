@@ -24,6 +24,7 @@ import { runMaestroFlow } from '../maestro.mjs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { checkServedPincodes } from '../admin/serviceability.mjs'
+import { parseWarehouseAppStock, compareAppStockToAdmin } from './warehouseapp.mjs'
 import { checkB2bListsConsistent, checkB2bDetailMatchesList, checkB2bSearchByMobile } from '../admin/b2b.mjs'
 import { checkEcoStoreTabs, checkEcoStoreDetails, checkEcoCancelReasons } from '../admin/ecostore.mjs'
 import { cancelCustomerOrders } from '../admin/ordercancel.mjs'
@@ -127,6 +128,20 @@ export const VOCABULARY = {
       throw err
     }
   },
+  /** Warehouse App as the manager: Profile > Stock Summary, read from the screen as {total, categories}. Read-only. */
+  'read-warehouse-app-stock': async (ctx) => {
+    const r = await runMaestroFlow({
+      maestroBin: ctx.maestro.bin, device: ctx.maestro.device, exec: ctx.exec,
+      flow: join(fileURLToPath(new URL('../../flows/maestro/', import.meta.url)), 'warehouse-stock-summary.yaml'),
+      env: { PHONE: ctx.config.manager.mobile, PASSWORD: ctx.env.ECOCREW_MANAGER_PASSWORD },
+      debugDir: join(ctx.runDir, 'maestro', 'warehouse-stock-summary'),
+      secrets: ctx.secrets
+    })
+    if (!r.passed) throw new Error(`Phone flow warehouse-stock-summary stopped at: ${r.failedStep ?? 'unknown step'}`)
+    return parseWarehouseAppStock(await ctx.maestro.hierarchy())
+  },
+  /** Pure: problems when the Warehouse App stock (vars[args.app]) differs from the admin's (vars[args.admin]). */
+  'compare-app-admin-stock': async (ctx, args, { vars }) => compareAppStockToAdmin(vars[args.app], vars[args.admin]),
   /** Pure: sum of the category values of vars[args.stock]. */
   'stock-sum': async (ctx, args, { vars }) => stockSum(vars[args.stock]),
   /** Pure: the total shown on the stock summary of vars[args.stock]. */
