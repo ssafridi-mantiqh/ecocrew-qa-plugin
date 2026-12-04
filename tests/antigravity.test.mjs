@@ -25,3 +25,34 @@ test('rules/AGENTS.md has no frontmatter, points at the skill and keeps the safe
   assert.match(t, /--allow-production-writes/)
   assert.match(t, /Never print, echo, log or write a password/)
 })
+
+test('guard hook: secret files are denied, .env.example is not, human-only flags ask, the rest is allowed', async () => {
+  const { decide } = await import('../scripts/antigravity-guard.mjs')
+  const call = (name, args) => decide({ toolCall: { name, args } }).decision
+  for (const t of ['read_file', 'write_file', 'edit_file']) {
+    assert.equal(call(t, { Path: '/Users/x/.ecocrew-qa/.env' }), 'deny')
+    assert.equal(call(t, { Path: 'C:\\p\\ecocrew.qa.config.json' }), 'deny')
+    assert.equal(call(t, { Path: '/repo/.env.example' }), 'allow')
+  }
+  assert.equal(call('run_command', { CommandLine: 'cat ~/.ecocrew-qa/.env' }), 'deny')
+  assert.equal(call('run_command', { CommandLine: 'ecocrew-qa run b2c --yes' }), 'force_ask')
+  assert.equal(call('run_command', { CommandLine: 'node bin/ecocrew-qa.mjs chains run-all --allow-production-writes' }), 'force_ask')
+  assert.equal(call('run_command', { CommandLine: 'ecocrew-qa run all' }), 'allow')
+  assert.equal(call('run_command', { CommandLine: 'cat .env.example' }), 'allow')
+  assert.equal(call('run_command', { CommandLine: 'npm install --yes' }), 'allow')
+  assert.equal(decide({}).decision, 'allow')
+})
+
+test('guard hook: always exits 0 with JSON on stdout, even for input it cannot parse; hooks.json wires it', async () => {
+  const { spawnSync } = await import('node:child_process')
+  const run = (input) => spawnSync('node', ['scripts/antigravity-guard.mjs'], { input, encoding: 'utf8' })
+  const bad = run('not json')
+  assert.equal(bad.status, 0)
+  assert.deepEqual(JSON.parse(bad.stdout), { decision: 'allow' })
+  const deny = run(JSON.stringify({ toolCall: { name: 'edit_file', args: { Path: '/x/.env' } } }))
+  assert.equal(deny.status, 0)
+  assert.equal(JSON.parse(deny.stdout).decision, 'deny')
+  const h = JSON.parse(readFileSync('hooks.json', 'utf8'))['ecocrew-guard'].PreToolUse[0]
+  assert.match(h.matcher, /run_command/)
+  assert.ok(existsSync(h.hooks[0].command.split(' ')[1]))
+})
