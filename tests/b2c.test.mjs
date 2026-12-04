@@ -112,3 +112,7 @@ test('cleanup keeps a stopped run\'s order so --resume can continue, and cancels
   assert.deepEqual(calls, ['o1'])
   assert.match(cancelled.detail, /Cancelled 1/)
 })
+
+test('payment mode is compared without regard to letter case (the admin shows "Upi" for UPI)', () => {
+  assert.deepEqual(checkCollected({ ...occ, paymentMode: 'Upi', amountReceived: 9 }, { ...run, executivePayment: 'UPI' }), [])
+})

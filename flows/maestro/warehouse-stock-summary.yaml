@@ -1,0 +1,39 @@
+# Warehouse App: sign in as the manager and open Profile > Stock Summary, then stop on that screen (the tool reads it). Read-only.
+# Params: PHONE (manager mobile), PASSWORD.
+appId: com.ecocrew.warehouse.sit
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- runFlow:
+    when:
+      visible: "Enter Mobile Number"
+    commands:
+      - tapOn: "Enter Mobile Number"
+      - inputText: ${PHONE}
+      - tapOn: "Password"
+      - inputText: ${PASSWORD}
+      - hideKeyboard
+      - tapOn:
+          id: "ecocrew.loginSubmitBtn"
+- extendedWaitUntil:
+    visible: "Skip"
+    timeout: 8000
+    optional: true
+- runFlow:
+    when:
+      visible: "Skip"
+    commands:
+      - tapOn: "Skip"
+- extendedWaitUntil:
+    visible:
+      id: "ecocrew.tabProfile"
+    timeout: 30000
+- tapOn:
+    id: "ecocrew.tabProfile"
+- tapOn: "Stock Summary"
+- extendedWaitUntil:
+    visible: "Total Stock Summary.*"
+    timeout: 20000
+- takeScreenshot: w-stock-summary

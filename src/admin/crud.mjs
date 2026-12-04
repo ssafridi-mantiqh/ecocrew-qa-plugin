@@ -43,7 +43,7 @@ const ROW = 'main tbody tr.ant-table-row'
 function COMMENT_ROWS() {
   return [...document.querySelectorAll('main tbody tr.ant-table-row')].map((r) => [...r.querySelectorAll('td')].map((td) => td.innerText.replace(/\s+/g, ' ').trim()))
 }
-function CLICK_COMMENT_ACTION({ label, edit }) {
+export function CLICK_COMMENT_ACTION({ label, edit }) {
   const row = [...document.querySelectorAll('main tbody tr.ant-table-row')].find((r) => r.querySelectorAll('td')[1]?.innerText.trim() === label)
   const buttons = row ? [...row.querySelectorAll('td:last-child button')] : []
   const button = buttons.find((b) => /_edit_/.test(b.className) === edit)
@@ -52,7 +52,7 @@ function CLICK_COMMENT_ACTION({ label, edit }) {
   return true
 }
 
-async function openComments(s) {
+export async function openComments(s) {
   await s.goto(COMMENTS)
   await s.page.waitForSelector(ROW, { timeout: 30000 })
   await s.page.waitForTimeout(2000)

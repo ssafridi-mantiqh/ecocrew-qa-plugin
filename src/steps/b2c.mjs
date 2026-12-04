@@ -54,7 +54,7 @@ export function checkCollected(occ, run) {
   const m = occ.materials.find((x) => x.material === run.material)
   if (!m) problems.push(`Material "${run.material}" is not in the order (found: ${occ.materials.map((x) => x.material).join(', ') || 'none'})`)
   else if (m.qty !== run.weightKg) problems.push(`Quantity is ${m.qty} kg but ${run.weightKg} kg was entered`)
-  if (occ.paymentMode !== run.executivePayment) problems.push(`Payment mode is "${occ.paymentMode}" but "${run.executivePayment}" was chosen`)
+  if (String(occ.paymentMode).toLowerCase() !== String(run.executivePayment).toLowerCase()) problems.push(`Payment mode is "${occ.paymentMode}" but "${run.executivePayment}" was chosen`)
   if (run.executivePayment === 'Cash') {
     const expected = occ.pickupValue + occ.pickupCharges
     if (Math.abs(occ.amountReceived - expected) > 0.01) problems.push(`Amount received is ₹${occ.amountReceived} but pickup value plus charges is ₹${expected}`)
@@ -224,7 +224,9 @@ export const b2cSteps = [
   {
     id: 'pickup-collect', title: 'Pickup App: add the material and close the pickup', mutates: true, usesAdmin: true,
     async run(ctx) {
-      const r = await phone(ctx, 'pickup-collect', 'executive')
+      // the phone part is done once: a resume after a failed admin check must not redo a pickup that is already closed
+      const r = ctx.state.values.collectDone ? { debugDir: null } : await phone(ctx, 'pickup-collect', 'executive')
+      setValue(ctx.state, 'collectDone', true)
       await expectStatusEverywhere(ctx, 'pickup-collect', STATUS.CLOSED, ongoing(ctx))
       const views = await readBoth(ctx, (s) => readOcc(s, ids(ctx)))
       for (const [persona, occ] of Object.entries(views)) {

@@ -1,0 +1,28 @@
+# Add City: latitude and longitude must refuse letters, whitespace only and a blank value. Types into the boxes only; Save is never pressed and any
+# write is aborted by the browser, so no city can be created.
+# The owner reported that Add City latitude accepts blank/whitespace. NOT reproduced at the field level on 2026-12-04: the form shows "Please
+# enter latitude!" for both blank and whitespace. What IS accepted with no message (OBSERVED twice, after the field was reset to a valid value):
+# letters ("abc") in latitude and longitude. The reported blank case may only show at Save, which this chain cannot press without creating a
+# city. The chain stays known until a person confirms where blank gets through and the letters gap is fixed.
+id: city-coordinates-reject-blank
+known: Add City latitude and longitude accept letters (abc) with no message; the owner-reported blank/whitespace case was not reproduced at the field level (2026-12-04)
+title: Add City latitude and longitude refuse blank, whitespace and letters
+connects: [cities]
+tags: [generic, forms]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-numeric-validation
+    args:
+      targets:
+        - path: /master-directory/city
+          openLabel: Add City
+          fields:
+            - { id: city-form_latitude, label: Latitude, kind: lat, probes: [letters, whitespace, blank] }
+            - { id: city-form_longitude, label: Longitude, kind: lng, probes: [letters, whitespace, blank] }
+    save: problems
+  - expect: empty
+    left: problems
+    explain: Add City latitude or longitude accepts a blank, whitespace or letter value with no message
