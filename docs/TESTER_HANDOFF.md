@@ -1,49 +1,65 @@
-# Tester handoff message
+# Ecocrew QA plugin: setup and first run
 
-The message to send a new tester. Written for QA testers who have Claude Code and a sandbox login. Fill in the name at the end. For other agents (Antigravity, Codex), step 1 differs: see the README.
+Share this with anyone who will use the plugin, whatever agent they use. The Claude Code route is tested. The route for other agents (Antigravity, Codex) is not tested yet.
 
----
+It tests the Ecocrew Web Admin, and optionally the User, Pickup and Warehouse phone apps. It writes a report and a bug list. A Super Admin login is enough to start.
 
-**Subject: Ecocrew QA plugin: ready to try**
+## You need
+- Read access to the private GitHub repo `ssafridi-mantiqh/ecocrew-qa-plugin`. Ask the owner if the link doesn't open.
+- Node 24 or newer, and Google Chrome.
+- A **sandbox or staging** Web Admin URL and a Super Admin password. Never use production.
+- Phone testing only: an Android phone with USB debugging, `adb`, Maestro 2.13.0, and the SIT builds of the three apps.
 
-Hi,
+## 1. Install
 
-The Ecocrew QA plugin tests the Web Admin for you and, if you have a phone, the User, Pickup and Warehouse apps too. It follows one change across connected modules, such as "change a role, does the sub-admin's sidebar change?". It also writes a report and a bug list. A Super Admin login is enough to start.
+**Claude Code:** run `/plugin marketplace add ssafridi-mantiqh/ecocrew-qa-plugin`, then `/plugin install ecocrew-qa@ecocrew-qa`.
 
-**Before you start**
-- You need read access to the GitHub repo `ssafridi-mantiqh/ecocrew-qa-plugin`. It's private, so ask me if the link doesn't open.
-- You need Node 24 or newer, Google Chrome, and Claude Code.
-- You need a **sandbox or staging** Web Admin URL and a Super Admin password. Don't use production.
+**Any other agent (Antigravity, Codex, ...) or no agent:**
+```bash
+git clone https://github.com/ssafridi-mantiqh/ecocrew-qa-plugin.git
+cd ecocrew-qa-plugin
+npm install
+```
+Open that folder in your agent and tell it: *"Read `skills/ecocrew-qa/SKILL.md` and follow it. Help me test the Web Admin at `<sandbox URL>`."* Without an agent, run the commands yourself, writing `node bin/ecocrew-qa.mjs` wherever the steps below say `ecocrew-qa`.
 
-**Setup (about 5 minutes)**
-1. In Claude Code, run `/plugin marketplace add ssafridi-mantiqh/ecocrew-qa-plugin`, then `/plugin install ecocrew-qa@ecocrew-qa`.
-2. Copy `.env.example` to `.env` and put your Super Admin password in `ECOCREW_SUPERADMIN_PASSWORD`. Never paste a password into a chat, a file or a bug report.
-3. Run `ecocrew-qa init --profile web`. It asks for the admin URL and your login, and writes your config. Neither goes into git.
-4. Run `ecocrew-qa doctor --profile web`. Fix any ✗ before you go on.
+## 2. Set your password
+Create the file `~/.ecocrew-qa/.env` (make the folder if it's missing) containing:
+```
+ECOCREW_SUPERADMIN_PASSWORD=<your password>
+```
+The other variable names are in `.env.example`: `ECOCREW_SUBADMIN_PASSWORD`, `ECOCREW_CUSTOMER_OTP`, `ECOCREW_EXECUTIVE_PASSWORD`, `ECOCREW_MANAGER_PASSWORD`, `MAESTRO_BIN`. You only need the ones for the logins you have.
 
-**Your first run**
-- `ecocrew-qa run all` runs every read-only check that needs no phone. It changes nothing.
-- `ecocrew-qa run` on its own shows a menu. You can pick one module, such as `groups`, `roles` or `rate-card`.
-- Read the report. A check that doesn't apply to your setup is **skipped** with a reason. That is not a failure.
+**Never paste a password into a chat, a bug report or a commit.**
 
-**Only when you mean to**
-- `run b2c` and `run b2b` place real orders on the sandbox and need a phone with adb, Maestro 2.13.0 and the SIT builds of the apps. They change data, they ask first, and they won't start while an order is open.
-- `--with-changes` adds checks that create or change data. They clean up after themselves.
-- Don't use `--yes` or `--allow-production-writes` unless I've told you to.
+## 3. Configure and check
+```bash
+ecocrew-qa init --profile web      # asks for the admin URL and your login
+ecocrew-qa doctor --profile web    # fix every ✗ before going on
+```
 
-**Logging bugs**
-- At the end of a run it lists the possible bugs and asks "Save them to a bugs file?". Say yes to get `runs/<runId>/bugs.csv`.
-- If you find something by hand, run `ecocrew-qa bug add`. It asks a few questions and saves the row to `runs/manual-bugs.csv`.
-- Nothing is sent anywhere. You add the rows to your tab of the bug sheet. Priorities are only suggestions, so check them.
-- Before you file a bug, look at the matching admin setting. Many app differences follow a setting such as slots, the pickup charge or `app_version`.
+## 4. First run
+```bash
+ecocrew-qa run all     # every read-only check, no phone, changes nothing
+ecocrew-qa run         # a menu, to test one module (groups, roles, rate-card, ...)
+```
+Read the report in `~/.ecocrew-qa/runs/<runId>/`. A check that doesn't apply to your setup is **skipped** with a reason. That is not a failure.
 
-**What to send back**
-Run `ecocrew-qa feedback <runId>`. It bundles a run with passwords and device logs removed. Send me that, plus anything that confused you or any check you think is wrong.
+## 5. Only when you mean to
+- `run b2c` and `run b2b` place real orders on the sandbox. They need a phone, they change data, they ask first, and they won't start while an order is open.
+- `--with-changes` adds checks that create or change data and then clean up.
+- `--with-phone` adds the read-only phone checks. Turn on Do Not Disturb first.
+- Don't use `--yes` or `--allow-production-writes` unless the owner has told you to.
 
-**Known limits**
-- The phone flows need the phone near the pickup address. Turn on Do Not Disturb first.
-- Executives and managers can't be deleted, only blocked. Don't create extra ones.
-- Some chains were written on the Kadapa setup. If one fails only because your city is different, tell me.
+## 6. Log bugs
+- A run ends by listing possible bugs and asking whether to save them. Say yes to get `runs/<runId>/bugs.csv`.
+- For a bug you found by hand, run `ecocrew-qa bug add`.
+- Nothing is sent anywhere. You add the rows to your tab of the bug sheet. Priorities are suggestions, so check them.
+- Before you file a bug, look at the matching admin setting. Slots, the pickup charge and `app_version` often explain an app difference.
 
-Thanks,
-Shahid
+## 7. Send feedback
+Run `ecocrew-qa feedback <runId>`. It bundles a run with passwords and device logs removed. Send it to the owner with anything that confused you.
+
+## Good to know
+- Executives and managers can't be deleted, only blocked. Don't create extras.
+- The phone must be near the pickup address for the Pickup App.
+- Some chains were written on the Kadapa setup. If one fails only because your city differs, tell the owner.
