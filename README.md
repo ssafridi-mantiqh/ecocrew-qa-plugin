@@ -13,7 +13,7 @@ Two ways to test:
 
 Every run writes a report with: what passed, what failed, **known issues** (work in progress on the product side), differences between the two admin views, **backend and network findings** (5xx, slow calls, console errors), anything **Left behind** on the sandbox, and a last line saying whether a stronger model is needed (`Needs a stronger model: yes|no`).
 
-Chain list: [docs/CHAINS.md](docs/CHAINS.md). Latest results and what is still not covered: [docs/acceptance-slice2-2026-12-01.md](docs/acceptance-slice2-2026-12-01.md). Bugs found so far: [docs/bugs-2026-12-02.csv](docs/bugs-2026-12-02.csv).
+Chain list: [docs/CHAINS.md](docs/CHAINS.md). What it is and why (for Ecocrew staff): [docs/OVERVIEW.md](docs/OVERVIEW.md). Earlier acceptance notes: [docs/archive/](docs/archive/). Bugs found so far: [docs/bugs-2026-12-02.csv](docs/bugs-2026-12-02.csv).
 
 ## What you need
 
