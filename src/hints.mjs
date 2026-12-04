@@ -33,5 +33,6 @@ export function humanHelp(stepId, runId) {
       `Run it again with: ecocrew-qa chains run --id ${chain} --yes`
     ]
   }
-  return [...(HELP[stepId] ?? GENERIC), `Continue with: ecocrew-qa run b2c --resume ${runId}`]
+  const flow = /b2b|business/.test(stepId) ? 'b2b' : 'b2c'
+  return [...(HELP[stepId] ?? GENERIC), `Continue with: ecocrew-qa run ${flow} --resume ${runId}`]
 }
