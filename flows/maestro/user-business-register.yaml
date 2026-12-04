@@ -1,0 +1,104 @@
+# User App: register a business from Profile > Register as a Business (name, city, UPI ID, photo, location). Changes data: creates a pending business for the customer.
+# Do not use hideKeyboard on this form: it sends Back, which leaves the form and the app.
+# Params: PHONE, OTP, BUSINESS_NAME (letters, digits and spaces only: an underscore makes the box turn red), CITY, UPI_ID, ADDRESS_LINE.
+# The photo comes from the phone's gallery: the run pushes a plain QA image first (newest picture, first tile of the picker).
+appId: com.ecocrew.app.sit
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- runFlow:
+    when:
+      visible: "WELCOME TO ECOCREW"
+    commands:
+      - tapOn: "Server Switch"
+      - tapOn: "SIT Server"
+      - waitForAnimationToEnd:
+          timeout: 4000
+      - tapOn: "Enter Mobile Number"
+      - inputText: ${PHONE}
+      - tapOn: "Continue"
+      - assertVisible: "Enter verification code"
+      - inputText: ${OTP}
+- extendedWaitUntil:
+    visible: "Explore Ecocrew"
+    timeout: 8000
+    optional: true
+- runFlow:
+    when:
+      visible: "Explore Ecocrew"
+    commands:
+      - tapOn: "Skip"
+- extendedWaitUntil:
+    visible: "Refer and Earn"
+    timeout: 30000
+- tapOn:
+    point: "91%,7%"
+- tapOn: "Register as a Business"
+# the page opens on a banner and then scrolls to the form: tapping before it settles misses the box, and typing into no box leaves the form
+- extendedWaitUntil:
+    visible: "Register Your Business.*"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 4000
+# the first tap only collapses the banner; the second one focuses the box
+- tapOn: "Enter your business name"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Enter your business name"
+- inputText: ${BUSINESS_NAME}
+- tapOn: "Select your city"
+# with the keyboard still up the first tap only closes it
+- extendedWaitUntil:
+    visible: ${CITY}.*
+    timeout: 3000
+    optional: true
+- runFlow:
+    when:
+      notVisible: ${CITY}.*
+    commands:
+      - tapOn: "Select your city"
+- tapOn: ${CITY}.*
+- tapOn: "Enter your UPI ID"
+- inputText: ${UPI_ID}
+# tap the heading to drop the keyboard (hideKeyboard would send Back)
+- tapOn: "Register Your Business.*"
+- scrollUntilVisible:
+    element: "Tap to upload photo"
+    centerElement: true
+- tapOn: "Tap to upload photo"
+# the system photo picker is outside the app: pick the first (newest) tile by position, then Done, then accept the crop
+- extendedWaitUntil:
+    visible: "Search Google Photos"
+    timeout: 10000
+- tapOn:
+    point: "17%,52%"
+- tapOn:
+    point: "86%,93%"
+- tapOn: "CROP"
+- extendedWaitUntil:
+    visible: "Upload Complete"
+    timeout: 20000
+- tapOn: "Enter Business Location"
+- extendedWaitUntil:
+    visible: "Add Address"
+    timeout: 20000
+- tapOn: "Add Address"
+- tapOn: "Complete address.*"
+- inputText: ${ADDRESS_LINE}
+# Enter closes the keyboard on this box and shows the Add Address button
+- pressKey: Enter
+- tapOn: "Add Address"
+- extendedWaitUntil:
+    visible: "Confirm Registration"
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Confirm Registration"
+- extendedWaitUntil:
+    visible: "Thank You For Your submission"
+    timeout: 30000
+# the app title-cases the name, so compare without case
+- assertVisible: "(?i)${BUSINESS_NAME}"
+- takeScreenshot: business-registered

@@ -61,15 +61,19 @@ test('readHierarchy parses the JSON that follows any warning lines', async () =>
 })
 
 const flows = () => readdirSync(FLOW_DIR).filter((f) => f.endsWith('.yaml'))
-const PARAMS = ['PICK', 'DAY', 'EXPECT_CANCEL', 'PHONE', 'OTP', 'PASSWORD', 'PICKUP_CODE', 'UNLOAD_OTP', 'WEIGHT_KG', 'SLOT', 'EXEC_PAYMENT', 'EDGE_CASES', 'CUSTOMER_PAYOUT', 'MATERIAL', 'WAREHOUSE', 'PLACE', 'RESULT']
+const PARAMS = ['PICK', 'DAY', 'EXPECT_CANCEL', 'PHONE', 'OTP', 'PASSWORD', 'PICKUP_CODE', 'UNLOAD_OTP', 'WEIGHT_KG', 'SLOT', 'EXEC_PAYMENT', 'EDGE_CASES', 'CUSTOMER_PAYOUT', 'MATERIAL', 'WAREHOUSE', 'PLACE', 'RESULT', 'BUSINESS_NAME', 'CITY', 'UPI_ID', 'ADDRESS_LINE']
 
-test('the fifteen phone flows exist', () => {
+test('the nineteen phone flows exist', () => {
   assert.deepEqual(flows().sort(), [
     'dismiss-battery.yaml',
+    'pickup-business-collect.yaml',
     'pickup-collect.yaml',
     'pickup-handover.yaml',
     'pickup-login-check.yaml',
     'pickup-trip.yaml',
+    'user-business-place-order.yaml',
+    'user-business-register.yaml',
+    'user-business-rules-check.yaml',
     'user-closeout.yaml',
     'user-login.yaml',
     'user-payout-options.yaml',

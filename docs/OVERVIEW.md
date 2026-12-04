@@ -27,7 +27,7 @@ The plugin runs those checks for you:
    - everything read-only: `ecocrew-qa chains run-all` (over an hour today; prefer one area at a time)
 4. **Read the report:** open `runs/<run id>/report.md`. Each failure says what was expected, what was found, and what to do next.
 5. **File bugs:** `ecocrew-qa bug` turns the failures into a `bugs.csv`.
-6. **Order flow (needs the phone):** `ecocrew-qa run b2c` places a test order through all three apps and checks the admin at every step. It creates test data, so it asks first. `--executive-payment Cash|UPI|Donation` and `--payout Donation|UPI` choose the payment variant.
+6. **Order flows (need the phone):** `ecocrew-qa run b2b` registers, approves and collects a business pickup. `ecocrew-qa run b2c` places a test order through all three apps and checks the admin at every step. It creates test data, so it asks first. `--executive-payment Cash|UPI|Donation` and `--payout Donation|UPI` choose the payment variant.
 
 ## How to read a result
 | Word | Meaning |
