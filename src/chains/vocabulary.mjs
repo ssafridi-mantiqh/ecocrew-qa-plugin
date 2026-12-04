@@ -11,6 +11,8 @@ import { rbacRouteSweep, filterPathsByRole } from './rbac.mjs'
 import { readFileSync } from 'node:fs'
 import { createGates } from '../human-gate.mjs'
 import { checkFieldValidation } from '../admin/fieldcheck.mjs'
+import { concurrentEditComment } from '../admin/concurrency.mjs'
+import { checkNumericValidation } from '../admin/numericcheck.mjs'
 import { checkDashboardExports } from '../admin/exportcheck.mjs'
 import { checkRefreshSafe, checkNavigation, checkA11yBasics, checkApiFailureHandled, checkSessionExpiry, checkSearchProbes, checkListFilters } from '../admin/scenarios.mjs'
 import { submitEmptyExecutiveForm, fillExecutiveForm, makeExecutiveData, writeTinyPng, findExecutive, blockExecutive } from '../admin/executive.mjs'
@@ -26,6 +28,7 @@ import { join } from 'node:path'
 import { checkServedPincodes } from '../admin/serviceability.mjs'
 import { parseWarehouseAppStock, compareAppStockToAdmin } from './warehouseapp.mjs'
 import { checkB2bListsConsistent, checkB2bDetailMatchesList, checkB2bSearchByMobile } from '../admin/b2b.mjs'
+import { checkEcoMasterLists, checkEcoMasterFilters, checkEcoMasterDetails } from '../admin/ecostore-master.mjs'
 import { checkEcoStoreTabs, checkEcoStoreDetails, checkEcoCancelReasons } from '../admin/ecostore.mjs'
 import { cancelCustomerOrders } from '../admin/ordercancel.mjs'
 import { checkCustomerIssuesHandoff } from '../admin/issues.mjs'
@@ -188,6 +191,12 @@ export const VOCABULARY = {
   'check-ecostore-details': async (ctx, args, { session }) => checkEcoStoreDetails(session, { perTab: args?.perTab ?? 2 }),
   /** Cancel eco store reasons (Admin and User): not empty, no blank, deleted or duplicate reason, table matches the API. Read-only. */
   'check-ecostore-cancel-reasons': async (ctx, args, { session }) => checkEcoCancelReasons(session),
+  /** Eco store master data (Categories, Brands, All products): KPI and counts add up, names present and unique, prices valid numbers, tables match the API. Read-only. */
+  'check-ecostore-master': async (ctx, args, { session }) => checkEcoMasterLists(session),
+  /** Eco store master data: search and Active/Inactive filters narrow the lists consistently, on the API and on screen. Read-only. */
+  'check-ecostore-master-filters': async (ctx, args, { session }) => checkEcoMasterFilters(session),
+  /** Eco store master data: a product's edit form (never saved) and a brand's View page show the same data as the list and the API. Read-only. */
+  'check-ecostore-master-details': async (ctx, args, { session }) => checkEcoMasterDetails(session, { sample: args?.sample ?? 2 }),
   /** Follows the sidebar "Customer issues" link into the Customer Support app and returns the problems. Read-only; never logs the token. */
   'check-customer-issues-handoff': async (ctx, args, { session }) => checkCustomerIssuesHandoff(session),
   'check-served-pincodes': async (ctx, args, { session }) => checkServedPincodes(session, { pincode: ctx.config.customer?.pincode ?? null }),
@@ -230,6 +239,16 @@ export const VOCABULARY = {
     ctx.log?.(`Field checks: ${st.checked.length} probes run, ${st.skipped.length} forms skipped`)
     for (const t of st.checked) ctx.log?.(`  ${t}`)
     for (const k of st.skipped) ctx.log?.(`  skipped ${k}`)
+    return problems
+  },
+  /** Types invalid numbers (negative, letters, whitespace, blank, huge, out of range) into the numeric fields of each form in args.targets and returns the problems. Never presses save; any write the page attempts is aborted and reported. */
+  'check-numeric-validation': async (ctx, args, { session }) => {
+    const problems = await checkNumericValidation(session, args.targets)
+    const st = session.numericStats
+    ctx.log?.(`Numeric checks: ${st.checked.length} probes run, ${st.skipped.length} forms skipped`)
+    for (const t of st.checked) ctx.log?.(`  ${t}`)
+    for (const k of st.skipped) ctx.log?.(`  skipped ${k}`)
+    if (!st.checked.length) throw new NotApplicable(`no numeric form could be exercised (${st.skipped.join('; ')})`)
     return problems
   },
   /** Pure: the list given in args.items (an expected value to compare against). */
@@ -432,6 +451,16 @@ export const VOCABULARY = {
     const data = makeCommentData(ctx.state.runId)
     const listed = await editComment(session, data.label, data.editedMessage)
     return judgeRecord('Executive comment', { label: data.label, color: data.color, message: data.editedMessage }, listed)
+  },
+  /** CHANGES DATA: superAdmin and subAdmin open the Edit dialog of the run's QA comment together, save one after the other, and the problems say whether the second save silently replaced the first or the page crashed. The observed behaviour goes into the run notes. */
+  'concurrent-edit-exec-comment': async (ctx, args, { session }) => {
+    const second = ctx.sessions?.subAdmin
+    if (!second || second === session) throw new NotApplicable('a second admin session (subAdmin) is not open')
+    const data = makeCommentData(ctx.state.runId)
+    const r = await concurrentEditComment(session, second, { label: data.label, messageA: 'QA edit by first admin, safe to delete', messageB: 'QA edit by second admin, safe to delete' })
+    ;(ctx.state.notes ??= []).push(`Two-admin edit of one comment: ${r.observed}`)
+    ctx.log?.(`  ${r.observed}`)
+    return r.problems
   },
   /** The run's QA comment label if it is listed after a fresh page load ([] otherwise). */
   'find-exec-comment': async (ctx, args, { session }) => {

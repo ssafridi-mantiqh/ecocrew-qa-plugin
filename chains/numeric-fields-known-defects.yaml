@@ -1,0 +1,45 @@
+# The numeric-field probes that the live forms were seen to ACCEPT with no message (OBSERVED 2026-12-04 on the sandbox, typing into the boxes only;
+# Save never pressed, every write aborted by the browser). Each is a real validation gap, reported here so the run stays green until it is fixed;
+# when a form starts refusing them this chain passes and the `known:` line should be removed.
+#   Add City > Search radius: negative (-5), letters (abc) and 99999999999999999999 show no message.
+#   Add configuration > Rewarding EcoPoints: negative, letters, whitespace only and huge show no message.
+#   Group slot limit (Manage by date) > Limit: negative, letters and huge show no message.
+#   Admin expense and Pickup expense > amount: negative and huge show no message (letters, whitespace and blank are refused).
+# Cannot catch: whether the server refuses what the form lets through (that needs a save, which is never pressed).
+id: numeric-fields-known-defects
+known: "Forms accept invalid numbers with no message: Add City search radius (negative, letters, huge); configuration EcoPoints (negative, letters, whitespace, huge); slot limit (negative, letters, huge); admin and pickup expense amount (negative, huge)"
+title: Numeric fields found accepting negative, letters or huge values (known gaps)
+connects: [cities, groups, settlements, dashboard]
+tags: [generic, forms]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-numeric-validation
+    args:
+      targets:
+        - path: /master-directory/city
+          openLabel: Add City
+          fields:
+            - { id: city-form_searchRadius, label: Search radius, kind: count, probes: [negative, letters, huge] }
+        - path: /master-directory/configuration
+          openLabel: Add
+          fields:
+            - { id: ecoCoinsConfigureForm_rewardingEcoPoints, label: Rewarding EcoPoints, kind: count, probes: [negative, letters, whitespace, huge] }
+        - path: /master-directory/groups-pincodes/manage-by-date
+          openLabel: Add
+          fields:
+            - { id: SlotForm_limit, label: Limit, kind: count, probes: [negative, letters, huge] }
+        - path: /settlements/admin-expenses
+          openLabel: Create new expense
+          fields:
+            - { id: adminExpense_amount, label: Expense amount, kind: amount, probes: [negative, huge] }
+        - path: /settlements/list-pickup-expenses
+          openLabel: Create new expense
+          fields:
+            - { id: pickupExpense_amount, label: Expense amount, kind: amount, probes: [negative, huge] }
+    save: problems
+  - expect: empty
+    left: problems
+    explain: A numeric field accepts a negative, letter or huge value with no message
