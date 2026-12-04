@@ -62,7 +62,7 @@ export function checkCollected(occ, run) {
   return problems
 }
 
-async function phone(ctx, flow, who, extra = {}) {
+export async function phone(ctx, flow, who, extra = {}) {
   const debugDir = join(ctx.runDir, 'maestro', flow)
   const r = await runMaestroFlow({
     maestroBin: ctx.maestro.bin,
