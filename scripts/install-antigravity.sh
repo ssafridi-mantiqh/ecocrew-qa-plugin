@@ -14,6 +14,9 @@ npm link --silent || echo "npm link failed (permissions?). Run the tool with: no
 if command -v agy >/dev/null 2>&1; then
   agy plugin install "$ROOT"
 else
-  echo "agy (the Antigravity CLI) is not on the PATH. Install the plugin from Antigravity, or run: agy plugin install $ROOT"
+  echo "The ecocrew-qa command is ready, but the plugin is NOT registered in Antigravity: agy (its CLI) is not on your PATH."
+  echo "Put agy on your PATH (see Antigravity's plugin docs: https://antigravity.google/docs/plugins), then run:"
+  echo "  agy plugin install $ROOT"
+  exit 0
 fi
 echo "Done. Open Antigravity in any workspace and ask it to test your Web Admin URL, or click a suggested prompt on the plugin page."
