@@ -1,6 +1,7 @@
 # Breadth smoke as super admin for list pages no other chain covers: each shows a table or an empty state, page 2 differs when there is
 # one, and search finds a word from the first row. Network 5xx and console findings land in the report. Read-only.
 id: module-pages-smoke
+kind: audit
 title: Remaining list pages load and behave (super admin)
 connects: [orders, warehouses, managers, cities, settlements, payment-modes, dashboard]
 needs:

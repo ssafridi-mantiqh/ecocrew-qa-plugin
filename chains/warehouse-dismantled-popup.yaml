@@ -1,6 +1,7 @@
 # Dismantled tab of the first warehouse with dismantled rows: name, positive quantity, kg/piece unit, readable date (newest first), and the View popup of the first rows lists at least one
 # product with a positive quantity. Read-only. It does not check that the dismantled quantity left the in-house stock (the page shows no before/after).
 id: warehouse-dismantled-popup
+kind: journey
 title: "Warehouse dismantled list is well formed and each row's popup lists its products"
 connects: [warehouses, stock]
 tags: [warehouse-ops]

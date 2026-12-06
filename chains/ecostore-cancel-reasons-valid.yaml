@@ -1,6 +1,7 @@
 # Master directory > Cancel eco store: the Admin and User reason lists are not empty, have no blank, deleted or duplicate reason (case and spacing
 # ignored), at least one active reason each, and the table shows what the API holds. Read-only.
 id: ecostore-cancel-reasons-valid
+kind: journey
 title: Cancel eco store reasons are present, unique and shown
 connects: [orders]
 tags: [ecostore]

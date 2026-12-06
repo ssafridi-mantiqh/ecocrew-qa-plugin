@@ -2,6 +2,7 @@
 # Pickup App. Cleanup blocks the executive: the product has no delete, so a blocked QA- record stays (listed as Left behind).
 # Needs the phone. The sub-admin's header city must be the configured city (the runner selects it).
 id: new-executive-to-login
+kind: journey
 title: A new executive appears in the list and can sign in to the Pickup App
 connects: [executives, pickup-app]
 leaves: A blocked executive named QA-<run>-Executive stays in Master directory > Pickup executives (executives cannot be deleted)

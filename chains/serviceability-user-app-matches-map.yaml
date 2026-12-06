@@ -5,6 +5,7 @@
 # last place tried. OBSERVED 2026-12-03 on the Kadapa/Rayachoti environment: T. Sundupalle (516130) showed "Sorry! Talakona Road is not yet serviceable".
 # NOT TESTED: a point inside a hole of a polygon, and points on the polygon's edge (they need exact coordinates).
 id: serviceability-user-app-matches-map
+kind: journey
 title: The User App accepts an address inside a group area and refuses one outside every group
 connects: [groups, user-app]
 tags: [serviceability]

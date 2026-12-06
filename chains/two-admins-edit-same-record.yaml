@@ -4,6 +4,7 @@
 # The cleanup deletes the comment even when a step failed. Needs a subAdmin persona that can open Master directory > Executive comments; skipped
 # (NotApplicable) when none is configured. Cannot catch: concurrent edits of other record types, or more than two admins.
 id: two-admins-edit-same-record
+kind: journey
 title: Two admins editing one record do not crash the page or silently lose an edit
 connects: [executives, roles]
 needs:

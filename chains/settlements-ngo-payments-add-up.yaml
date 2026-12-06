@@ -1,6 +1,7 @@
 # NGO payments (Settlements): the Pending figure equals the sum of the NGOs' pending amounts, each NGO's total is paid plus pending, amounts are valid
 # numbers, names are unique and the table shows the same numbers the API returns. NotApplicable when no NGO is listed. Read-only; never presses Pay.
 id: settlements-ngo-payments-add-up
+kind: journey
 title: NGO payments Pending figure equals the listed NGOs and each row adds up
 connects: [settlements]
 tags: [settlements]

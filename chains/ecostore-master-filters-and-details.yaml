@@ -2,6 +2,7 @@
 # no match is empty, names returned contain the term, the search box on screen shows the same), and the first products' edit form (opened, then
 # closed with Escape, never saved) and the first brands' View page show the same data as the list row and the API. Read-only.
 id: ecostore-master-filters-and-details
+kind: journey
 title: Eco store search, filters and detail views agree with the lists
 connects: [orders]
 tags: [ecostore]

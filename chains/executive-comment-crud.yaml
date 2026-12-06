@@ -4,6 +4,7 @@
 # colour is untouched (the colour input starts black), so the chain sets a colour.
 # Cannot catch: how the Pickup App shows the comment (that needs the phone), or a comment that exists only for another city.
 id: executive-comment-crud
+kind: journey
 title: An executive comment can be added, edited and deleted
 connects: [executives]
 needs:

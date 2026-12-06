@@ -4,6 +4,7 @@
 # NOT covered: the five CS sub-lists (users, business, pickups/delivery agents, warehouse manager, driver): they need a CS login, to be
 # added later if the owner provides one.
 id: customer-issues-handoff
+kind: journey
 known: OBSERVED 2026-12-03 in automated Chrome the admin-to-CS handoff ends at the CS sign-in page (POST /session/refresh returned 401); NOT TESTED in a normal human browser, so the owner must confirm before it is called a defect
 title: The Customer issues sidebar link opens the Customer Support app signed in
 connects: [roles]

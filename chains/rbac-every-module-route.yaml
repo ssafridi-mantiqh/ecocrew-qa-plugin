@@ -2,6 +2,7 @@
 # must load; the rest must show "You have not been granted access". Read-only. Routes come from data/routes.json (generated from the
 # product's route table: regenerate when routes change).
 id: rbac-every-module-route
+kind: audit
 title: The sub-admin reaches exactly the modules its role allows, by URL
 connects: [roles, dashboard]
 needs:

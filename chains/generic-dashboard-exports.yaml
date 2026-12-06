@@ -2,6 +2,7 @@
 # the sum of its rows, and the totals shown on the page next to the button equal the file. Files are saved in the run's exports folder.
 # OBSERVED: the exports are HTML tables saved as .xls. Read-only.
 id: generic-dashboard-exports
+kind: audit
 title: Dashboard exports download and match what the page shows
 connects: [dashboard, orders]
 tags: [generic, exports]

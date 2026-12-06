@@ -5,6 +5,7 @@
 # Verified live 2026-12-02: the admin form accepts a limit of 0, and the app still lets the customer pick the slot and reach the payout step.
 # NOT TESTED: whether confirming the order is refused (that would create and then have to cancel a real order).
 id: group-slot-limit-reaches-user-app
+kind: journey
 known: OBSERVED 2026-12-02 a zero-limit Evening slot looks and behaves like any other in the User App (selectable, payout option enabled, no notice); owner to say whether the limit is enforced only when the order is confirmed
 title: A group slot limit of 0 changes the slot in the User App
 connects: [groups, user-app, orders]

@@ -1,6 +1,7 @@
 # On each page the role can see: every visible input has a name a screen reader can announce (label, placeholder or aria-label), and pressing Tab
 # moves through the page's controls. A smoke check, not a full accessibility audit. Read-only for the server.
 id: generic-a11y-basics
+kind: audit
 title: Inputs are labelled and Tab moves through the page
 connects: [dashboard]
 tags: [generic, accessibility]

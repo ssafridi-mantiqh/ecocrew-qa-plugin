@@ -1,5 +1,6 @@
 # B2B pickup lists (Ongoing, Completed, Cancelled) agree with each other and with their slot badges. Read-only. Uses the first city that has B2B orders (the configured city may have none); NotApplicable when no city has any.
 id: b2b-lists-consistent
+kind: journey
 title: B2B pickup lists (Ongoing, Completed, Cancelled) agree with each other and with their slot badges
 connects: [orders]
 tags: [b2b]

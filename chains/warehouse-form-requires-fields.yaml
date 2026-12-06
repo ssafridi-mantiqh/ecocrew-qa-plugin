@@ -1,6 +1,7 @@
 # OBSERVED 2026-12-02: the form marks Landmark/Description, City and State as required but shows no message for them (City is prefilled).
 # Presses SAVE on the empty form and compares the validation messages. Creates nothing (the check refuses forms without required fields).
 id: warehouse-form-requires-fields
+kind: journey
 title: The add-warehouse form asks for its required fields
 connects: [warehouses]
 needs:

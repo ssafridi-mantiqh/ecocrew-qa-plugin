@@ -2,6 +2,7 @@
 # the rows inside it with matching totals, a range covering every row changes nothing, and the day after the last row is empty. Uses the configured
 # city, else the first city that has expenses; NotApplicable when no city has any. Read-only. Does not press Approve or Reject.
 id: settlements-pickup-expenses-add-up
+kind: journey
 title: Pickup expenses totals equal the listed rows and date filters narrow them consistently
 connects: [settlements]
 tags: [settlements]

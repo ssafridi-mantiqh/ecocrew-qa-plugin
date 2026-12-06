@@ -2,6 +2,7 @@
 # shows the API's customer and mobile, and the pager offers enough pages for the total. Read-only. Skipped when every tab is empty.
 # Not covered: the Date column, the search box, and tabs whose data is empty on this environment.
 id: ecostore-orders-tabs-consistent
+kind: journey
 title: Eco store orders tabs agree with their statuses and the API
 connects: [orders]
 tags: [ecostore]

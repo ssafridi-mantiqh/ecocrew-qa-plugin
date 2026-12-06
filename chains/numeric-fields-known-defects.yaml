@@ -7,6 +7,7 @@
 #   Admin expense and Pickup expense > amount: negative and huge show no message (letters, whitespace and blank are refused).
 # Cannot catch: whether the server refuses what the form lets through (that needs a save, which is never pressed).
 id: numeric-fields-known-defects
+kind: journey
 known: "Forms accept invalid numbers with no message: Add City search radius (negative, letters, huge); configuration EcoPoints (negative, letters, whitespace, huge); slot limit (negative, letters, huge); admin and pickup expense amount (negative, huge)"
 title: Numeric fields found accepting negative, letters or huge values (known gaps)
 connects: [cities, groups, settlements, dashboard]

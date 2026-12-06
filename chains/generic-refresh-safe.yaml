@@ -1,5 +1,6 @@
 # Opens each visible page, reloads it, and fails on a blank page, a sign-out or a page error. Read-only. Pages are the ones this persona sees right now.
 id: generic-refresh-safe
+kind: audit
 title: Every page the admin shows survives a refresh
 connects: [dashboard]
 tags: [generic, resilience]

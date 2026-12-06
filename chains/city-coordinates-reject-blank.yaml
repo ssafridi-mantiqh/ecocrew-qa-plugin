@@ -5,6 +5,7 @@
 # letters ("abc") in latitude and longitude. The reported blank case may only show at Save, which this chain cannot press without creating a
 # city. The chain stays known until a person confirms where blank gets through and the letters gap is fixed.
 id: city-coordinates-reject-blank
+kind: journey
 known: Add City latitude and longitude accept letters (abc) with no message; the owner-reported blank/whitespace case was not reproduced at the field level (2026-12-04)
 title: Add City latitude and longitude refuse blank, whitespace and letters
 connects: [cities]

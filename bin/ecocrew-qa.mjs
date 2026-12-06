@@ -52,6 +52,7 @@ const USAGE = [
   '  list                                  what you can test',
   '  test <module|all> [--with-phone] [--with-changes] [--yes]   check one module on the web admin; read-only unless --with-changes',
   '  order b2c|b2b [--yes] [--resume <runId>] [--cancel-on-stop]   place and finish a real sandbox order (needs the phone, changes data)',
+  '  audit [--with-phone]                  whole-site page checks: titles, refresh, forms, filters, search, access (read-only)',
   '  report                                show the latest report',
   '  bug [--from <runId>] [--existing <csv>] [--include-known] | bug add   save the bugs from a run / add one you found by hand',
   '  needs [--module <m>|--tag <t>|--id <chain>]   what each check still requires',
@@ -69,6 +70,7 @@ const ABOUT = {
   list: 'Print what you can test, with a plain description of each.',
   test: 'Check one module on the web admin (groups, roles, rate-card, executives, ...) or `all`. Read-only unless --with-changes.',
   order: 'Place and finish a real sandbox order, b2c or b2b. Needs the phone and changes sandbox data; asks first.',
+  audit: 'Whole-site page checks: titles, refresh, forms, filters, search, access. Read-only; it visits many pages, so it takes longer than a module test. Module journeys are `ecocrew test <module>`.',
   report: 'Show the path and result of the latest report.',
   init: 'Ask for the admin URL and logins and save your config (no passwords).',
   doctor: 'Check Node, the admin URL, your passwords and (without --profile web) the phone.',
@@ -99,6 +101,7 @@ function canonical(argv) {
   if (c === 'list') return ['run', '--list']
   if (c === 'test') return !first || first.startsWith('-') ? ['run', '--list', ...tail] : ['run', ...tail]
   if (c === 'order') return ['run', ...tail]
+  if (c === 'audit') return ['run', 'audit', ...tail]
   return argv
 }
 
@@ -259,7 +262,7 @@ async function main(rawArgv) {
         const routeData = JSON.parse(readFileSync(fileURLToPath(new URL('../data/routes.json', import.meta.url)), 'utf8'))
         state.inventory = buildInventory({ sidebars, routes: routeData.routes, groups, external: routeData.external ?? [] })
       } catch { /* the inventory is context only */ }
-      state.chainMeta = [...chains, ...skipped.map((x) => allChains.find((c) => c.id === x.id)).filter(Boolean)].map((c) => ({ id: c.id, connects: c.connects, tags: c.tags ?? [], needs: { personas: c.needs.personas } }))
+      state.chainMeta = [...chains, ...skipped.map((x) => allChains.find((c) => c.id === x.id)).filter(Boolean)].map((c) => ({ id: c.id, kind: c.kind, connects: c.connects, tags: c.tags ?? [], needs: { personas: c.needs.personas } }))
       state.chainsRun = [...chains.map((c) => c.id), ...skipped.map((x) => x.id)]
       await runChains(ctx, chains, VOCABULARY)
       const code = finishRun({ state, runDir, config, rt, secrets })

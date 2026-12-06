@@ -2,6 +2,7 @@
 # categories add up to "Total stock summary", and each category's products (row expanded) add up to the category and price x quantity gives their amount.
 # Read-only. It cannot catch a wrong inward/outward figure that is wrong consistently (every number agrees but the stock is not what the floor holds): that needs the Warehouse App.
 id: warehouse-stock-detail-adds-up
+kind: journey
 title: "Warehouse stock: in-house is inward minus outward, categories add up to the total, products add up per category"
 connects: [warehouses, stock]
 tags: [warehouse-ops]

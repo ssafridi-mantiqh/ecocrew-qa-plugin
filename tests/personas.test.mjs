@@ -16,7 +16,7 @@ test('chains whose persona is not configured are SKIPPED with a reason, the rest
 })
 
 test('tags are optional strings; a non-list is rejected', () => {
-  const ok = { id: 'x', title: 'x', connects: ['roles'], needs: { personas: ['superAdmin'] }, steps: [{ admin: 'superAdmin', do: 'list' }], tags: ['franchise', 'rbac'] }
+  const ok = { id: 'x', kind: 'journey', title: 'x', connects: ['roles'], needs: { personas: ['superAdmin'] }, steps: [{ admin: 'superAdmin', do: 'list' }], tags: ['franchise', 'rbac'] }
   assert.deepEqual(validateChain(ok, ['list']), [])
   assert.match(validateChain({ ...ok, tags: 'franchise' }, ['list']).join(';'), /tags/)
 })

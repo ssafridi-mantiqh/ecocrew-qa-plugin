@@ -1,5 +1,6 @@
 # Answers every API call with HTTP 500 (only in this browser) and checks the page still shows the app and no page error. Read-only for the server. Needs the API base (detected or --api).
 id: generic-api-failure-handled
+kind: audit
 title: Pages cope when the API fails
 connects: [dashboard]
 tags: [generic, resilience]

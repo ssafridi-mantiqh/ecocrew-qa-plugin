@@ -6,6 +6,7 @@
 # latitude and longitude are covered by city-coordinates-reject-blank, which carries the owner-reported finding.
 # Cannot catch: a value the form accepts on screen but the server refuses (or the reverse): that needs a save, which this chain never does.
 id: numeric-fields-reject-invalid
+kind: journey
 title: Numeric fields refuse negative, letters, blank, whitespace and huge values
 connects: [cities, groups, settlements, rate-card, dashboard, orders]
 tags: [generic, forms]

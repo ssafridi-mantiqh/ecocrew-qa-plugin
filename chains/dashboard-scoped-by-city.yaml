@@ -3,6 +3,7 @@
 # was scoped (Kadapa 14 orders in the last 7 days, Tirupati 0 with "No data"), so `known:` was removed: this is now a real regression check.
 # Compare two cities with different order counts.
 id: dashboard-scoped-by-city
+kind: journey
 title: Dashboard B2C totals differ between two cities
 connects: [dashboard, cities, orders]
 needs:

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { parseChainsArgs, selectChains, formatModuleMap, formatChainList } from '../src/chains/cli.mjs'
 
 const chains = [
-  { id: 'ratecard-to-pickup-app', title: 'Rate card items are pickable', connects: ['rate-card', 'pickup-app'], needs: { personas: ['superAdmin'], phone: ['executive'], mutates: false } },
-  { id: 'role-to-visible-modules', title: 'Role matches sidebar', connects: ['roles'], needs: { personas: ['superAdmin', 'subAdmin'], mutates: false } }
+  { id: 'ratecard-to-pickup-app', kind: 'journey', title: 'Rate card items are pickable', connects: ['rate-card', 'pickup-app'], needs: { personas: ['superAdmin'], phone: ['executive'], mutates: false } },
+  { id: 'role-to-visible-modules', kind: 'journey', title: 'Role matches sidebar', connects: ['roles'], needs: { personas: ['superAdmin', 'subAdmin'], mutates: false } }
 ]
 
 test('parseChainsArgs reads the action and flags', () => {
@@ -31,14 +31,14 @@ test('selectChains explains an unknown module by listing the valid ones, and an 
 })
 
 test('a known module with no chains yet says so instead of failing silently', () => {
-  assert.throws(() => selectChains(chains, { module: 'ngos' }), /No chains yet for module "ngos"/)
+  assert.throws(() => selectChains(chains, { module: 'ngos' }), /No journeys yet for module "ngos"/)
 })
 
-test('formatModuleMap lists every module with its chain ids, or "(no chains yet)"', () => {
+test('formatModuleMap lists every module with its journey ids, or "(no journeys yet)", and the audits on their own line', () => {
   const text = formatModuleMap(chains)
   assert.match(text, /^rate-card: ratecard-to-pickup-app$/m)
   assert.match(text, /^roles: role-to-visible-modules$/m)
-  assert.match(text, /^ngos: \(no chains yet\)$/m)
+  assert.match(text, /^ngos: \(no journeys yet\)$/m)
 })
 
 test('formatChainList shows id, title, modules and whether it needs the phone or changes data', () => {
@@ -46,4 +46,12 @@ test('formatChainList shows id, title, modules and whether it needs the phone or
   assert.match(text, /ratecard-to-pickup-app.*Rate card items are pickable/)
   assert.match(text, /phone/)
   assert.match(text, /read-only/)
+})
+
+test('a module selects only its journeys; the page-crawl audits are never part of a module run', () => {
+  const all = [...chains, { id: 'crawl-everything', kind: 'audit', title: 'Crawl', connects: ['roles', 'rate-card'], needs: { personas: ['superAdmin'], mutates: false } }]
+  assert.deepEqual(selectChains(all, { module: 'roles' }).map((c) => c.id), ['role-to-visible-modules'])
+  assert.deepEqual(selectChains(all, { id: 'crawl-everything' }).map((c) => c.id), ['crawl-everything'])
+  assert.match(formatModuleMap(all), /^audit \(whole site.*\): crawl-everything$/m)
+  assert.match(formatChainList(all), /crawl-everything: Crawl\n  audit; modules: roles, rate-card/)
 })

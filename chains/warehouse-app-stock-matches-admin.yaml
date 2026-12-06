@@ -2,6 +2,7 @@
 # Needs the phone and the manager login (manager.mobile and ECOCREW_MANAGER_PASSWORD); the manager must belong to the warehouse the admin shows for this city.
 # Read-only. OBSERVED 2026-12-04 on Kadapa: the app showed Total ₹76.00 and Plastic 11.00 kg / ₹76.00.
 id: warehouse-app-stock-matches-admin
+kind: journey
 title: The Warehouse App stock summary matches the admin's warehouse stock
 connects: [warehouses, stock, warehouse-app]
 tags: [warehouse-app]

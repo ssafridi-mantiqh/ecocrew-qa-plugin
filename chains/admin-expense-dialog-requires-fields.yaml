@@ -2,6 +2,7 @@
 # Opens the dialog, presses its save button empty and compares the validation messages. Creates nothing: the check refuses dialogs without
 # required-field markers and fails loudly if the dialog closes after the press.
 id: admin-expense-dialog-requires-fields
+kind: journey
 title: The Add admin expense dialog asks for its required fields
 connects: [settlements]
 needs:
