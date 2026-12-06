@@ -32,7 +32,7 @@ Run: `ecocrew chains run --id <chain>`
    - Chains: `serviceability-served-pincodes`, `serviceability-user-app-matches-map`
 8. **Payment modes, NGOs, configuration** (payment-modes, ngos, dashboard, user-app)
    - Rule: Payment modes and NGOs set here are the choices the apps show; Configuration switches such as the B2C pickup charge change app screens.
-   - Chains: `payment-modes-to-user-app`, `ngo-form-requires-fields`, `configuration-dialog-requires-fields`, `ngo-directory-matches-payments`
+   - Chains: `payment-modes-to-user-app`, `payment-mode-off-reaches-user-app`, `ngo-form-requires-fields`, `configuration-dialog-requires-fields`, `ngo-directory-matches-payments`
 
 ## B2C order lifecycle (Flowchart B, customer side)
 
