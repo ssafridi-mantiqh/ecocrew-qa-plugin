@@ -17,7 +17,7 @@ Run: `ecocrew chains run --id <chain>`
    - Chains: `role-crud-persists`, `role-edit-takes-effect`, `role-to-visible-modules`, `rbac-every-module-route`, `franchise-cannot-read-other-cities`, `dashboard-scoped-by-city`, `customer-issues-handoff`, `two-admins-edit-same-record`
 3. **Warehouse and its manager** (warehouses, managers)
    - Rule: Each city has at least one active warehouse with a manager who logs in to the Warehouse App.
-   - Chains: `warehouse-form-requires-fields`, `manager-form-requires-fields`
+   - Chains: `warehouse-form-requires-fields`, `manager-form-requires-fields`, `manager-appears-in-warehouse-and-blocks`
 4. **Pickup executives and drivers** (executives, pickup-app)
    - Rule: A new executive can sign in to the Pickup App. Executives cannot be deleted, only blocked.
    - Chains: `executive-form-requires-fields`, `executive-comment-crud`, `executive-comment-dialog-requires-fields`, `new-executive-to-login`, `generic-new-executive-to-login`, `executive-block-changes-list-state`

@@ -2,9 +2,9 @@
 
 Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocrew chains list` shows the same live.
 
-Each chain has a `kind`. **53 are journeys** (follow one change across screens, apps or modules; run by `ecocrew test <module>`). **13 are audits** (crawl pages; run by `ecocrew audit`): `generic-a11y-basics`, `generic-api-failure-handled`, `generic-dashboard-exports`, `generic-field-validation`, `generic-list-filters`, `generic-navigation`, `generic-refresh-safe`, `generic-search-probes`, `generic-session-expiry`, `list-pages-basics`, `list-pages-basics-subadmin`, `module-pages-smoke`, `rbac-every-module-route`.
+Each chain has a `kind`. **54 are journeys** (follow one change across screens, apps or modules; run by `ecocrew test <module>`). **13 are audits** (crawl pages; run by `ecocrew audit`): `generic-a11y-basics`, `generic-api-failure-handled`, `generic-dashboard-exports`, `generic-field-validation`, `generic-list-filters`, `generic-navigation`, `generic-refresh-safe`, `generic-search-probes`, `generic-session-expiry`, `list-pages-basics`, `list-pages-basics-subadmin`, `module-pages-smoke`, `rbac-every-module-route`.
 
-**Totals: 66 chains.** 52 are read-only and need no phone (`chains run-all`); 4 are read-only and use the phone (`--with-phone`); 10 change data (`--with-changes`), of which 4 also use the phone. 8 chains use the phone in all.
+**Totals: 67 chains.** 52 are read-only and need no phone (`chains run-all`); 4 are read-only and use the phone (`--with-phone`); 11 change data (`--with-changes`), of which 4 also use the phone. 8 chains use the phone in all.
 
 | Chain | What it checks | Modules | Needs |
 |---|---|---|---|
@@ -66,6 +66,7 @@ Each chain has a `kind`. **53 are journeys** (follow one change across screens, 
 | `stock-summary-adds-up` | Warehouse stock total equals the sum of its categories | warehouses, stock | read-only, as superAdmin |
 | `warehouse-app-stock-matches-admin` | The Warehouse App stock summary matches the admin's warehouse stock | warehouses, stock, warehouse-app | read-only, phone (manager) |
 | `warehouse-form-requires-fields` | The add-warehouse form asks for its required fields | warehouses | read-only, as superAdmin |
+| `manager-appears-in-warehouse-and-blocks` | A new manager shows in the Manager tab and on its warehouse, and Block changes the row | managers, warehouses | changes data, as superAdmin |
 | `executive-comment-crud` | An executive comment can be added, edited and deleted | executives | changes data, as superAdmin |
 | `role-crud-persists` | A role can be added, edited and deleted, and the edit is saved | roles | changes data, as superAdmin |
 | `fleet-overview-matches-vehicles` | Fleet overview counts match the vehicle list, the Status filter narrows it and a vehicle opens its detail | warehouses | read-only, as superAdmin; verb `check-fleet` |
