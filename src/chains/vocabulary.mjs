@@ -15,6 +15,8 @@ import { concurrentEditComment } from '../admin/concurrency.mjs'
 import { checkNumericValidation } from '../admin/numericcheck.mjs'
 import { checkDashboardExports } from '../admin/exportcheck.mjs'
 import { checkRefreshSafe, checkNavigation, checkA11yBasics, checkApiFailureHandled, checkSessionExpiry, checkSearchProbes, checkListFilters } from '../admin/scenarios.mjs'
+import { makeManagerData, firstWarehouseArea, findManager, warehouseManagers, judgeManagerRow, judgeWarehouseShowsManager, blockManager } from '../admin/manager.mjs'
+import { fillManagerForm } from '../admin/bootstrap.mjs'
 import { submitEmptyExecutiveForm, fillExecutiveForm, makeExecutiveData, writeTinyPng, findExecutive, blockExecutive, judgeExecutiveRow } from '../admin/executive.mjs'
 import { captureScopedUrls, probeCrossCity } from './isolation.mjs'
 import { readDashboardTotals } from '../admin/dashboard.mjs'
@@ -304,6 +306,50 @@ export const VOCABULARY = {
     if (e.blocked) return ['already blocked']
     await blockExecutive(session, e.mobile)
     e.blocked = true
+    return ['blocked']
+  }),
+  /** CHANGES DATA: adds a QA- manager assigned to the first warehouse of the header city (needs an ID proof upload by a person). */
+  'create-manager': async (ctx, args, { session, stepId }) => {
+    const warehouse = await firstWarehouseArea(session)
+    if (!warehouse) throw new NotApplicable('No warehouse is listed for this city, so a manager cannot be assigned')
+    const png = await (ctx.gates ?? createGates({})).requireUpload({
+      id: `${stepId}:upload`,
+      reason: 'The add-manager form needs ID proof files',
+      placeholder: { description: 'a generated 1x1 PNG named id-proof.png (about 70 bytes; it is not a real ID document)', create: writeTinyPng }
+    })
+    const data = makeManagerData(ctx.state.runId, { city: ctx.config.city.name })
+    ;(ctx.secrets ??= []).push(data.password)
+    ctx.transient = { ...(ctx.transient ?? {}), manager: { ...data, warehouse } }
+    await fillManagerForm(session, data, { warehouse, png })
+    return [data.managerName]
+  },
+  /** Names of the created manager found in the Manager tab ([] when missing). */
+  'find-created-manager': async (ctx, args, { session }) => {
+    const hit = await findManager(session, ctx.transient.manager.mobile)
+    return hit ? [hit.name] : []
+  },
+  /** Problems between what was typed into the add-manager form and the Manager tab row; empty when they agree. */
+  'check-created-manager-row': async (ctx, args, { session }) => {
+    const m = ctx.transient.manager
+    return judgeManagerRow(m, m.warehouse, await findManager(session, m.mobile))
+  },
+  /** Problems when the Warehouse tab's Manager cell for the assigned warehouse does not name the new manager; empty when it does. */
+  'check-warehouse-lists-created-manager': async (ctx, args, { session }) => {
+    const m = ctx.transient.manager
+    return judgeWarehouseShowsManager(m.managerName, m.warehouse, await warehouseManagers(session, m.warehouse))
+  },
+  /** The Manager tab's status and row buttons for the created manager as one text: it must change after Block. */
+  'read-created-manager-state': async (ctx, args, { session }) => {
+    const row = await findManager(session, ctx.transient.manager.mobile)
+    return row ? [`${row.status} | ${row.actions}`] : []
+  },
+  /** Blocks the created manager (managers cannot be deleted). Safe to run twice; does nothing when none was created. */
+  'block-created-manager': hq(async (ctx, args, { session }) => {
+    const m = ctx.transient?.manager
+    if (!m) return ['nothing to block']
+    if (m.blocked) return ['already blocked']
+    await blockManager(session, m.mobile)
+    m.blocked = true
     return ['blocked']
   }),
   /**

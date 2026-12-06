@@ -1,0 +1,51 @@
+# CHANGES DATA: the Super Admin adds a manager to a warehouse; the Manager tab must show exactly what was typed (name, mobile, the chosen
+# warehouse, a status), the Warehouse tab must name the manager on that warehouse's row, and pressing Block must change the manager's row.
+# Web only, no phone. Cleanup blocks the manager (the product has no delete), so a blocked QA- record stays (Left behind). The Warehouse
+# App sign-in leg needs a Maestro flow that does not exist yet.
+id: manager-appears-in-warehouse-and-blocks
+kind: journey
+title: A new manager shows in the Manager tab and on its warehouse, and Block changes the row
+connects: [managers, warehouses]
+leaves: A blocked manager named QA-<run>-Manager stays in Master directory > Warehouse and manager > Manager (managers cannot be deleted)
+needs:
+  personas: [superAdmin]
+  mutates: true
+steps:
+  - admin: superAdmin
+    do: create-manager
+    save: created
+  - admin: superAdmin
+    do: find-created-manager
+    save: inList
+  - expect: same-items
+    left: created
+    right: inList
+    explain: The new manager is not in the Manager tab
+  - admin: superAdmin
+    do: check-created-manager-row
+    save: rowProblems
+  - expect: empty
+    left: rowProblems
+    explain: The Manager tab row does not show what was typed into the add form
+  - admin: superAdmin
+    do: check-warehouse-lists-created-manager
+    save: warehouseProblems
+  - expect: empty
+    left: warehouseProblems
+    explain: The Warehouse tab does not show the new manager on the warehouse that was chosen
+  - admin: superAdmin
+    do: read-created-manager-state
+    save: before
+  - admin: superAdmin
+    do: block-created-manager
+  - admin: superAdmin
+    do: read-created-manager-state
+    save: after
+  - expect: differs
+    left: before
+    right: after
+    explain: Pressing Block did not change the manager's row (status and buttons are the same as before)
+cleanup:
+  - admin: superAdmin
+    do: block-created-manager
+    how: Open Master directory > Warehouse and manager > Manager, find the manager named QA-<run>-Manager and press Block if it is still active (there is no delete)
