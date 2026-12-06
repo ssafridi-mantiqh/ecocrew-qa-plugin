@@ -65,5 +65,5 @@ test('a module flow never contains an audit chain; audit is its own flow; all is
   const audit = chainsForFlow(chains, 'audit').map((c) => c.id)
   assert.ok(audit.length >= 8 && audit.every((id) => audits.has(id)))
   assert.equal(chainsForFlow(chains, 'executives').length, 2) // read-only journeys; the 3 data-changing ones need --with-changes
-  assert.equal(chainsForFlow(chains, 'executives', { withChanges: true }).length, 4) // new-executive-to-login also needs --with-phone
+  assert.equal(chainsForFlow(chains, 'executives', { withChanges: true }).length, 5) // new-executive-to-login also needs --with-phone
 })

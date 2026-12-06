@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
-import { submitEmptyExecutiveForm, REQUIRED_MESSAGES } from '../src/admin/executive.mjs'
+import { submitEmptyExecutiveForm, REQUIRED_MESSAGES, judgeExecutiveRow } from '../src/admin/executive.mjs'
 import { VOCABULARY } from '../src/chains/vocabulary.mjs'
 import { loadChains } from '../src/chains/load.mjs'
 
@@ -124,7 +124,7 @@ const ROWS = [[['1', 'sameer', '9000000002', 'a@b', 'Active', 'ON', 'ON', 'View 
 
 test('findExecutive looks through every page of the list and returns name, mobile and status', async () => {
   const { s } = listSession(ROWS)
-  assert.deepEqual(await findExecutive(s, '9000012345'), { name: 'QA-x-Executive', mobile: '9000012345', status: 'Active' })
+  assert.deepEqual(await findExecutive(s, '9000012345'), { name: 'QA-x-Executive', mobile: '9000012345', email: 'q@example.com', status: 'Active', actions: 'View Block' })
 })
 
 test('findExecutive returns null when no row has that mobile', async () => {
@@ -189,4 +189,73 @@ test('fillExecutiveForm waits for the attached file to register before pressing 
   const between = log.slice(log.indexOf('upload:/tmp/id.png'), log.indexOf('button:SAVE'))
   const waited = between.filter((l) => l.startsWith('wait:')).reduce((sum, l) => sum + Number(l.slice(5)), 0)
   assert.ok(waited >= 1500, `only waited ${waited} ms after the upload`)
+})
+
+const ENTERED = { name: 'QA-x-Executive', mobile: '9000012345', email: 'q@example.com' }
+const ROW = { name: 'QA-x-Executive', mobile: '9000012345', email: 'q@example.com', status: 'Active', actions: 'View Block' }
+
+test('judgeExecutiveRow: no problems when the list shows what was typed; each difference is named; a missing row is one problem', () => {
+  assert.deepEqual(judgeExecutiveRow(ENTERED, ROW), [])
+  assert.deepEqual(judgeExecutiveRow(ENTERED, { ...ROW, email: 'Q@Example.com' }), []) // email case is not a difference
+  assert.deepEqual(judgeExecutiveRow(ENTERED, null), ['The new executive is not in the list'])
+  const bad = judgeExecutiveRow(ENTERED, { ...ROW, name: 'other', email: 'x@y.z', status: ' ' })
+  assert.equal(bad.length, 3)
+  assert.match(bad.join(';'), /Name: entered "QA-x-Executive", the list shows "other"/)
+  assert.match(bad.join(';'), /Email: entered q@example.com, the list shows x@y\.z/)
+  assert.match(bad.join(';'), /no status/)
+})
+
+test('the executive verbs: row check, state text, and Block pressed once even when it runs twice (step, then cleanup)', async () => {
+  const { s, clicked } = listSession(ROWS)
+  const ctx = { transient: { executive: { ...ENTERED } } }
+  const call = (verb) => VOCABULARY[verb](ctx, {}, { session: s })
+  assert.deepEqual(await call('check-created-executive-row'), [])
+  assert.deepEqual(await call('read-created-executive-state'), ['Active | View Block'])
+  assert.deepEqual(await call('block-created-executive'), ['blocked'])
+  assert.deepEqual(await call('block-created-executive'), ['already blocked'])
+  assert.equal(clicked.filter((c) => c === 'row:9000012345:Block').length, 1)
+  assert.deepEqual(await VOCABULARY['block-created-executive']({}, {}, { session: s }), ['nothing to block'])
+})
+
+test('executive-block-changes-list-state ships as a web-only journey that cleans up by blocking and compares before and after', () => {
+  const c = loadChains(fileURLToPath(new URL('../chains/', import.meta.url)), VOCABULARY).find((x) => x.id === 'executive-block-changes-list-state')
+  assert.equal(c.kind, 'journey')
+  assert.equal(c.needs.mutates, true)
+  assert.equal(c.needs.phone, undefined)
+  assert.ok(c.leaves)
+  assert.equal(c.cleanup[0].do, 'block-created-executive')
+  assert.deepEqual(c.steps.filter((x) => x.expect).map((x) => x.expect), ['same-items', 'empty', 'differs'])
+})
+
+async function runJourney(overrides) {
+  const config = loadConfig(undefined, {}); config.city.name = 'Kadapa'
+  const ctx = { config, state: createRunState(config), sessions: { superAdmin: { ensureCity: async () => {} } }, secrets: [], env: {}, runDir: '/tmp/x', log: () => {}, confirm: async () => true }
+  const chain = loadChains(fileURLToPath(new URL('../chains/', import.meta.url)), VOCABULARY).find((x) => x.id === 'executive-block-changes-list-state')
+  const calls = []
+  const vocab = {
+    'create-executive': async () => { calls.push('create'); return ['QA-x-Executive'] },
+    'find-created-executive': async () => ['QA-x-Executive'],
+    'check-created-executive-row': async () => [],
+    'read-created-executive-state': async () => ['Active | View Block'],
+    'block-created-executive': async () => { calls.push('block'); return ['blocked'] },
+    ...overrides
+  }
+  await runChains(ctx, [chain], vocab)
+  return { steps: ctx.state.steps, calls }
+}
+
+test('the executive journey passes when Block changes the row, and the cleanup block still runs', async () => {
+  let reads = 0
+  const { steps, calls } = await runJourney({ 'read-created-executive-state': async () => [reads++ === 0 ? 'Active | View Block' : 'Blocked | View Unblock'] })
+  assert.ok(steps.every((s) => s.status === 'pass'), JSON.stringify(steps.map((s) => [s.id, s.status])))
+  assert.deepEqual(calls, ['create', 'block', 'block'])
+})
+
+test('the executive journey fails with a clear reason when Block changes nothing, or the list shows other data; cleanup still runs', async () => {
+  const same = await runJourney({})
+  const failed = same.steps.find((s) => s.status === 'fail')
+  assert.match(failed.detail, /Pressing Block did not change the executive's row/)
+  assert.equal(same.calls.at(-1), 'block')
+  const wrong = await runJourney({ 'check-created-executive-row': async () => ['Email: entered a@b.c, the list shows x@y.z'] })
+  assert.match(wrong.steps.find((s) => s.status === 'fail').detail, /does not show what was typed.*Email: entered a@b\.c/s)
 })

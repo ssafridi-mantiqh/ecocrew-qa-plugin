@@ -20,7 +20,7 @@ Run: `ecocrew chains run --id <chain>`
    - Chains: `warehouse-form-requires-fields`, `manager-form-requires-fields`
 4. **Pickup executives and drivers** (executives, pickup-app)
    - Rule: A new executive can sign in to the Pickup App. Executives cannot be deleted, only blocked.
-   - Chains: `executive-form-requires-fields`, `executive-comment-crud`, `executive-comment-dialog-requires-fields`, `new-executive-to-login`, `generic-new-executive-to-login`
+   - Chains: `executive-form-requires-fields`, `executive-comment-crud`, `executive-comment-dialog-requires-fields`, `new-executive-to-login`, `generic-new-executive-to-login`, `executive-block-changes-list-state`
 5. **Rate card** (rate-card, pickup-app, orders)
    - Rule: Material prices set here are what the Pickup App offers and what an order amount is built from.
    - Chains: `ratecard-category-dialog-requires-fields`, `ratecard-price-to-order-amount`, `ratecard-to-pickup-app`
