@@ -167,7 +167,7 @@ export const b2bSteps = [
       const r = await cancelCustomerB2bOrders(ctx.sessions.superAdmin, { mobile: ctx.config.customer.mobile, city: ctx.config.city.name }, { keep })
       if (r.kept?.length) {
         const id = String(ctx.runDir).split('/').filter(Boolean).pop()
-        return { label: 'OBSERVED', detail: `B2B order ${r.kept.join(', ')} left open so the run can continue: ecocrew-qa run b2b --resume ${id} (or add --cancel-on-stop to cancel it). A new run cannot start while it is open.` }
+        return { label: 'OBSERVED', detail: `B2B order ${r.kept.join(', ')} left open so the run can continue: ecocrew order b2b --resume ${id} (or add --cancel-on-stop to cancel it). A new run cannot start while it is open.` }
       }
       return { label: 'VERIFIED', detail: r.cancelled ? `Cancelled ${r.cancelled} open B2B order(s): ${r.ids.join(', ')}` : 'No open B2B order left, nothing to cancel' }
     }

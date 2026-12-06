@@ -30,9 +30,9 @@ export function humanHelp(stepId, runId) {
     return [
       'Read the failure above: it names the two things that were compared or the page that did not load.',
       'If the phone was needed, check the cable and that the app is on the screen the chain expects, then run it again. Anything marked "Left behind" in the report must be removed by hand.',
-      `Run it again with: ecocrew-qa chains run --id ${chain} --yes`
+      `Run it again with: ecocrew chains run --id ${chain} --yes`
     ]
   }
   const flow = /b2b|business/.test(stepId) ? 'b2b' : 'b2c'
-  return [...(HELP[stepId] ?? GENERIC), `Continue with: ecocrew-qa run ${flow} --resume ${runId}`]
+  return [...(HELP[stepId] ?? GENERIC), `Continue with: ecocrew order ${flow} --resume ${runId}`]
 }

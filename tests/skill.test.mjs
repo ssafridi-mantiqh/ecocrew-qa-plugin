@@ -14,7 +14,7 @@ test('SKILL.md has front matter with a name and a description', () => {
 
 test('SKILL.md tells the agent how to start, to confirm before changes, and how to read Artemis bounds', () => {
   const t = skill()
-  assert.match(t, /ecocrew-qa doctor/)
+  assert.match(t, /ecocrew check/)
   assert.match(t, /run b2c/)
   assert.match(t, /confirm/i)
   assert.match(t, /0[–-]1000/)
@@ -33,7 +33,7 @@ test('SKILL.md and README.md never contain a password, an OTP value or a token',
 
 test('README lists every command and every environment variable by name', () => {
   const t = readme()
-  for (const c of ['ecocrew-qa init', 'ecocrew-qa doctor', 'ecocrew-qa preflight', 'ecocrew-qa run b2c']) assert.ok(t.includes(c), c)
+  for (const c of ['ecocrew setup', 'ecocrew check', 'ecocrew preflight', 'ecocrew order b2c']) assert.ok(t.includes(c), c)
   for (const v of ['ECOCREW_SUPERADMIN_PASSWORD', 'ECOCREW_SUBADMIN_PASSWORD', 'ECOCREW_CUSTOMER_OTP', 'ECOCREW_EXECUTIVE_PASSWORD', 'ECOCREW_MANAGER_PASSWORD', 'MAESTRO_BIN']) assert.ok(t.includes(v), v)
   assert.match(t, /2\.13\.0/)
 })

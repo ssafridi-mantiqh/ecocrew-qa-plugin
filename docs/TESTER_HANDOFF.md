@@ -41,14 +41,14 @@ The other variable names are in `.env.example`: `ECOCREW_SUBADMIN_PASSWORD`, `EC
 
 ## 3. Configure and check
 ```bash
-ecocrew-qa init --profile web      # asks for the admin URL and your login
-ecocrew-qa doctor --profile web    # fix every ✗ before going on
+ecocrew setup --profile web      # asks for the admin URL and your login
+ecocrew check --profile web    # fix every ✗ before going on
 ```
 
 ## 4. First run
 ```bash
-ecocrew-qa run all     # every read-only check, no phone, changes nothing
-ecocrew-qa run         # a menu, to test one module (groups, roles, rate-card, ...)
+ecocrew test all     # every read-only check, no phone, changes nothing
+ecocrew list          # the modules you can test (groups, roles, rate-card, ...)
 ```
 Read the report in `~/.ecocrew-qa/runs/<runId>/`. A check that doesn't apply to your setup is **skipped** with a reason. That is not a failure.
 
@@ -60,12 +60,12 @@ Read the report in `~/.ecocrew-qa/runs/<runId>/`. A check that doesn't apply to 
 
 ## 6. Log bugs
 - A run ends by listing possible bugs and asking whether to save them. Say yes to get `runs/<runId>/bugs.csv`.
-- For a bug you found by hand, run `ecocrew-qa bug add`.
+- For a bug you found by hand, run `ecocrew bug add`.
 - Nothing is sent anywhere. You add the rows to your tab of the bug sheet. Priorities are suggestions, so check them.
 - Before you file a bug, look at the matching admin setting. Slots, the pickup charge and `app_version` often explain an app difference.
 
 ## 7. Send feedback
-Run `ecocrew-qa feedback <runId>`. It bundles a run with passwords and device logs removed. Send it to the owner with anything that confused you.
+Run `ecocrew feedback <runId>`. It bundles a run with passwords and device logs removed. Send it to the owner with anything that confused you.
 
 ## Good to know
 - Executives and managers can't be deleted, only blocked. Don't create extras.

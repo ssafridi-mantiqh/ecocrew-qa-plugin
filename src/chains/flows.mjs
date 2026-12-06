@@ -1,4 +1,4 @@
-/** `ecocrew-qa run <flow>`: tester-friendly names for the chain selections, and the menu shown when no flow is given. */
+/** `ecocrew test <module>`: tester-friendly names for the chain selections, and the menu shown when no flow is given. */
 import { selectChains } from './cli.mjs'
 import { selectForRunAll } from './runall.mjs'
 

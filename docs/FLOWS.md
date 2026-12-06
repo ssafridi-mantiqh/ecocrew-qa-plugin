@@ -7,7 +7,7 @@ Read `docs/SYSTEM.md` first for the four surfaces, roles and modules.
 
 `city-setup`. HQ creates a city, a franchise admin runs it. A city becomes bookable only when slots, warehouse and group are active, the group has a polygon and slot limits above zero.
 
-Run: `ecocrew-qa chains run --id <chain>`
+Run: `ecocrew chains run --id <chain>`
 
 1. **HQ creates the city** (cities)
    - Rule: A city needs a name and valid coordinates; search radius and similar numbers must be positive.
@@ -38,43 +38,43 @@ Run: `ecocrew-qa chains run --id <chain>`
 
 `b2c-order`. Placed, assigned, on route, arrived, in progress, weighed, paid, closed. Driven end to end by one command that touches the User App, the Web Admin and the Pickup App.
 
-Run: `ecocrew-qa run b2c`
+Run: `ecocrew order b2c`
 
 1. **Customer books a pickup** (user-app, groups)
    - Rule: Needs a served pincode and an open slot; one open order blocks the next on purpose.
-   - Covered by: `ecocrew-qa run b2c`
+   - Covered by: `ecocrew run b2c`
 2. **Admin assigns an executive** (orders, executives)
    - Rule: The order's group and city come from its address pincode.
-   - Covered by: `ecocrew-qa run b2c`
+   - Covered by: `ecocrew run b2c`
 3. **Executive collects, weighs and closes** (pickup-app, rate-card)
    - Rule: Payout mode follows the customer's last mode (Cash, UPI, Donation); the charges sheet shows only when B2C pickup charge is Active.
-   - Covered by: `ecocrew-qa run b2c`
+   - Covered by: `ecocrew run b2c`
 4. **Admin shows the closed order with the right amounts** (orders, dashboard)
    - Rule: Admin received amount, material value and the User App total must agree.
    - Chains: `dashboard-scoped-by-city`
-   - Covered by: `ecocrew-qa run b2c`
+   - Covered by: `ecocrew run b2c`
 
 ## B2B pickups
 
 `b2b-order`. A business registers in the User App, the admin approves it, it places a pickup, an executive collects it, and the admin lists agree. Order steps run with `run b2b`; the list checks are chains.
 
-Run: `ecocrew-qa run b2b`
+Run: `ecocrew order b2b`
 
 1. **Customer registers a business** (user-app)
    - Rule: Name, city, UPI ID, photo and address are required; the app thanks the customer and shows the details.
-   - Covered by: `ecocrew-qa run b2b`
+   - Covered by: `ecocrew run b2b`
 2. **Admin approves it under Businesses** (orders)
    - Rule: A new business waits under Pending and moves to Active once verified.
-   - Covered by: `ecocrew-qa run b2b`
+   - Covered by: `ecocrew run b2b`
 3. **Business places a one-time pickup** (user-app)
    - Rule: Switch Profile to the business, Raise Request, date, slot, payment; one open order per business.
-   - Covered by: `ecocrew-qa run b2b`
+   - Covered by: `ecocrew run b2b`
 4. **Admin assigns an executive** (orders, executives)
    - Rule: Cancel and edit are offered before assignment and gone after.
-   - Covered by: `ecocrew-qa run b2b`
+   - Covered by: `ecocrew run b2b`
 5. **Executive collects and closes** (pickup-app, rate-card)
    - Rule: Business pickups use the business rate card; the admin shows the closed order with the amount and payment mode chosen.
-   - Covered by: `ecocrew-qa run b2b`
+   - Covered by: `ecocrew run b2b`
 6. **Status tabs and rows** (orders)
    - Rule: A row sits in exactly one status tab; its detail page shows the same customer, status and slot.
    - Chains: `b2b-lists-consistent`, `b2b-detail-matches-list`, `b2b-search-by-mobile`
@@ -83,7 +83,7 @@ Run: `ecocrew-qa run b2b`
 
 `ecostore`. Eco store products, cancel reasons and orders.
 
-Run: `ecocrew-qa chains run --id <chain>`
+Run: `ecocrew chains run --id <chain>`
 
 1. **Products and cancel reasons** (orders)
    - Rule: No duplicate active products; discounted price not above price; cancel reasons non-empty and unique.
@@ -96,7 +96,7 @@ Run: `ecocrew-qa chains run --id <chain>`
 
 `warehouse-stock`. Reached warehouse, unloaded, finalized, stock, dismantle, outward sale, dashboard profit. The Warehouse App mirrors the admin pages.
 
-Run: `ecocrew-qa chains run --id <chain>`
+Run: `ecocrew chains run --id <chain>`
 
 1. **Inward** (warehouses, stock)
    - Rule: Inward list rows agree with their details.
@@ -115,7 +115,7 @@ Run: `ecocrew-qa chains run --id <chain>`
 
 `settlements`. Money out: pickup, warehouse and admin expenses, NGO payments, referrals.
 
-Run: `ecocrew-qa chains run --id <chain>`
+Run: `ecocrew chains run --id <chain>`
 
 1. **Expense lists and add forms** (settlements)
    - Rule: Totals equal the sum of the rows; amounts are valid numbers; add forms require their fields.
@@ -128,7 +128,7 @@ Run: `ecocrew-qa chains run --id <chain>`
 
 `cross-cutting`. Smoke, lists, filters, forms, navigation, resilience, accessibility, exports.
 
-Run: `ecocrew-qa chains run-all`
+Run: `ecocrew chains run-all`
 
 1. **Pages load and lists behave** (dashboard)
    - Rule: Every module page opens; lists search and filter.

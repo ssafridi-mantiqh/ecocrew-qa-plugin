@@ -71,3 +71,17 @@ test('commands that run say which state folder they use', () => {
   const r = cli('run')
   assert.match(r.stdout, /^State: /m)
 })
+
+test('the plain verbs are the same commands as the old names, and the wrong verb for a flow is refused', () => {
+  const same = (a, b) => { const x = cli(...a), y = cli(...b); assert.equal(x.status, y.status); assert.equal(x.stdout.replace(/State:.*\n/, ''), y.stdout.replace(/State:.*\n/, '')) }
+  same(['list'], ['run', '--list'])
+  same(['test'], ['run', '--list'])
+  const t = cli('test', 'b2c')
+  assert.equal(t.status, 2)
+  assert.match(t.stderr, /ecocrew order b2c/)
+  const o = cli('order', 'groups')
+  assert.equal(o.status, 2)
+  assert.match(o.stderr, /ecocrew test <module>/)
+  assert.match(cli('help', 'order').stdout, /^order: /)
+  assert.match(cli('report').stderr, /No run yet/)
+})

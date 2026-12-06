@@ -41,7 +41,7 @@ export function buildBugRows({ state, existing = [], includeKnown = false, secre
         Priority: suggestPriority(detail),
         Title: clean(s.title, secrets),
         'Module / App': `Order flow (${edge[1]})`,
-        'Steps to reproduce': `1) Open ${url}. 2) Run: ecocrew-qa run ${edge[1]} with edge case "${edge[2]}" in ecocrew.edgecases.yaml.`,
+        'Steps to reproduce': `1) Open ${url}. 2) Run: ecocrew order ${edge[1]} with edge case "${edge[2]}" in ecocrew.edgecases.yaml.`,
         Expected: clean(expected || `${s.title} passes.`, secrets),
         Actual: actual,
         'Evidence (chain / where)': [`edge case ${edge[2]}`, `run ${state.runId}`, ...(s.evidence ?? []).map((e) => clean(e, secrets))].join('; '),
@@ -52,7 +52,7 @@ export function buildBugRows({ state, existing = [], includeKnown = false, secre
       Priority: suggestPriority(detail),
       Title: clean(s.title, secrets),
       'Module / App': area,
-      'Steps to reproduce': `1) Open ${url}. 2) Run: ecocrew-qa chains run --id ${chainId} (step ${s.id}).`,
+      'Steps to reproduce': `1) Open ${url}. 2) Run: ecocrew chains run --id ${chainId} (step ${s.id}).`,
       Expected: `${clean(s.title, secrets)} passes.`,
       Actual: detail,
       'Evidence (chain / where)': [`chain ${chainId}`, `run ${state.runId}`, ...(s.evidence ?? []).map((e) => clean(e, secrets))].join('; '),
@@ -128,7 +128,7 @@ export async function offerBugs({ state, runDir, confirm, secrets = [], log = co
   if (!rows.length) return 0
   log(`\n${rows.length} possible bug(s) found in this run:`)
   for (const r of rows) log(`  ${r.ID} ${r.Priority}  ${r.Title}`)
-  if (!(await confirm('Save them to a bugs file you can add to your bug sheet?'))) { log('Not saved. Run "ecocrew-qa bug" later to save them.'); return 0 }
+  if (!(await confirm('Save them to a bugs file you can add to your bug sheet?'))) { log('Not saved. Run "ecocrew bug" later to save them.'); return 0 }
   const out = join(runDir, 'bugs.csv')
   writeFileSync(out, toCsv(rows))
   log(`Saved to ${out}. Add the rows to your bug sheet (same columns). Nothing was sent anywhere.`)

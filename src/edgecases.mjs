@@ -198,7 +198,7 @@ export function appendEdgeCase(path, entry, { stepIds = null } = {}) {
 
 /** The cases as short lines for `edgecase list`. */
 export function formatEdgeCaseList(cases) {
-  if (!cases.length) return 'No edge cases yet. Add one with: ecocrew-qa edgecase add'
+  if (!cases.length) return 'No edge cases yet. Add one with: ecocrew edgecase add'
   return cases.map((c) => `${c.id}  [${c.flow} after ${c.after}]  ${c.check}${CHECKS[c.check].params.map((p) => ` ${p}=${JSON.stringify(c[p])}`).join('')}\n    ${c.title}: ${c.expect}`).join('\n')
 }
 
@@ -235,5 +235,5 @@ export function suggestEdgeCases({ state, existing = [], secrets = [], stepIds =
 export function formatSuggestions(runId, suggestions, header = '') {
   if (!suggestions.length) return `Run ${runId}: nothing to suggest (every step was VERIFIED).`
   const rows = suggestions.map((s, i) => `${String(i + 1).padStart(2)}. ${s.id}  [${s.flow} after ${s.after}] (${s.why})\n      ${s.expect}`)
-  return [`Run ${runId}${header ? `: ${header}` : ''}. Candidate edge cases (all start as note-only):`, ...rows, 'Accept some with: ecocrew-qa edgecase suggest --accept 1,3  (then edit the file to turn a note into a real check)'].join('\n')
+  return [`Run ${runId}${header ? `: ${header}` : ''}. Candidate edge cases (all start as note-only):`, ...rows, 'Accept some with: ecocrew edgecase suggest --accept 1,3  (then edit the file to turn a note into a real check)'].join('\n')
 }

@@ -1,5 +1,5 @@
 /**
- * `ecocrew-qa diagnose --order <id> | --phone <mobile>`: read-only triage. Searches every order list (B2C and B2B, ongoing, completed,
+ * `ecocrew diagnose --order <id> | --phone <mobile>`: read-only triage. Searches every order list (B2C and B2B, ongoing, completed,
  * cancelled) for the term and says where it lives, so a reported issue starts with facts instead of clicking through the admin.
  */
 import { countDataRows, hasSettledRows } from './scenarios.mjs'
@@ -22,7 +22,7 @@ export function parseTerm(argv) {
     return { kind: 'phone', term: phone }
   }
   if (order) return { kind: 'order', term: order }
-  throw new Error('Usage: ecocrew-qa diagnose --order <id> or --phone <mobile> [--all-cities]')
+  throw new Error('Usage: ecocrew diagnose --order <id> or --phone <mobile> [--all-cities]')
 }
 
 /** Rows that are real matches (empty-state rows do not count). */

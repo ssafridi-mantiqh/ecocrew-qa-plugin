@@ -15,11 +15,11 @@ export function renderFlows(data) {
     '',
   ]
   for (const flow of data.flows) {
-    out.push(`## ${flow.title}`, '', `\`${flow.id}\`. ${flow.summary}`, '', `Run: \`ecocrew-qa ${flow.run}\``, '')
+    out.push(`## ${flow.title}`, '', `\`${flow.id}\`. ${flow.summary}`, '', `Run: \`ecocrew ${flow.run}\``, '')
     flow.steps.forEach((step, i) => {
       out.push(`${i + 1}. **${step.title}** (${step.modules.join(', ')})`, `   - Rule: ${step.rule}`)
       if (step.chains.length) out.push(`   - Chains: ${step.chains.map((c) => `\`${c}\``).join(', ')}`)
-      if (step.covered_by) out.push(`   - Covered by: \`ecocrew-qa ${step.covered_by}\``)
+      if (step.covered_by) out.push(`   - Covered by: \`ecocrew ${step.covered_by}\``)
       if (!step.chains.length && !step.covered_by) out.push('   - Not covered yet.')
     })
     out.push('')
