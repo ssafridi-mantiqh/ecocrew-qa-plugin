@@ -61,7 +61,9 @@ Web Admin now has chains for B2B pickups, Eco store, serviceability, role editin
 
 - `ecocrew-qa chains map` shows which chains touch each module; `chains list [--module <m>]` describes them.
 - `ecocrew-qa chains run --module <m>` runs every chain that touches that module (add `--yes` to skip the one data-change question); `--id <chain>` runs one.
-- Every run writes `report.md` (steps, differences, backend and network findings) and `network.json` in `runs/<id>/`.
+- Every run writes `report.md` (steps, differences, backend and network findings) and `network.json` in `runs/<id>/`. The run prints `Live report (updated after every step): <path>` as soon as it starts: give the tester that path at once, and while the run is going its headline says IN PROGRESS. If the run cannot start (sign-in or network), the same file says `FAILED at setup: <reason>`. Never say "I'll update you when it finishes" without either waiting or giving that path.
+- To show the choices use `ecocrew-qa run --list` (prints and exits). Never run bare `ecocrew-qa run` in a shell you cannot type into, and never pipe answers into a prompt: ask the tester one clear question, then run the command with its flags. `--help` after any command prints what it does and exits.
+- The first line of a run, `State: <folder>`, says where config, `.env` and `runs/` live. If it says a config in the current folder overrides `~/.ecocrew-qa`, tell the tester.
 - If a step fails, read "What to do next" in the report; do not browse or take screenshots unless it says so.
 
 ## Handing over to a stronger model, and sending feedback

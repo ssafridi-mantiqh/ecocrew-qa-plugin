@@ -5,6 +5,7 @@ When the user asks to test the Ecocrew Web Admin, run the B2C or B2B order flow,
 ## Running the tool
 - Use `ecocrew-qa` if it is on the PATH. Otherwise run `node <plugin-dir>/bin/ecocrew-qa.mjs`, where `<plugin-dir>` is this plugin's folder (usually `~/.gemini/config/plugins/ecocrew-qa`).
 - If `node_modules` is missing in the plugin folder, run `npm install` there. If the folder is read-only and that fails, stop and tell the tester to run `scripts/install-antigravity.sh` from their clone of the repo.
+- To show the choices run `ecocrew-qa run --list`; never run bare `ecocrew-qa run` in a shell you cannot type into. A run prints `Live report (updated after every step): <path>`: give the tester that path straight away.
 - Needs Node 24 or newer. Do not guess other versions.
 
 ## Safety

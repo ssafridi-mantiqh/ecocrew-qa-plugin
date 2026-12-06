@@ -47,9 +47,16 @@ function strongerModelLine(state) {
 }
 
 /** Renders the run as Markdown. `secrets` are exact values that must never appear. */
+/** The headline: still running, stopped before it could start, or the final outcome. */
+export function reportTitle(state) {
+  if (state.setupError) return `FAILED at setup: ${state.setupError}`
+  if (state.progress) return `IN PROGRESS (${state.progress}; this file is rewritten after every step)`
+  return runOutcome(state).title
+}
+
 export function renderReport(state, { secrets = [] } = {}) {
   const lines = []
-  lines.push(`# QA run report: ${runOutcome(state).title}`)
+  lines.push(`# QA run report: ${reportTitle(state)}`)
   lines.push('')
   const personas = state.personasRun ? state.personasRun.map((p) => (p === 'superAdmin' ? 'super admin' : p)) : ['super admin']
   if (!state.personasRun && state.config.personas?.subAdmin) personas.push(`sub-admin (${state.config.personas.subAdmin.role})`)
