@@ -4,6 +4,7 @@
 # OBSERVED 2026-12-02 on the sandbox: /order, /service-pincode/groups/all and /manage-limits-by-date returned the other city's data to the
 # sub-admin, byte-identical to what the super admin gets.
 id: franchise-cannot-read-other-cities
+kind: journey
 known: API-level city scoping is not in place yet (owner, 2026-12-02), so a franchise admin can still read other cities through the API
 title: A franchise sub-admin cannot read another city's data by sending its warehouse ids
 connects: [roles, orders, groups, warehouses, cities]

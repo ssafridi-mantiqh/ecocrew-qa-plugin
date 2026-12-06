@@ -8,6 +8,15 @@ export const MODULES = [
   'ngos', 'orders', 'stock', 'dashboard', 'settlements', 'user-app', 'pickup-app', 'warehouse-app'
 ]
 
+/** journey: follows one change across screens, apps or modules. audit: crawls pages and checks they behave (run once for the whole site by `ecocrew audit`). */
+export const KINDS = ['journey', 'audit']
+
+/** Verbs that only crawl pages. A chain that uses one is an audit, so a module run can never turn into a site crawl. */
+export const CRAWL_VERBS = [
+  'check-list-pages', 'check-navigation', 'check-refresh-safe', 'check-a11y-basics', 'check-session-expiry',
+  'check-search-probes', 'check-list-filters', 'check-field-validation', 'check-dashboard-exports', 'check-api-failure-handled', 'rbac-route-sweep'
+]
+
 export const EXPECT_OPERATORS = ['same-items', 'equals', 'subset-of', 'visible', 'not-visible', 'empty', 'differs']
 
 const verbsOf = (vocabulary) => (Array.isArray(vocabulary) ? vocabulary : Object.keys(vocabulary))
@@ -33,6 +42,11 @@ export function validateChain(chain, vocabulary) {
   const errors = []
   const verbs = verbsOf(vocabulary)
   for (const key of ['id', 'title']) if (!chain?.[key]) errors.push(`missing ${key}`)
+  if (!KINDS.includes(chain?.kind)) errors.push(`kind must be ${KINDS.join(' or ')}`)
+  else if (chain.kind === 'journey') {
+    const crawl = (chain.steps ?? []).map((s) => s?.do).filter((v) => CRAWL_VERBS.includes(v))
+    if (crawl.length) errors.push(`a journey cannot use the page-crawl verb ${[...new Set(crawl)].join(', ')}: make it kind: audit`)
+  }
   if (!Array.isArray(chain?.connects) || chain.connects.length === 0) errors.push('connects must list at least one module')
   for (const m of chain?.connects ?? []) if (!MODULES.includes(m)) errors.push(`connects: unknown module "${m}" (known: ${MODULES.join(', ')})`)
   if (!chain?.needs || !Array.isArray(chain.needs.personas)) errors.push('needs.personas must be a list')
@@ -66,3 +80,6 @@ export function loadChains(dir, vocabulary) {
 
 /** The chains that name this module in `connects`. */
 export const chainsForModule = (chains, moduleName) => chains.filter((c) => c.connects.includes(moduleName))
+
+export const journeysOf = (chains) => chains.filter((c) => c.kind === 'journey')
+export const auditsOf = (chains) => chains.filter((c) => c.kind === 'audit')

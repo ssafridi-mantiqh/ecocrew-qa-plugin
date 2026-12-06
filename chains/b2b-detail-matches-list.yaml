@@ -1,5 +1,6 @@
 # A B2B pickup row opens a details page with the same customer, date, slot and executive. Read-only. Uses the first city that has B2B orders (the configured city may have none); NotApplicable when no city has any.
 id: b2b-detail-matches-list
+kind: journey
 title: A B2B pickup row opens a details page with the same customer, date, slot and executive
 connects: [orders]
 tags: [b2b]

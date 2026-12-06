@@ -5,6 +5,7 @@
 # The User App's slot screen is not checked yet (needs the phone).
 # The day must fall in the month on screen; near month end the calendar step fails with a clear message.
 id: group-slot-limit-shows-in-calendar
+kind: journey
 known: OBSERVED 2026-12-02 the group calendar and the month limits API did not change after a one-off override (Evening, limit 5); owner to say whether overrides should show there or only apply at booking
 title: A one-off group slot limit shows in the group calendar and can be removed
 connects: [groups, orders]

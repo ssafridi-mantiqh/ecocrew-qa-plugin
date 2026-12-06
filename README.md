@@ -34,7 +34,7 @@ You need a Web Admin URL and a Super Admin login. Use a sandbox or staging URL.
 2. **Set the password.** Create `~/.ecocrew-qa/.env` (make the folder if it is missing; use the names in `.env.example`) and put your Super Admin password in `ECOCREW_SUPERADMIN_PASSWORD` (or export it). Other names: `ECOCREW_SUBADMIN_PASSWORD`, `ECOCREW_CUSTOMER_OTP`, `ECOCREW_EXECUTIVE_PASSWORD`, `ECOCREW_MANAGER_PASSWORD`, `MAESTRO_BIN` (phone only). `.env` is never committed and passwords never reach the config, reports or logs.
 3. **`ecocrew setup --profile web`** asks for the admin URL, an optional environment name, your Super Admin email, optionally one more login (`name=email`; password variable `ECOCREW_<NAME>_PASSWORD`) and a city. It writes `ecocrew.qa.config.json` (no secrets).
 4. **`ecocrew check --profile web`** checks Node, that the admin URL answers and that your passwords are set. Fix every `✗`. Once a run has signed in, the tool keeps a saved login session for that URL; runs then go without the password until the session expires (then chains are skipped with a reason until you set the password again). Plain `doctor` also checks the phone, apps and Maestro.
-5. **`ecocrew test all`** (same as `chains run-all`) runs every read-only chain that needs no phone, in one run with one report. Add `--with-phone` or `--with-changes` only when you mean it (see Safety).
+5. **`ecocrew test all`** runs every module's read-only journeys that need no phone, in one run with one report. **`ecocrew audit`** then checks the whole admin (slower, many pages): page titles, refresh, forms, filters, search, access. A journey follows one change across screens, apps or modules; an audit crawls pages. They are separate so testing one module never turns into a site crawl. Add `--with-phone` or `--with-changes` only when you mean it (see Safety).
 6. **Read the report** (below) and run **`ecocrew bug`** to turn the failures into `runs/<runId>/bugs.csv`.
 
 ## Commands
@@ -46,7 +46,8 @@ The command is `ecocrew`. The old `ecocrew-qa` name and the old verbs still work
 | `ecocrew setup` | `ecocrew-qa init` | Save your admin URL and logins |
 | `ecocrew check` | `ecocrew-qa doctor` | Is this machine ready? |
 | `ecocrew list` | `ecocrew-qa run` (menu) | What you can test |
-| `ecocrew test <module>` / `test all` | `ecocrew-qa run <flow>` | Check one module (or every read-only check) |
+| `ecocrew test <module>` / `test all` | `ecocrew-qa run <flow>` | Run one module's journeys (or every module's) |
+| `ecocrew audit` | (new) | Whole-site page checks, read-only |
 | `ecocrew order b2c` / `order b2b` | `ecocrew-qa run b2c` / `run b2b` | A real sandbox order, end to end |
 | `ecocrew report` | (new) | Path and result of the latest report |
 
@@ -62,11 +63,11 @@ The command is `ecocrew`. The old `ecocrew-qa` name and the old verbs still work
 | `ecocrew bootstrap [--warehouse <name>] [--admin-role <role>] [--no-admin] [--yes]` | Creates the QA logins a new environment lacks (executive, warehouse manager, franchise admin) from the Super Admin and saves them to `.env` and your config. `--no-admin` skips the franchise admin. Executives and managers cannot be deleted, only blocked. The franchise admin gets an existing role (roles are not edited) and, as seen on 2026-12-03, no warehouse: the admin form has no way to assign one. |
 | `ecocrew order b2b [--yes] [--resume <runId>] [--cancel-on-stop]` | The business flow: register a business (or reuse `business.name`), approve it, place a one-time pickup, assign, collect with the Pickup App's Business tab. Stops at the closed order (unloading is not part of it). **Creates sandbox data**; asks first unless `--yes`. Optional config: `business.{name,upiId,addressLine}`, `run.b2bMaterial`, `run.b2bWeightKg`, `run.b2bRatePerKg` (checks the amount against that rate). |
 | `ecocrew order b2c [--yes] [--resume <runId>]` | The order flow. **Creates and changes sandbox data**; asks first unless `--yes`. `--resume` continues a stopped run. `--executive-payment Cash|UPI|Donation` and `--payout Donation|UPI` pick the payment variant for one run. A stopped run keeps its open order so `--resume` can carry on (a new run cannot start while it is open); `--cancel-on-stop` cancels it instead. |
-| `ecocrew test [<module>]` | Natural names for the checks. `b2c` and `b2b` are the order flows above; `groups`, `pincodes`, `warehouses`, `settlements`, `roles`, `rate-card`, `ecostore`, `executives` run the matching chains (web only, read-only); `all` is `chains run-all`. `--with-phone` adds the phone chains (pincodes is web only without it), `--with-changes` the data-changing ones. No flow prints a numbered menu (without a terminal it prints the list and exits 2). `chains ...` keeps working. |
+| `ecocrew test [<module>]` | Natural names for the checks. `b2c` and `b2b` are the order flows above; `groups`, `pincodes`, `warehouses`, `settlements`, `roles`, `rate-card`, `ecostore`, `executives` run that module's journeys (web only, read-only); `all` is every module's journeys; `audit` is the whole-site page checks (`ecocrew audit`). `chains run-all` still runs both. `--with-phone` adds the phone chains (pincodes is web only without it), `--with-changes` the data-changing ones. No flow prints a numbered menu (without a terminal it prints the list and exits 2). `chains ...` keeps working. |
 | `ecocrew edgecase add\|list\|suggest [--from <runId>] [--accept 1,3]` | Teach the plugin your own edge cases (next section). |
 | `ecocrew chains map` | Which chains touch each module. |
 | `ecocrew chains list [--module <m>]` | Describe the chains (needs the phone? changes data? which persona?). |
-| `ecocrew chains run --module <m>` | Run every chain that touches that module. `--id <chain>` runs one; `--tag <suite>` runs a suite (`generic`, `resilience`, `lists`, ...). |
+| `ecocrew chains run --module <m>` | Run every journey that touches that module (audits are excluded). `--id <chain>` runs one; `--tag <suite>` runs a suite (`generic`, `resilience`, `lists`, ...). |
 | `ecocrew chains run-all` | Run every **read-only** chain that needs **no phone**, in one run with one report and a per-chain summary. |
 | `ecocrew chains run-all --with-phone` / `--with-changes` | Also the read-only chains that use the phone (the customer must have no open order) / also the chains that **create or change data** (they clean up after themselves; see Safety). |
 | `ecocrew bug add` | Asks about a bug you found by hand and appends a row to `runs/manual-bugs.csv` (same sheet columns). Nothing is sent anywhere. |

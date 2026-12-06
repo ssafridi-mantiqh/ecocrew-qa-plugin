@@ -1,6 +1,7 @@
 # Opens each page the role can see and checks it has a title and that the sidebar highlights the page being shown, then checks the
 # browser's Back and Forward buttons return to the right pages. Read-only for the server.
 id: generic-navigation
+kind: audit
 title: Titles, sidebar highlight and Back/Forward work
 connects: [dashboard]
 tags: [generic, navigation]

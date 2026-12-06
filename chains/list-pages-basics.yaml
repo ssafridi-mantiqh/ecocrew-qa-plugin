@@ -1,6 +1,7 @@
 # Basic checks on the main list pages as super admin: each shows a table or an empty state, page 2 differs from page 1 when there is
 # one, and searching a word from the first row finds it. A missing search box or a single page is not a problem. Read-only.
 id: list-pages-basics
+kind: audit
 title: Main list pages show their rows, page and search work
 connects: [orders, executives, groups, rate-card, payment-modes, ngos, dashboard]
 needs:

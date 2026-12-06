@@ -38,7 +38,7 @@ test('--with-changes adds data-changing chains of a flow', () => {
 
 test('an unknown flow, or one with nothing to run, says why', () => {
   assert.throws(() => chainsForFlow(chains, 'nope'), /Unknown flow "nope".*groups/)
-  assert.throws(() => chainsForFlow([], 'groups'), /No chains yet|No chain/)
+  assert.throws(() => chainsForFlow([], 'groups'), /No journeys yet|No chain/)
 })
 
 test('parseFlowArgs reads the flags and refuses unknown flows', () => {
@@ -56,4 +56,14 @@ test('the menu numbers every flow and a typed number or name picks it', () => {
   assert.equal(pickFlow('0'), null)
   assert.equal(pickFlow('99'), null)
   assert.equal(pickFlow(''), null)
+})
+
+test('a module flow never contains an audit chain; audit is its own flow; all is every journey', () => {
+  const audits = new Set(chains.filter((c) => c.kind === 'audit').map((c) => c.id))
+  for (const flow of Object.keys(WEB_FLOWS).filter((f) => f !== 'audit')) assert.ok(chainsForFlow(chains, flow).every((c) => !audits.has(c.id)), flow)
+  assert.ok(chainsForFlow(chains, 'all').every((c) => !audits.has(c.id)))
+  const audit = chainsForFlow(chains, 'audit').map((c) => c.id)
+  assert.ok(audit.length >= 8 && audit.every((id) => audits.has(id)))
+  assert.equal(chainsForFlow(chains, 'executives').length, 2) // read-only journeys; the 3 data-changing ones need --with-changes
+  assert.equal(chainsForFlow(chains, 'executives', { withChanges: true }).length, 4) // new-executive-to-login also needs --with-phone
 })

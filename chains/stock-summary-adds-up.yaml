@@ -1,5 +1,6 @@
 # The warehouse stock summary's total equals the sum of its category values.
 id: stock-summary-adds-up
+kind: journey
 title: Warehouse stock total equals the sum of its categories
 connects: [warehouses, stock]
 needs:

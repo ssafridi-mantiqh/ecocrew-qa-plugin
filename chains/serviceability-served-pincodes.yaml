@@ -2,6 +2,7 @@
 # the QA customer's pincode (customer.pincode in your config, optional) is served. Read-only. The polygon inside/outside/hole test against
 # the User App address picker is not covered here: it needs the phone and exact coordinates.
 id: serviceability-served-pincodes
+kind: journey
 title: The served pincode list is well formed and includes the QA customer's pincode
 connects: [groups, user-app]
 tags: [serviceability]

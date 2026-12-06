@@ -2,6 +2,7 @@
 # a pickup for that slot. The limit override is deleted in the cleanup. If the app ACCEPTS the pickup (the chain fails and says so), an
 # order exists for the QA customer: the cleanup cancels it from the admin panel, because the customer cannot place another order while one is open. Needs the phone.
 id: group-slot-limit-blocks-order
+kind: journey
 known: "VERIFIED 2026-12-02 the app confirms a pickup for a slot with limit 0 (order placed, then cancelled by hand); owner to say whether limit 0 means no limit or limits are not enforced. every run of this chain creates a real order, which the cleanup cancels from the admin panel"
 title: A group slot limit of 0 stops the order being confirmed
 connects: [groups, user-app, orders]

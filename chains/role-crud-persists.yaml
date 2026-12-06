@@ -4,6 +4,7 @@
 # Cannot catch: whether a sub-admin signed in with the role sees the new module (that is role-edit-takes-effect, which needs a configured
 # sub-admin and edits the real sub-admin role), or what a role does to pages (role-to-visible-modules).
 id: role-crud-persists
+kind: journey
 title: A role can be added, edited and deleted, and the edit is saved
 connects: [roles]
 needs:

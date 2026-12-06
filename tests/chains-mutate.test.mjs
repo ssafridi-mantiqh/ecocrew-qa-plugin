@@ -14,7 +14,7 @@ function makeCtx() {
   return { config, state: createRunState(config), sessions, secrets: [], env: {}, runDir: '/tmp/none', log: () => {}, confirm: async () => true }
 }
 const mut = (cleanup) => ({
-  id: 'edit-role', title: 'Edit role', connects: ['roles'], needs: { personas: ['superAdmin'], mutates: true },
+  id: 'edit-role', kind: 'journey', title: 'Edit role', connects: ['roles'], needs: { personas: ['superAdmin'], mutates: true },
   steps: [{ admin: 'superAdmin', do: 'change' }],
   cleanup
 })

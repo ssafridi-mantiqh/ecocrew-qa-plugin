@@ -1,5 +1,6 @@
 # Types a miss, upper case, spaces, a 200-letter word and special characters into each list search box. Read-only.
 id: generic-search-probes
+kind: audit
 title: List-page search copes with awkward terms
 connects: [dashboard]
 tags: [generic, lists]

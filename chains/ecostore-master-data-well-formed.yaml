@@ -4,6 +4,7 @@
 # OBSERVED 2026-12-04 on the sandbox: a product whose discounted price is above its price, and active products listed twice under one brand.
 # Cannot catch: images, descriptions or how the User App shows a product.
 id: ecostore-master-data-well-formed
+kind: journey
 known: "Four real data defects on the sandbox (2026-12-04): 'Daaham – Ecofriendly Water Bag – 5ltr' has a discounted price (1725) above its price (1500); 'Neem Wood Comb - set of 3', 'Bamboo Earbuds/ Ear Swabs - Pack of 80 x 2' and 'Eco Friendly Canvas Weekender Duffel Bag' are each active twice under one brand"
 title: Eco store categories, brands and products are well formed and add up
 connects: [orders]

@@ -2,6 +2,7 @@
 # match the list row, whose progress bar highlights the step for that status, and (cancelled) which shows the cancellation reason. Read-only: the
 # "Assign delivery executive / Update" control is never touched. Skipped when every tab is empty.
 id: ecostore-order-details-match-list
+kind: journey
 title: Eco store order details match the list row
 connects: [orders]
 tags: [ecostore]

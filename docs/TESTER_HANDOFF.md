@@ -41,19 +41,21 @@ The other variable names are in `.env.example`: `ECOCREW_SUBADMIN_PASSWORD`, `EC
 
 ## 3. Configure and check
 ```bash
-ecocrew setup --profile web      # asks for the admin URL and your login
+ecocrew setup --profile web    # asks for the admin URL and your login
 ecocrew check --profile web    # fix every ✗ before going on
 ```
 
 ## 4. First run
 ```bash
-ecocrew test all     # every read-only check, no phone, changes nothing
-ecocrew list          # the modules you can test (groups, roles, rate-card, ...)
+ecocrew list           # the modules you can test (groups, roles, rate-card, ...)
+ecocrew test groups    # one module's journeys: change something, then check every screen agrees
+ecocrew test all       # every module's read-only journeys, no phone, changes nothing
+ecocrew audit          # then the whole admin (slower): titles, refresh, forms, filters, search, access
 ```
 Read the report in `~/.ecocrew-qa/runs/<runId>/`. A check that doesn't apply to your setup is **skipped** with a reason. That is not a failure.
 
 ## 5. Only when you mean to
-- `run b2c` and `run b2b` place real orders on the sandbox. They need a phone, they change data, they ask first, and they won't start while an order is open.
+- `ecocrew order b2c` and `ecocrew order b2b` place real orders on the sandbox. They need a phone, they change data, they ask first, and they won't start while an order is open.
 - `--with-changes` adds checks that create or change data and then clean up.
 - `--with-phone` adds the read-only phone checks. Turn on Do Not Disturb first.
 - Don't use `--yes` or `--allow-production-writes` unless the owner has told you to.

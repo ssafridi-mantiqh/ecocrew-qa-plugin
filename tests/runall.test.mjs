@@ -40,7 +40,7 @@ test('the report shows a Chain summary table when the run recorded which chains 
   st.chainsRun = ['a-read']
   const text = renderReport(st)
   assert.match(text, /## Chain summary/)
-  assert.match(text, /\| a-read \| pass \| 1 \|/)
+  assert.match(text, /\| a-read \|  \| pass \| 1 \|/)
 })
 
 test('parseChainsArgs knows run-all and its flags', () => {

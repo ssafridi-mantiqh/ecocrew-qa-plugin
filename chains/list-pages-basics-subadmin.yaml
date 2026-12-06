@@ -2,6 +2,7 @@
 # is edited by others). Read-only.
 # Needs both personas (the super admin reads the role).
 id: list-pages-basics-subadmin
+kind: audit
 title: The sub-admin's allowed list pages load and behave
 connects: [roles, orders, executives, groups, rate-card, payment-modes, ngos]
 needs:

@@ -1,6 +1,7 @@
 # All seven fields marked required show a message.
 # Presses SAVE on the empty form and compares the validation messages. Creates nothing (the check refuses forms without required fields).
 id: ngo-form-requires-fields
+kind: journey
 title: The create-NGO form asks for its required fields
 connects: [ngos]
 needs:

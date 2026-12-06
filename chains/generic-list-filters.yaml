@@ -1,6 +1,7 @@
 # Applies the first option of every filter on each list page the persona sees (status, executive, group, category...) and checks the
 # list narrows or empties, the page keeps working and the filter shows the choice. Reloads between filters. Read-only.
 id: generic-list-filters
+kind: audit
 title: List-page filters narrow the list and keep the page working
 connects: [orders, executives, settlements, groups]
 tags: [generic, lists]

@@ -1,6 +1,7 @@
 # Referrals (Settlements): the Requested and Completed lists have valid amounts, balances and dates, a status on every row, no repeated id within or across
 # the lists, and a total equal to their rows. NotApplicable when both are empty. Read-only; never presses a payout action.
 id: settlements-referrals-well-formed
+kind: journey
 title: Referral lists have valid amounts and dates and no repeated entries
 connects: [settlements]
 tags: [settlements]

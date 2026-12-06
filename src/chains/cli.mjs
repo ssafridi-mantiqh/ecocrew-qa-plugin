@@ -1,5 +1,5 @@
 /** Argument parsing and text output for `ecocrew chains ...`. */
-import { MODULES, chainsForModule } from './load.mjs'
+import { MODULES, chainsForModule, journeysOf, auditsOf } from './load.mjs'
 
 const USAGE = 'Usage: ecocrew chains list [--module <m>] | map | run [--module <m>] [--tag <suite>] [--id <chain>] [--yes] [--resume <runId>] | run-all [--with-phone] [--with-changes] [--yes]'
 
@@ -26,8 +26,9 @@ export function selectChains(chains, { module = null, id = null, tag = null } = 
   }
   if (module) {
     if (!MODULES.includes(module)) throw new Error(`Unknown module "${module}". Modules: ${MODULES.join(', ')}`)
-    const hit = chainsForModule(chains, module)
-    if (!hit.length) throw new Error(`No chains yet for module "${module}". Modules with chains: ${MODULES.filter((m) => chainsForModule(chains, m).length).join(', ')}`)
+    // journeys only: the page-crawl audits belong to the whole site, not to one module (run them with `ecocrew audit`)
+    const hit = journeysOf(chainsForModule(chains, module))
+    if (!hit.length) throw new Error(`No journeys yet for module "${module}". Modules with journeys: ${MODULES.filter((m) => journeysOf(chainsForModule(chains, m)).length).join(', ')}`)
     return hit
   }
   return chains
@@ -35,14 +36,14 @@ export function selectChains(chains, { module = null, id = null, tag = null } = 
 
 export function formatModuleMap(chains) {
   return MODULES.map((m) => {
-    const ids = chainsForModule(chains, m).map((c) => c.id)
-    return `${m}: ${ids.length ? ids.join(', ') : '(no chains yet)'}`
-  }).join('\n')
+    const ids = journeysOf(chainsForModule(chains, m)).map((c) => c.id)
+    return `${m}: ${ids.length ? ids.join(', ') : '(no journeys yet)'}`
+  }).concat(`audit (whole site, run by "ecocrew audit"): ${auditsOf(chains).map((c) => c.id).join(', ')}`).join('\n')
 }
 
 export function formatChainList(chains) {
   return chains.map((c) => {
     const flags = [c.needs?.phone?.length ? `phone (${c.needs.phone.join(', ')})` : null, c.needs?.mutates ? 'changes data' : 'read-only', `as ${c.needs?.personas?.join(' + ')}`].filter(Boolean).join('; ')
-    return `${c.id}: ${c.title}\n  modules: ${c.connects.join(', ')}\n  ${flags}`
+    return `${c.id}: ${c.title}\n  ${c.kind}; modules: ${c.connects.join(', ')}\n  ${flags}`
   }).join('\n')
 }

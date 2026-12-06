@@ -1,6 +1,7 @@
 # The value on a finished order equals quantity times the rate-card price for each material.
 # Reads the customer's latest order, so the customer needs at least one order in the city.
 id: ratecard-price-to-order-amount
+kind: journey
 title: Order value equals quantity times the rate-card price
 connects: [rate-card, orders]
 needs:

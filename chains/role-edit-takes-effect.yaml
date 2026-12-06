@@ -1,6 +1,7 @@
 # CHANGES DATA (temporarily): turns the Feeds module on for the sub-admin's role, checks the sub-admin's sidebar after a
 # fresh sign-in, then turns Feeds back off in the cleanup, which always runs. Feeds is not needed for the franchise role.
 id: role-edit-takes-effect
+kind: journey
 title: A role edit shows up in the sub-admin's sidebar
 connects: [roles, dashboard]
 needs:

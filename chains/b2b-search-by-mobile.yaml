@@ -1,5 +1,6 @@
 # Searching a customer's mobile in the B2B list returns exactly that customer's orders. Read-only. Uses the first city that has B2B orders (the configured city may have none); NotApplicable when no city has any.
 id: b2b-search-by-mobile
+kind: journey
 title: Searching a customer's mobile in the B2B list returns exactly that customer's orders
 connects: [orders]
 tags: [b2b]

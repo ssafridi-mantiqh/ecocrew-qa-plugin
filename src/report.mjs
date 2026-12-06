@@ -71,9 +71,10 @@ export function renderReport(state, { secrets = [] } = {}) {
   if (state.chainsRun?.length) {
     lines.push('## Chain summary')
     lines.push('')
-    lines.push('| Chain | Result | Steps |')
-    lines.push('|---|---|---|')
-    for (const r of summarizeChainResults(state.steps, state.chainsRun, state.skippedChains ?? [])) lines.push(`| ${r.chain} | ${r.result}${r.result === 'skipped' ? ` (${state.skippedChains.find((x) => x.id === r.chain)?.reason})` : ''} | ${r.steps} |`)
+    const kindOf = new Map((state.chainMeta ?? []).map((m) => [m.id, m.kind]))
+    lines.push('| Chain | Kind | Result | Steps |')
+    lines.push('|---|---|---|---|')
+    for (const r of summarizeChainResults(state.steps, state.chainsRun, state.skippedChains ?? [])) lines.push(`| ${r.chain} | ${kindOf.get(r.chain) ?? ''} | ${r.result}${r.result === 'skipped' ? ` (${state.skippedChains.find((x) => x.id === r.chain)?.reason})` : ''} | ${r.steps} |`)
     lines.push('')
   }
   if (state.inventory) lines.push(renderInventory(state.inventory))

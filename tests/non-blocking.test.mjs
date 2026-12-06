@@ -85,3 +85,15 @@ test('the plain verbs are the same commands as the old names, and the wrong verb
   assert.match(cli('help', 'order').stdout, /^order: /)
   assert.match(cli('report').stderr, /No run yet/)
 })
+
+test('the chain summary table shows each chain as a journey or an audit', async () => {
+  const { renderReport } = await import('../src/report.mjs')
+  const s = freshState()
+  s.chainsRun = ['role-to-visible-modules', 'generic-navigation']
+  s.chainMeta = [{ id: 'role-to-visible-modules', kind: 'journey' }, { id: 'generic-navigation', kind: 'audit' }]
+  s.steps = [{ id: 'role-to-visible-modules:1', title: 't', status: 'pass' }, { id: 'generic-navigation:1', title: 't', status: 'pass' }]
+  const text = renderReport(s)
+  assert.match(text, /\| Chain \| Kind \| Result \| Steps \|/)
+  assert.match(text, /\| role-to-visible-modules \| journey \| pass/)
+  assert.match(text, /\| generic-navigation \| audit \| pass/)
+})

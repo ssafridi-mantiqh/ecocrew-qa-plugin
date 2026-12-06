@@ -1,5 +1,6 @@
 /** `ecocrew test <module>`: tester-friendly names for the chain selections, and the menu shown when no flow is given. */
 import { selectChains } from './cli.mjs'
+import { journeysOf, auditsOf } from './load.mjs'
 import { selectForRunAll } from './runall.mjs'
 
 /** The two phone order flows (they have their own step lists, not chains). */
@@ -14,10 +15,11 @@ export const WEB_FLOWS = Object.freeze({
   roles: { module: 'roles', about: 'Roles, sidebars and permissions' },
   'rate-card': { module: 'rate-card', about: 'Rate card prices and categories' },
   ecostore: { tag: 'ecostore', about: 'Eco store orders and master data' },
-  executives: { module: 'executives', about: 'Pickup executives and their forms' }
+  executives: { module: 'executives', about: 'Pickup executives and their forms' },
+  audit: { kind: 'audit', about: 'Whole-site page checks: titles, refresh, forms, filters, search, access (read-only)' }
 })
 
-const ABOUT = { b2c: 'B2C order, end to end (phone, changes sandbox data)', b2b: 'B2B business order, end to end (phone, changes sandbox data)', all: 'Every read-only chain without a phone (chains run-all)' }
+const ABOUT = { b2c: 'B2C order, end to end (phone, changes sandbox data)', b2b: 'B2B business order, end to end (phone, changes sandbox data)', all: 'Every module\'s read-only journeys, no phone (the whole-site page checks are "audit")' }
 
 /** Menu order. */
 export const FLOW_NAMES = [...ORDER_FLOWS, ...Object.keys(WEB_FLOWS), 'all']
@@ -39,7 +41,8 @@ export function parseFlowArgs(argv) {
  */
 export function chainsForFlow(chains, flow, { withPhone = false, withChanges = false } = {}) {
   if (!isWebFlow(flow)) throw new Error(`Unknown flow "${flow}". Flows: ${FLOW_NAMES.join(', ')}`)
-  const base = flow === 'all' ? chains : selectChains(chains, WEB_FLOWS[flow])
+  // `all` is every module journey; the page-crawl audits are their own flow so a module run never crawls the site
+  const base = flow === 'all' ? journeysOf(chains) : flow === 'audit' ? auditsOf(chains) : journeysOf(selectChains(chains, WEB_FLOWS[flow]))
   const picked = selectForRunAll(base, { withPhone, withChanges })
   if (!picked.length) throw new Error(`No chain of flow "${flow}" can run with these options (try --with-phone or --with-changes)`)
   return picked

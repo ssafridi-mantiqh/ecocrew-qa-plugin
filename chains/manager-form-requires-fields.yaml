@@ -1,6 +1,7 @@
 # OBSERVED 2026-12-02: the form marks Upload profile image and Pincode as required but shows no message for them.
 # Presses SAVE on the empty form and compares the validation messages. Creates nothing (the check refuses forms without required fields).
 id: manager-form-requires-fields
+kind: journey
 title: The add-manager form asks for its required fields
 connects: [managers]
 needs:
