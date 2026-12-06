@@ -2,9 +2,9 @@
 
 Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocrew chains list` shows the same live.
 
-Each chain has a `kind`. **55 are journeys** (follow one change across screens, apps or modules; run by `ecocrew test <module>`). **13 are audits** (crawl pages; run by `ecocrew audit`): `generic-a11y-basics`, `generic-api-failure-handled`, `generic-dashboard-exports`, `generic-field-validation`, `generic-list-filters`, `generic-navigation`, `generic-refresh-safe`, `generic-search-probes`, `generic-session-expiry`, `list-pages-basics`, `list-pages-basics-subadmin`, `module-pages-smoke`, `rbac-every-module-route`.
+Each chain has a `kind`. **56 are journeys** (follow one change across screens, apps or modules; run by `ecocrew test <module>`). **13 are audits** (crawl pages; run by `ecocrew audit`): `generic-a11y-basics`, `generic-api-failure-handled`, `generic-dashboard-exports`, `generic-field-validation`, `generic-list-filters`, `generic-navigation`, `generic-refresh-safe`, `generic-search-probes`, `generic-session-expiry`, `list-pages-basics`, `list-pages-basics-subadmin`, `module-pages-smoke`, `rbac-every-module-route`.
 
-**Totals: 68 chains.** 53 are read-only and need no phone (`chains run-all`); 4 are read-only and use the phone (`--with-phone`); 11 change data (`--with-changes`), of which 4 also use the phone. 8 chains use the phone in all.
+**Totals: 69 chains.** 54 are read-only and need no phone (`chains run-all`); 4 are read-only and use the phone (`--with-phone`); 11 change data (`--with-changes`), of which 4 also use the phone. 8 chains use the phone in all.
 
 | Chain | What it checks | Modules | Needs |
 |---|---|---|---|
@@ -50,6 +50,7 @@ Each chain has a `kind`. **55 are journeys** (follow one change across screens, 
 | `executive-block-changes-list-state` | A new executive shows what was typed (name, mobile, email, status) in the list, and Block changes the row | executives | changes data, as superAdmin; verbs `check-created-executive-row`, `read-created-executive-state` |
 | `generic-new-executive-to-login` | A new executive (added by the Super Admin) appears in the list and can sign in to the Pickup App | executives, pickup-app | phone, changes data, as superAdmin |
 | `new-executive-to-login` | A new executive appears in the list and can sign in to the Pickup App | executives, pickup-app | phone, changes data, as subAdmin |
+| `ngo-directory-matches-payments` | Every visible NGO is in NGO payments with the same mobile and email, and no payment row is unknown | ngos, settlements | read-only, as superAdmin; verbs `read-ngo-names`, `read-ngo-payment-names`, `check-ngo-contacts-agree` |
 | `ngo-form-requires-fields` | The create-NGO form asks for its required fields | ngos | read-only, as superAdmin |
 | `payment-modes-to-user-app` | Active payment modes and visible NGOs are what the customer is offered | payment-modes, ngos, user-app | phone, read-only, as superAdmin |
 | `pickup-expense-dialog-requires-fields` | The Create pickup expense dialog asks for its required fields | settlements | read-only, as superAdmin |

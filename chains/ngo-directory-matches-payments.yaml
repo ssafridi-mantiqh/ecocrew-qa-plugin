@@ -1,0 +1,35 @@
+# Read-only: the NGOs in Master directory > NGOs and in Settlements > NGO payments must be the same NGOs with the same mobile and email.
+# Every visible NGO must be payable, and no payment row may name an NGO the directory does not have. (Whether a hidden NGO should be payable
+# is not known, so it is not asserted.) Nothing is created, edited or paid. The NGO create/hide leg and the User App leg
+# (payment-modes-to-user-app) are separate; creating an NGO needs a sandbox URL and your say-so.
+id: ngo-directory-matches-payments
+kind: journey
+title: Every visible NGO is in NGO payments with the same contact details, and no payment row is unknown
+connects: [ngos, settlements]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: read-ngos
+    save: visible
+  - admin: superAdmin
+    do: read-ngo-names
+    save: directory
+  - admin: superAdmin
+    do: read-ngo-payment-names
+    save: payable
+  - expect: subset-of
+    left: visible
+    right: payable
+    explain: A visible NGO in Master directory is missing from NGO payments
+  - expect: subset-of
+    left: payable
+    right: directory
+    explain: NGO payments lists an NGO that Master directory does not have
+  - admin: superAdmin
+    do: check-ngo-contacts-agree
+    save: problems
+  - expect: empty
+    left: problems
+    explain: An NGO's mobile or email differs between Master directory and NGO payments

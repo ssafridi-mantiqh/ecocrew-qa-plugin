@@ -15,6 +15,7 @@ import { concurrentEditComment } from '../admin/concurrency.mjs'
 import { checkNumericValidation } from '../admin/numericcheck.mjs'
 import { checkDashboardExports } from '../admin/exportcheck.mjs'
 import { checkRefreshSafe, checkNavigation, checkA11yBasics, checkApiFailureHandled, checkSessionExpiry, checkSearchProbes, checkListFilters } from '../admin/scenarios.mjs'
+import { readNgoDirectory, readNgoPaymentList, judgeNgoContacts } from '../admin/ngos.mjs'
 import { readCityList, judgeCityList } from '../admin/cities.mjs'
 import { makeManagerData, firstWarehouseArea, findManager, warehouseManagers, judgeManagerRow, judgeWarehouseShowsManager, blockManager } from '../admin/manager.mjs'
 import { fillManagerForm } from '../admin/bootstrap.mjs'
@@ -309,6 +310,12 @@ export const VOCABULARY = {
     e.blocked = true
     return ['blocked']
   }),
+  /** Every NGO name in Master directory > NGOs, visible or not. Read-only. */
+  'read-ngo-names': hq(async (ctx, args, { session }) => (await readNgoDirectory(session)).map((n) => n.name)),
+  /** NGO names listed in Settlements > NGO payments. Read-only. */
+  'read-ngo-payment-names': hq(async (ctx, args, { session }) => (await readNgoPaymentList(session)).map((n) => n.name)),
+  /** Mobile or email that differs between an NGO's Master directory row and its NGO payments row; empty when they agree. Read-only. */
+  'check-ngo-contacts-agree': hq(async (ctx, args, { session }) => judgeNgoContacts(await readNgoDirectory(session), await readNgoPaymentList(session))),
   /** City names in Master directory > City, all pages. Read-only. */
   'read-city-list': hq(async (ctx, args, { session }) => (await readCityList(session)).map((r) => r.city)),
   /** City names the header selector offers, as the same kind of list. Read-only. */
