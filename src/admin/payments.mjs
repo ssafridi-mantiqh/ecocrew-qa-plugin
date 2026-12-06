@@ -22,7 +22,7 @@ function TABLE_ROWS() {
 }
 
 /** These lists are global (no city selector on the page), so no city is selected. */
-async function readTable(s, path) {
+export async function readTable(s, path) {
   await s.goto(path)
   await s.page.waitForSelector('main tbody tr.ant-table-row', { timeout: 30000 })
   await s.page.waitForTimeout(2000)
