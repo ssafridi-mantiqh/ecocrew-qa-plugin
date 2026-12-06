@@ -7,6 +7,7 @@ const clean = (text, secrets) =>
 const record = (ctx, result) => {
   recordStep(ctx.state, result)
   ctx.log?.(`${result.status.padEnd(4)} ${result.title}${result.detail ? ` — ${result.detail}` : ''}`)
+  ctx.checkpoint?.()
 }
 
 /**

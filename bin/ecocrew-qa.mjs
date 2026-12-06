@@ -15,6 +15,7 @@ import { checkRequirements } from '../src/needs.mjs'
 import { buildInventory } from '../src/registry/inventory.mjs'
 import { readSidebar, readSidebarGroups } from '../src/admin/roles.mjs'
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { buildBugRows, toCsv, parseCsv, offerBugs, addManualBug } from '../src/bug-report.mjs'
 import { realExec } from '../src/adb.mjs'
 import { doctor } from '../src/doctor.mjs'
@@ -27,7 +28,7 @@ import { createRunState, loadState } from '../src/state.mjs'
 import { executeSteps, firstUnfinished } from '../src/orchestrator.mjs'
 import { b2cSteps } from '../src/steps/b2c.mjs'
 import { b2bSteps } from '../src/steps/b2b.mjs'
-import { finishRun } from '../src/finish.mjs'
+import { finishRun, writeProgress, setupFailed } from '../src/finish.mjs'
 import { bundleFeedback } from '../src/feedback.mjs'
 import { scrubDirectory } from '../src/redact-files.mjs'
 import { selectForRunAll } from '../src/chains/runall.mjs'
@@ -44,6 +45,22 @@ import { makeConfirm } from '../src/confirm.mjs'
 import { createGates, parseGateArgs } from '../src/human-gate.mjs'
 import { planBootstrap, upsertEnv, runBootstrap } from '../src/admin/bootstrap.mjs'
 
+const USAGE = 'Usage: ecocrew-qa init [--yes] [--profile web] | doctor [--profile web|full] | preflight | run [b2c|b2b|groups|pincodes|warehouses|settlements|roles|rate-card|ecostore|executives|all] [--yes] [--resume <runId>] [--with-phone] [--with-changes] | edgecase add|list|suggest | chains list|map|run ... | diagnose --order <id>|--phone <mobile> [--all-cities] | screen | discover | bootstrap [--warehouse <name>] [--admin-role <role>] [--no-admin] [--yes] | needs [--module <m>|--tag <t>|--id <chain>] | bug add | bug [--from <runId>] [--existing <csv>] [--include-known] | feedback <runId> | scrub-runs'
+
+/** One line per command, shown by `<command> --help`. */
+const ABOUT = {
+  init: 'Ask for the admin URL and logins and save your config (no passwords).',
+  doctor: 'Check Node, the admin URL, your passwords and (without --profile web) the phone.',
+  run: 'Run a flow: b2c / b2b place a real sandbox order; groups, roles, ... run read-only web checks; all runs every read-only chain. `run --list` shows the choices.',
+  chains: 'Lower-level control: list, map, run by module, tag or chain id, run-all.',
+  bug: 'Save the bugs from a run as a CSV, or add one you found by hand with `bug add`.',
+  bootstrap: 'Create the QA executive, manager and franchise admin a new environment lacks.',
+  needs: 'Say what each chain still requires (login, phone, config). Changes nothing.',
+  preflight: 'Read-only check for the wrong city, an open order or a missing slot limit.',
+  feedback: 'Bundle a run (redacted) to send back.',
+  edgecase: 'Add or list your own extra checks for the order flows.'
+}
+
 const home = resolveHome()
 const CONFIG_PATH = home.configPath()
 const RUNS = home.runsDir()
@@ -59,6 +76,17 @@ async function main(argv) {
   const hasSession = (persona) => existsSync(sessionFilePath(home.sessionsDir(), config.env.adminUrl, persona))
   try { config = applyOverrides(config, argv) } catch (err) { console.error(err.message); return 2 }
   const allowProduction = argv.includes('--allow-production-writes')
+  // help never starts a prompt or a browser: print and leave (agents in a non-interactive shell would hang otherwise)
+  if (argv.includes('--help') || argv.includes('-h') || cmd === 'help') {
+    const topic = cmd === 'help' ? argv[1] : cmd
+    console.log(ABOUT[topic] ? `${topic}: ${ABOUT[topic]}\n\n${USAGE}` : USAGE)
+    return 0
+  }
+  if (cmd === 'run' && argv.includes('--list')) { console.log(formatFlowMenu()); return 0 }
+  if (['init', 'doctor', 'run', 'chains'].includes(cmd)) {
+    const shadows = home.root !== join(homedir(), '.ecocrew-qa') && !process.env.ECOCREW_QA_HOME
+    console.log(`State: ${home.root}${shadows ? ' (a config in this folder overrides ~/.ecocrew-qa)' : ''}`)
+  }
   if (cmd === 'init') {
     const yes = argv.includes('--yes')
     const rl = createInterface({ input: process.stdin, output: process.stdout })
@@ -105,11 +133,13 @@ async function main(argv) {
     }
     const runDir = join(RUNS, state.runId)
     const secrets = Object.entries(process.env).filter(([k]) => /^ECOCREW_.*(PASSWORD|OTP)$/.test(k)).map(([, v]) => v).filter(Boolean)
-    const rt = await openRuntime({ config, env: process.env, sessionsDir: home.sessionsDir() })
+    let rt
+    try { rt = await openRuntime({ config, env: process.env, sessionsDir: home.sessionsDir() }) } catch (err) { return setupFailed({ state, runDir, secrets, error: err }) }
+    console.log(`Live report (updated after every step): ${join(runDir, 'report.md')}`)
     const rl = createInterface({ input: process.stdin, output: process.stdout })
     const confirm = makeConfirm({ rl, yes })
     try {
-      const ctx = { config, state, sessions: rt.sessions, maestro: rt.maestro, exec: rt.exec, env: process.env, secrets, runDir, confirm, log: console.log }
+      const ctx = { config, state, sessions: rt.sessions, maestro: rt.maestro, exec: rt.exec, env: process.env, secrets, runDir, confirm, log: console.log, checkpoint: () => writeProgress({ state, runDir, secrets }) }
       if (resumeFrom === undefined && resumeId) return 0
       await executeSteps(flowSteps, ctx, { resumeFrom })
       const code = finishRun({ state, runDir, config, rt, secrets })
@@ -164,10 +194,12 @@ async function main(argv) {
     state.personasRun = neededPersonas
     const runDir = join(RUNS, state.runId)
     const secrets = Object.entries(process.env).filter(([k]) => /^ECOCREW_.*(PASSWORD|OTP)$/.test(k)).map(([, v]) => v).filter(Boolean)
-    const rt = await openRuntime({ config, env: process.env, needPhone: chains.some((c) => c.needs?.phone?.length), sessionsDir: home.sessionsDir(), personas: neededPersonas })
+    let rt
+    try { rt = await openRuntime({ config, env: process.env, needPhone: chains.some((c) => c.needs?.phone?.length), sessionsDir: home.sessionsDir(), personas: neededPersonas }) } catch (err) { return setupFailed({ state, runDir, secrets, error: err }) }
+    console.log(`Live report (updated after every step): ${join(runDir, 'report.md')}`)
     const rl = createInterface({ input: process.stdin, output: process.stdout })
     try {
-      const ctx = { config, state, sessions: rt.sessions, maestro: rt.maestro, exec: rt.exec, env: process.env, secrets, runDir, gates: createGates(parseGateArgs(argv)), confirm: makeConfirm({ rl, yes: args.yes }), log: console.log }
+      const ctx = { checkpoint: () => writeProgress({ state, runDir, secrets }), config, state, sessions: rt.sessions, maestro: rt.maestro, exec: rt.exec, env: process.env, secrets, runDir, gates: createGates(parseGateArgs(argv)), confirm: makeConfirm({ rl, yes: args.yes }), log: console.log }
       // detection needs a few API calls: give the dashboard a moment to make them
       if (!config.env.apiBase) await Promise.all(Object.values(rt.sessions).map((x) => x.page.waitForTimeout(4000)))
       try {
@@ -376,7 +408,7 @@ async function main(argv) {
       await rt.close()
     }
   }
-  console.error('Usage: ecocrew-qa init [--yes] [--profile web] | doctor [--profile web|full] | preflight | run [b2c|b2b|groups|pincodes|warehouses|settlements|roles|rate-card|ecostore|executives|all] [--yes] [--resume <runId>] [--with-phone] [--with-changes] | edgecase add|list|suggest | chains list|map|run ... | diagnose --order <id>|--phone <mobile> [--all-cities] | screen | discover | bootstrap [--warehouse <name>] [--admin-role <role>] [--no-admin] [--yes] | needs [--module <m>|--tag <t>|--id <chain>] | bug add | bug [--from <runId>] [--existing <csv>] [--include-known] | feedback <runId> | scrub-runs')
+  console.error(USAGE)
   return 2
 }
 

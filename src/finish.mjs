@@ -10,8 +10,28 @@ import { buildCoverage } from './coverage.mjs'
 import { summarizeChainResults } from './chains/runall.mjs'
 import { MODULES } from './chains/load.mjs'
 
+/** Saves state and report so far, so a crash or a long run still leaves a readable report. Never throws: a checkpoint must not break a run. */
+export function writeProgress({ state, runDir, secrets = [], progress }) {
+  try {
+    state.progress = progress ?? `${state.steps.length} step${state.steps.length === 1 ? '' : 's'} done`
+    saveState(state, runDir, secrets)
+    return writeReport(state, runDir, { secrets })
+  } catch { return null }
+}
+
+/** The run could not start (sign-in or network failed): say so in a report, print where it is, and return the exit code. */
+export function setupFailed({ state, runDir, secrets = [], error, log = console.error }) {
+  state.setupError = String(error?.message ?? error).split('\n')[0].slice(0, 200)
+  delete state.progress
+  saveState(state, runDir, secrets)
+  const path = writeReport(state, runDir, { secrets })
+  log(`Could not start the run: ${state.setupError}\nReport: ${path}`)
+  return 1
+}
+
 /** Writes the run folder files and returns the process exit code. */
 export function finishRun({ state, runDir, config, rt, secrets, log = console.log }) {
+  delete state.progress
   mkdirSync(runDir, { recursive: true })
   if (config.run.network?.enabled !== false) {
     state.network = collectNetwork(rt.sessions, config.run.network)
