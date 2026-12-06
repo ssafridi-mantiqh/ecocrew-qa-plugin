@@ -15,6 +15,7 @@ import { concurrentEditComment } from '../admin/concurrency.mjs'
 import { checkNumericValidation } from '../admin/numericcheck.mjs'
 import { checkDashboardExports } from '../admin/exportcheck.mjs'
 import { checkRefreshSafe, checkNavigation, checkA11yBasics, checkApiFailureHandled, checkSessionExpiry, checkSearchProbes, checkListFilters } from '../admin/scenarios.mjs'
+import { readCityList, judgeCityList } from '../admin/cities.mjs'
 import { makeManagerData, firstWarehouseArea, findManager, warehouseManagers, judgeManagerRow, judgeWarehouseShowsManager, blockManager } from '../admin/manager.mjs'
 import { fillManagerForm } from '../admin/bootstrap.mjs'
 import { submitEmptyExecutiveForm, fillExecutiveForm, makeExecutiveData, writeTinyPng, findExecutive, blockExecutive, judgeExecutiveRow } from '../admin/executive.mjs'
@@ -308,6 +309,17 @@ export const VOCABULARY = {
     e.blocked = true
     return ['blocked']
   }),
+  /** City names in Master directory > City, all pages. Read-only. */
+  'read-city-list': hq(async (ctx, args, { session }) => (await readCityList(session)).map((r) => r.city)),
+  /** City names the header selector offers, as the same kind of list. Read-only. */
+  'read-city-selector': async (ctx, args, { session }) => {
+    // the selector is not on the City page (a click on it timed out there, 2026-12-06), so read it where it exists
+    await session.goto('/dashboard')
+    await session.page.waitForTimeout(3000)
+    return session.cityOptions()
+  },
+  /** Problems in the City list (blank city or state, a repeat, the configured city missing); empty when sound. Read-only. */
+  'check-city-list': hq(async (ctx, args, { session }) => judgeCityList(await readCityList(session), ctx.config.city?.name)),
   /** CHANGES DATA: adds a QA- manager assigned to the first warehouse of the header city (needs an ID proof upload by a person). */
   'create-manager': async (ctx, args, { session, stepId }) => {
     const warehouse = await firstWarehouseArea(session)

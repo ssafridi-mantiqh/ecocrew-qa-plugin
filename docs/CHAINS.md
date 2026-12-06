@@ -2,9 +2,9 @@
 
 Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocrew chains list` shows the same live.
 
-Each chain has a `kind`. **54 are journeys** (follow one change across screens, apps or modules; run by `ecocrew test <module>`). **13 are audits** (crawl pages; run by `ecocrew audit`): `generic-a11y-basics`, `generic-api-failure-handled`, `generic-dashboard-exports`, `generic-field-validation`, `generic-list-filters`, `generic-navigation`, `generic-refresh-safe`, `generic-search-probes`, `generic-session-expiry`, `list-pages-basics`, `list-pages-basics-subadmin`, `module-pages-smoke`, `rbac-every-module-route`.
+Each chain has a `kind`. **55 are journeys** (follow one change across screens, apps or modules; run by `ecocrew test <module>`). **13 are audits** (crawl pages; run by `ecocrew audit`): `generic-a11y-basics`, `generic-api-failure-handled`, `generic-dashboard-exports`, `generic-field-validation`, `generic-list-filters`, `generic-navigation`, `generic-refresh-safe`, `generic-search-probes`, `generic-session-expiry`, `list-pages-basics`, `list-pages-basics-subadmin`, `module-pages-smoke`, `rbac-every-module-route`.
 
-**Totals: 67 chains.** 52 are read-only and need no phone (`chains run-all`); 4 are read-only and use the phone (`--with-phone`); 11 change data (`--with-changes`), of which 4 also use the phone. 8 chains use the phone in all.
+**Totals: 68 chains.** 53 are read-only and need no phone (`chains run-all`); 4 are read-only and use the phone (`--with-phone`); 11 change data (`--with-changes`), of which 4 also use the phone. 8 chains use the phone in all.
 
 | Chain | What it checks | Modules | Needs |
 |---|---|---|---|
@@ -12,6 +12,7 @@ Each chain has a `kind`. **54 are journeys** (follow one change across screens, 
 | `b2b-lists-consistent` | B2B pickup lists (Ongoing, Completed, Cancelled) agree with each other and with their slot badges | orders | read-only, as superAdmin |
 | `b2b-detail-matches-list` | A B2B pickup row opens a details page with the same customer, date, slot and executive | orders | read-only, as superAdmin |
 | `b2b-search-by-mobile` | Searching a customer's mobile in the B2B list returns exactly that customer's orders | orders | read-only, as superAdmin |
+| `city-list-matches-selector` | The City list and the header city selector offer the same cities, none blank or repeated | cities, dashboard | read-only, as superAdmin; verbs `read-city-list`, `read-city-selector`, `check-city-list` |
 | `city-dialog-requires-fields` | The Add City dialog asks for its required fields | cities | read-only, as superAdmin |
 | `configuration-dialog-requires-fields` | The Add configuration dialog asks for its required fields | dashboard | read-only, as superAdmin |
 | `customer-issues-handoff` | The Customer issues sidebar link opens the Customer Support app signed in (the five CS sub-lists are not covered: they need a CS login) | roles | read-only, as superAdmin, KNOWN ISSUE |

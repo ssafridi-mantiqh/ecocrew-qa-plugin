@@ -1,0 +1,28 @@
+# Read-only: the cities in Master directory > City must be exactly the cities the header selector offers (the selector is how every other
+# page is scoped), each with a name and a state, none repeated, and the configured city among them. A city added or blocked on one screen
+# but not the other would break every city-scoped page. A city create/edit leg is not built: cities may not be removable, so it needs a
+# sandbox and your say-so first.
+id: city-list-matches-selector
+kind: journey
+title: The City list and the header city selector offer the same cities
+connects: [cities, dashboard]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: read-city-list
+    save: listed
+  - admin: superAdmin
+    do: read-city-selector
+    save: selectable
+  - expect: same-items
+    left: listed
+    right: selectable
+    explain: The City list and the header city selector show different cities
+  - admin: superAdmin
+    do: check-city-list
+    save: problems
+  - expect: empty
+    left: problems
+    explain: The City list has a blank, repeated or missing entry

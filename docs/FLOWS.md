@@ -11,7 +11,7 @@ Run: `ecocrew chains run --id <chain>`
 
 1. **HQ creates the city** (cities)
    - Rule: A city needs a name and valid coordinates; search radius and similar numbers must be positive.
-   - Chains: `city-dialog-requires-fields`, `city-coordinates-reject-blank`, `numeric-fields-known-defects`
+   - Chains: `city-dialog-requires-fields`, `city-coordinates-reject-blank`, `numeric-fields-known-defects`, `city-list-matches-selector`
 2. **Roles and the franchise admin** (roles)
    - Rule: A role's accessible modules decide the sidebar and routes; a franchise admin sees only their own city and warehouse.
    - Chains: `role-crud-persists`, `role-edit-takes-effect`, `role-to-visible-modules`, `rbac-every-module-route`, `franchise-cannot-read-other-cities`, `dashboard-scoped-by-city`, `customer-issues-handoff`, `two-admins-edit-same-record`
