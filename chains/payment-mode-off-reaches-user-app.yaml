@@ -1,0 +1,37 @@
+# CHANGES LIVE APP BEHAVIOUR (needs the phone): switch one active customer-facing payment mode OFF in Master directory, then the admin's
+# customer-facing list must lose it and the User App's payout screen must offer exactly the remaining modes. Cleanup always switches it back ON
+# (and checks the list). Never touches Cash, and is skipped unless another customer-facing mode stays on. The customer must have no open order;
+# nothing is confirmed, so no order is created. Run it only on a sandbox: for a few minutes customers would not be offered that mode.
+id: payment-mode-off-reaches-user-app
+kind: journey
+title: Switching a payment mode OFF removes it from the User App's payout options
+connects: [payment-modes, user-app]
+needs:
+  personas: [superAdmin]
+  phone: [customer]
+  mutates: true
+steps:
+  - admin: superAdmin
+    do: read-payment-modes
+    save: before
+  - admin: superAdmin
+    do: turn-off-payment-mode
+    save: turnedOff
+  - admin: superAdmin
+    do: read-payment-modes
+    save: after
+  - expect: differs
+    left: before
+    right: after
+    explain: Switching the payment mode OFF did not change the customer-facing payment modes in admin
+  - app: user
+    do: read-payout-options
+    save: options
+  - expect: same-items
+    left: after
+    right: options
+    explain: The User App's payout options differ from the active payment modes in admin after one was switched OFF
+cleanup:
+  - admin: superAdmin
+    do: restore-payment-mode
+    how: Open Master directory > Payment modes and switch the mode that this run turned off back ON

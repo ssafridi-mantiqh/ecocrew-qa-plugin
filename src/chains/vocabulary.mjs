@@ -22,7 +22,7 @@ import { fillManagerForm } from '../admin/bootstrap.mjs'
 import { submitEmptyExecutiveForm, fillExecutiveForm, makeExecutiveData, writeTinyPng, findExecutive, blockExecutive, judgeExecutiveRow } from '../admin/executive.mjs'
 import { captureScopedUrls, probeCrossCity } from './isolation.mjs'
 import { readDashboardTotals } from '../admin/dashboard.mjs'
-import { readPaymentModes, readNgos } from '../admin/payments.mjs'
+import { readPaymentModes, readNgos, readPaymentModeRows, pickModeToToggle, setPaymentMode } from '../admin/payments.mjs'
 import { parsePayoutOptions } from './payout.mjs'
 import { readDonationNgos } from './donation.mjs'
 import { NotApplicable, stockIsEmpty } from '../not-applicable.mjs'
@@ -84,6 +84,25 @@ export const VOCABULARY = {
   }),
   /** Active payment modes a customer can choose (Cash is executive-only). */
   'read-payment-modes': hq(async (ctx, args, { session }) => readPaymentModes(session)),
+  /**
+   * CHANGES DATA (live app behaviour): switches one active customer-facing payment mode OFF in Master directory. Never Cash, and only when another
+   * customer-facing mode stays ON. Skipped (NotApplicable) otherwise. 'restore-payment-mode' switches it back and the chain runs it as cleanup.
+   */
+  'turn-off-payment-mode': hq(async (ctx, args, { session }) => {
+    const name = pickModeToToggle(await readPaymentModeRows(session))
+    if (!name) throw new NotApplicable('There is no active customer-facing payment mode to switch off while another stays on')
+    ctx.transient = { ...(ctx.transient ?? {}), paymentMode: { name, restored: false } }
+    await setPaymentMode(session, name, false)
+    return [name]
+  }),
+  /** Switches the mode that 'turn-off-payment-mode' turned off back ON (checked in the list). Safe to run when nothing was switched or it was already restored. */
+  'restore-payment-mode': hq(async (ctx, args, { session }) => {
+    const m = ctx.transient?.paymentMode
+    if (!m || m.restored) return ['nothing to restore']
+    await setPaymentMode(session, m.name, true)
+    m.restored = true
+    return [`${m.name} restored`]
+  }),
   /** Names of NGOs whose visibility is ON. */
   'read-ngos': hq(async (ctx, args, { session }) => readNgos(session)),
   /**
