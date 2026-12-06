@@ -15,7 +15,7 @@ import { concurrentEditComment } from '../admin/concurrency.mjs'
 import { checkNumericValidation } from '../admin/numericcheck.mjs'
 import { checkDashboardExports } from '../admin/exportcheck.mjs'
 import { checkRefreshSafe, checkNavigation, checkA11yBasics, checkApiFailureHandled, checkSessionExpiry, checkSearchProbes, checkListFilters } from '../admin/scenarios.mjs'
-import { submitEmptyExecutiveForm, fillExecutiveForm, makeExecutiveData, writeTinyPng, findExecutive, blockExecutive } from '../admin/executive.mjs'
+import { submitEmptyExecutiveForm, fillExecutiveForm, makeExecutiveData, writeTinyPng, findExecutive, blockExecutive, judgeExecutiveRow } from '../admin/executive.mjs'
 import { captureScopedUrls, probeCrossCity } from './isolation.mjs'
 import { readDashboardTotals } from '../admin/dashboard.mjs'
 import { readPaymentModes, readNgos } from '../admin/payments.mjs'
@@ -290,11 +290,20 @@ export const VOCABULARY = {
     if (!r.passed) throw new Error(`The new executive could not sign in to the Pickup App (stopped at: ${r.failedStep ?? 'unknown step'})`)
     return ['signed in']
   },
-  /** CLEANUP: blocks the created executive (executives cannot be deleted). Does nothing when none was created. */
+  /** Problems between what was typed into the add form and what the list row shows (name, mobile, email, a status); empty when they agree. */
+  'check-created-executive-row': async (ctx, args, { session }) => judgeExecutiveRow(ctx.transient.executive, await findExecutive(session, ctx.transient.executive.mobile)),
+  /** What the list shows for the created executive's status and row buttons, as one text: it must change after Block. */
+  'read-created-executive-state': async (ctx, args, { session }) => {
+    const row = await findExecutive(session, ctx.transient.executive.mobile)
+    return row ? [`${row.status} | ${row.actions}`] : []
+  },
+  /** Blocks the created executive (executives cannot be deleted). Safe to run twice (a step, then cleanup): it blocks once. Does nothing when none was created. */
   'block-created-executive': hq(async (ctx, args, { session }) => {
     const e = ctx.transient?.executive
     if (!e) return ['nothing to block']
+    if (e.blocked) return ['already blocked']
     await blockExecutive(session, e.mobile)
+    e.blocked = true
     return ['blocked']
   }),
   /**

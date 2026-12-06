@@ -1,0 +1,44 @@
+# CHANGES DATA: the Super Admin adds an executive; the list must show exactly what was typed (name, mobile, email, a status), and pressing
+# Block must change what the list shows for that row (status or buttons). Web only, no phone. Cleanup blocks the executive (the product has no
+# delete), so a blocked QA- record stays (listed as Left behind). The Pickup App sign-in leg is generic-new-executive-to-login.
+id: executive-block-changes-list-state
+kind: journey
+title: A new executive shows what was typed in the list, and Block changes the row
+connects: [executives]
+leaves: A blocked executive named QA-<run>-Executive stays in Master directory > Pickup executives (executives cannot be deleted)
+needs:
+  personas: [superAdmin]
+  mutates: true
+steps:
+  - admin: superAdmin
+    do: create-executive
+    save: created
+  - admin: superAdmin
+    do: find-created-executive
+    save: inList
+  - expect: same-items
+    left: created
+    right: inList
+    explain: The new executive is not in the executive list
+  - admin: superAdmin
+    do: check-created-executive-row
+    save: rowProblems
+  - expect: empty
+    left: rowProblems
+    explain: The list row does not show what was typed into the add form
+  - admin: superAdmin
+    do: read-created-executive-state
+    save: before
+  - admin: superAdmin
+    do: block-created-executive
+  - admin: superAdmin
+    do: read-created-executive-state
+    save: after
+  - expect: differs
+    left: before
+    right: after
+    explain: Pressing Block did not change the executive's row in the list (status and buttons are the same as before)
+cleanup:
+  - admin: superAdmin
+    do: block-created-executive
+    how: Open Master directory > Pickup executives, find the executive named QA-<run>-Executive and press Block if it is still active (there is no delete)

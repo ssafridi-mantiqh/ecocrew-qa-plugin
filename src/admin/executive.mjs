@@ -106,16 +106,27 @@ async function openList(s) {
   await s.page.waitForTimeout(1500)
 }
 
-/** The list row for this mobile as {name, mobile, status}, looking through every page, or null. */
+/** The list row for this mobile as {name, mobile, email, status, actions} (actions = the buttons in the last cell), looking through every page, or null. */
 export async function findExecutive(s, mobile) {
   await openList(s)
   for (let pages = 0; pages < 30; pages++) {
     const hit = (await s.page.evaluate(EXECUTIVE_ROWS)).find((c) => c[2] === mobile)
-    if (hit) return { name: hit[1], mobile: hit[2], status: hit[4] }
+    if (hit) return { name: hit[1], mobile: hit[2], email: hit[3], status: hit[4], actions: hit.at(-1) }
     if (!(await s.page.evaluate(CLICK_NEXT))) return null
     await s.page.waitForTimeout(1500)
   }
   return null
+}
+
+/** What differs between what the form was given and what the list row shows. Empty when the row matches. */
+export function judgeExecutiveRow(entered, row) {
+  if (!row) return ['The new executive is not in the list']
+  const problems = []
+  if (row.name !== entered.name) problems.push(`Name: entered "${entered.name}", the list shows "${row.name}"`)
+  if (row.mobile !== entered.mobile) problems.push(`Mobile: entered ${entered.mobile}, the list shows ${row.mobile}`)
+  if (String(row.email).toLowerCase() !== String(entered.email).toLowerCase()) problems.push(`Email: entered ${entered.email}, the list shows ${row.email}`)
+  if (!String(row.status ?? '').trim()) problems.push('The list shows no status for the new executive')
+  return problems
 }
 
 /** Presses Block on the row with this mobile and confirms the dialog if one appears. Executives cannot be deleted. */
