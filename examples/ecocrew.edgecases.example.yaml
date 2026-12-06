@@ -1,5 +1,5 @@
 # Copy to ecocrew.edgecases.yaml (git-ignored) and edit. Each case runs, read-only, right after the step named in "after".
-# Add one by questions instead: ecocrew-qa edgecase add      List: ecocrew-qa edgecase list
+# Add one by questions instead: ecocrew edgecase add      List: ecocrew edgecase list
 # Checks: admin-stage-is (stage) | admin-amount-equals (value) | admin-payment-mode-is (mode)
 #         ui-text-visible (app: user|pickup|warehouse, text) | note-only (recorded as NOT TESTED)
 - id: assigned-stage-shows

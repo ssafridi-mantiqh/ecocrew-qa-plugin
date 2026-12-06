@@ -26,7 +26,7 @@
       "id": "b2c-order",
       "title": "B2C order lifecycle (Flowchart B, customer side)",
       "summary": "Placed, assigned, on route, arrived, in progress, weighed, paid, closed. Driven end to end by one command that touches the User App, the Web Admin and the Pickup App.",
-      "run": "run b2c",
+      "run": "order b2c",
       "steps": [
         { "id": "place", "title": "Customer books a pickup", "modules": ["user-app", "groups"], "rule": "Needs a served pincode and an open slot; one open order blocks the next on purpose.", "chains": [], "covered_by": "run b2c" },
         { "id": "assign", "title": "Admin assigns an executive", "modules": ["orders", "executives"], "rule": "The order's group and city come from its address pincode.", "chains": [], "covered_by": "run b2c" },
@@ -38,7 +38,7 @@
       "id": "b2b-order",
       "title": "B2B pickups",
       "summary": "A business registers in the User App, the admin approves it, it places a pickup, an executive collects it, and the admin lists agree. Order steps run with `run b2b`; the list checks are chains.",
-      "run": "run b2b",
+      "run": "order b2b",
       "steps": [
         { "id": "register", "title": "Customer registers a business", "modules": ["user-app"], "rule": "Name, city, UPI ID, photo and address are required; the app thanks the customer and shows the details.", "chains": [], "covered_by": "run b2b" },
         { "id": "approve", "title": "Admin approves it under Businesses", "modules": ["orders"], "rule": "A new business waits under Pending and moves to Active once verified.", "chains": [], "covered_by": "run b2b" },

@@ -1,4 +1,4 @@
-/** `ecocrew-qa edgecase add|list|suggest`: the tester teaches the plugin an edge case. Reads and appends one local file, nothing else. */
+/** `ecocrew edgecase add|list|suggest`: the tester teaches the plugin an edge case. Reads and appends one local file, nothing else. */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { CHECKS, FLOWS, edgeCasesPath, loadEdgeCases, buildEntry, appendEdgeCase, formatEdgeCaseList, suggestEdgeCases, formatSuggestions } from './edgecases.mjs'
@@ -44,7 +44,7 @@ export async function runEdgeCaseCommand({ argv, config, home, runsDir, ask, int
     try {
       appendEdgeCase(path, buildEntry({ ...answers, id }, { stepIds }), { stepIds })
     } catch (err) { error(err.message); return 2 }
-    log(`Added ${id} to ${path}. It runs in the next "ecocrew-qa run ${flow}". The file is git-ignored: it stays on your machine.`)
+    log(`Added ${id} to ${path}. It runs in the next "ecocrew order ${flow}". The file is git-ignored: it stays on your machine.`)
     return 0
   }
   if (action === 'suggest') {
@@ -67,6 +67,6 @@ export async function runEdgeCaseCommand({ argv, config, home, runsDir, ask, int
     }
     return 0
   }
-  error('Usage: ecocrew-qa edgecase add | list | suggest [--from <runId>] [--accept 1,3]')
+  error('Usage: ecocrew edgecase add | list | suggest [--from <runId>] [--accept 1,3]')
   return 2
 }

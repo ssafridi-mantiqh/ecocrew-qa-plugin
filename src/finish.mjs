@@ -43,6 +43,6 @@ export function finishRun({ state, runDir, config, rt, secrets, log = console.lo
   const stuck = state.steps.find((s) => s.status === 'fail')
   for (const g of state.gates ?? []) log(`\nA person has to decide:\n${gateHelp(g).map((h) => `  - ${h}`).join('\n')}`)
   if (stuck) log(`\nStopped at "${stuck.title}". What to do:\n${humanHelp(stuck.id, state.runId).map((h) => `  - ${h}`).join('\n')}`)
-  log(`\nReport: ${path}`)
+  log(`\nResult: ${runOutcome(state).title}\nReport: ${path}`)
   return runOutcome(state).exitCode
 }

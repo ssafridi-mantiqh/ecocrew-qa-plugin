@@ -40,15 +40,36 @@ import { parseChainsArgs, selectChains, formatModuleMap, formatChainList } from 
 import { fileURLToPath } from 'node:url'
 import { ORDER_FLOWS, isWebFlow, parseFlowArgs, chainsForFlow, formatFlowMenu, pickFlow } from '../src/chains/flows.mjs'
 import { withEdgeCases } from '../src/edgecases.mjs'
-import { runEdgeCaseCommand } from '../src/edgecases-cli.mjs'
+import { runEdgeCaseCommand, latestRunId } from '../src/edgecases-cli.mjs'
 import { makeConfirm } from '../src/confirm.mjs'
 import { createGates, parseGateArgs } from '../src/human-gate.mjs'
 import { planBootstrap, upsertEnv, runBootstrap } from '../src/admin/bootstrap.mjs'
 
-const USAGE = 'Usage: ecocrew-qa init [--yes] [--profile web] | doctor [--profile web|full] | preflight | run [b2c|b2b|groups|pincodes|warehouses|settlements|roles|rate-card|ecostore|executives|all] [--yes] [--resume <runId>] [--with-phone] [--with-changes] | edgecase add|list|suggest | chains list|map|run ... | diagnose --order <id>|--phone <mobile> [--all-cities] | screen | discover | bootstrap [--warehouse <name>] [--admin-role <role>] [--no-admin] [--yes] | needs [--module <m>|--tag <t>|--id <chain>] | bug add | bug [--from <runId>] [--existing <csv>] [--include-known] | feedback <runId> | scrub-runs'
+const USAGE = [
+  'Usage: ecocrew <command>',
+  '  setup [--profile web]                 save your admin URL and logins (no passwords)',
+  '  check [--profile web]                 is this machine ready? (Node, admin URL, passwords; phone without --profile web)',
+  '  list                                  what you can test',
+  '  test <module|all> [--with-phone] [--with-changes] [--yes]   check one module on the web admin; read-only unless --with-changes',
+  '  order b2c|b2b [--yes] [--resume <runId>] [--cancel-on-stop]   place and finish a real sandbox order (needs the phone, changes data)',
+  '  report                                show the latest report',
+  '  bug [--from <runId>] [--existing <csv>] [--include-known] | bug add   save the bugs from a run / add one you found by hand',
+  '  needs [--module <m>|--tag <t>|--id <chain>]   what each check still requires',
+  '  preflight | discover | diagnose --order <id>|--phone <mobile> [--all-cities] | screen | feedback <runId> | scrub-runs',
+  '  bootstrap [--warehouse <name>] [--admin-role <role>] [--no-admin] [--yes]   create the QA logins a new environment lacks',
+  '  edgecase add|list|suggest [--from <runId>] [--accept 1,3]   your own extra checks for the order flows',
+  '  chains list|map|run ...               lower-level control by module, tag or chain id',
+  'The old names still work: ecocrew-qa init | doctor | run <flow> | run (menu).'
+].join('\n')
 
 /** One line per command, shown by `<command> --help`. */
 const ABOUT = {
+  setup: 'Ask for the admin URL and logins and save your config (no passwords).',
+  check: 'Check Node, the admin URL, your passwords and (without --profile web) the phone.',
+  list: 'Print what you can test, with a plain description of each.',
+  test: 'Check one module on the web admin (groups, roles, rate-card, executives, ...) or `all`. Read-only unless --with-changes.',
+  order: 'Place and finish a real sandbox order, b2c or b2b. Needs the phone and changes sandbox data; asks first.',
+  report: 'Show the path and result of the latest report.',
   init: 'Ask for the admin URL and logins and save your config (no passwords).',
   doctor: 'Check Node, the admin URL, your passwords and (without --profile web) the phone.',
   run: 'Run a flow: b2c / b2b place a real sandbox order; groups, roles, ... run read-only web checks; all runs every read-only chain. `run --list` shows the choices.',
@@ -69,8 +90,25 @@ function loadEnvFile() {
   for (const f of [home.envPath(), '.env']) if (existsSync(f)) { loadEnvInto(f); return }
 }
 
-async function main(argv) {
+/** The plain verbs, translated to the original ones the handlers below know. The old names keep working. */
+function canonical(argv) {
+  const [c, first] = argv
+  const tail = argv.slice(1)
+  if (c === 'setup') return ['init', ...tail]
+  if (c === 'check') return ['doctor', ...tail]
+  if (c === 'list') return ['run', '--list']
+  if (c === 'test') return !first || first.startsWith('-') ? ['run', '--list', ...tail] : ['run', ...tail]
+  if (c === 'order') return ['run', ...tail]
+  return argv
+}
+
+async function main(rawArgv) {
+  const argv = canonical(rawArgv)
   const [cmd] = argv
+  const word = rawArgv[0]
+  const asksHelp = argv.includes('--help') || argv.includes('-h')
+  if (word === 'test' && ORDER_FLOWS.includes(argv[1])) { console.error(`${argv[1]} places a real order: use "ecocrew order ${argv[1]}".`); return 2 }
+  if (word === 'order' && !asksHelp && !ORDER_FLOWS.includes(argv[1])) { console.error('Say which order: ecocrew order b2c  or  ecocrew order b2b. To check a module use "ecocrew test <module>".'); return 2 }
   loadEnvFile()
   let config = loadConfig(existsSync(CONFIG_PATH) ? CONFIG_PATH : undefined)
   const hasSession = (persona) => existsSync(sessionFilePath(home.sessionsDir(), config.env.adminUrl, persona))
@@ -78,7 +116,7 @@ async function main(argv) {
   const allowProduction = argv.includes('--allow-production-writes')
   // help never starts a prompt or a browser: print and leave (agents in a non-interactive shell would hang otherwise)
   if (argv.includes('--help') || argv.includes('-h') || cmd === 'help') {
-    const topic = cmd === 'help' ? argv[1] : cmd
+    const topic = cmd === 'help' ? argv[1] : (ABOUT[word] ? word : cmd)
     console.log(ABOUT[topic] ? `${topic}: ${ABOUT[topic]}\n\n${USAGE}` : USAGE)
     return 0
   }
@@ -105,7 +143,7 @@ async function main(argv) {
   if (cmd === 'run' && (!argv[1] || argv[1].startsWith('--'))) {
     // no flow named: show the numbered menu (a question on a terminal, a plain list otherwise)
     console.log(formatFlowMenu())
-    if (!process.stdin.isTTY) { console.error('Say which one: ecocrew-qa run <flow>'); return 2 }
+    if (!process.stdin.isTTY) { console.error('Say which one: ecocrew test <module>, or ecocrew order b2c|b2b'); return 2 }
     const rl = createInterface({ input: process.stdin, output: process.stdout })
     let picked
     try { picked = pickFlow(await rl.question('Number or name: ')) } finally { rl.close() }
@@ -188,6 +226,10 @@ async function main(argv) {
     if (!runnable.length) { console.error(`Nothing can run with the configured logins:\n${skipped.map((x) => `  - ${x.id}: ${x.reason}`).join('\n')}`); return 2 }
     for (const x of skipped) console.log(`skip ${x.id}: ${x.reason}`)
     chains = runnable
+    if (args.action === 'run-all' || args.action === 'run-flow') {
+      const what = args.action === 'run-flow' ? args.flow : 'all modules'
+      console.log(`Testing ${what}: ${chains.length} check${chains.length === 1 ? '' : 's'}, ${changesData ? 'CHANGES sandbox data' : 'read-only'}, ${needPhone ? 'needs the phone' : 'no phone'}. Target: ${new URL(config.env.adminUrl).host}\n  ${chains.map((c) => c.id).join(', ')}`)
+    }
     const state = createRunState(config)
     state.skippedChains = skipped
     state.profile = profile
@@ -219,7 +261,6 @@ async function main(argv) {
       } catch { /* the inventory is context only */ }
       state.chainMeta = [...chains, ...skipped.map((x) => allChains.find((c) => c.id === x.id)).filter(Boolean)].map((c) => ({ id: c.id, connects: c.connects, tags: c.tags ?? [], needs: { personas: c.needs.personas } }))
       state.chainsRun = [...chains.map((c) => c.id), ...skipped.map((x) => x.id)]
-      if (args.action === 'run-all' || args.action === 'run-flow') console.log(`Running ${chains.length} chains: ${chains.map((c) => c.id).join(', ')}`)
       await runChains(ctx, chains, VOCABULARY)
       const code = finishRun({ state, runDir, config, rt, secrets })
       await offerBugs({ state, runDir, confirm: ctx.confirm, secrets })
@@ -228,6 +269,13 @@ async function main(argv) {
       rl.close()
       await rt.close()
     }
+  }
+  if (cmd === 'report') {
+    const id = latestRunId(RUNS)
+    if (!id) { console.error('No run yet. Start one with: ecocrew test all'); return 2 }
+    const path = join(RUNS, id, 'report.md')
+    console.log(`${readFileSync(path, 'utf8').split('\n')[0].replace(/^# /, '')}\nReport: ${path}`)
+    return 0
   }
   if (cmd === 'diagnose') {
     let want
@@ -360,7 +408,7 @@ async function main(argv) {
   }
   if (cmd === 'feedback') {
     const runId = argv[1]
-    if (!runId) { console.error('Usage: ecocrew-qa feedback <runId>  (put your agent_feedback.json in runs/<runId>/ first)'); return 2 }
+    if (!runId) { console.error('Usage: ecocrew feedback <runId>  (put your agent_feedback.json in runs/<runId>/ first)'); return 2 }
     const runDir = join(RUNS, runId)
     if (!existsSync(runDir)) { console.error(`No run folder ${runDir}`); return 2 }
     const secrets = Object.entries(process.env).filter(([k]) => /^ECOCREW_.*(PASSWORD|OTP)$/.test(k)).map(([, v]) => v).filter(Boolean)

@@ -8,6 +8,7 @@
     "node": ">=24"
   },
   "bin": {
+    "ecocrew": "bin/ecocrew-qa.mjs",
     "ecocrew-qa": "bin/ecocrew-qa.mjs"
   },
   "scripts": {

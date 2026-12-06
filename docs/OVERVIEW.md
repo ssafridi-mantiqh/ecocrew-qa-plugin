@@ -20,14 +20,14 @@ The plugin runs those checks for you:
 
 ## How to use it
 1. **Install:** `/plugin marketplace add ssafridi-mantiqh/ecocrew-qa-plugin`, then `/plugin install ecocrew-qa@ecocrew-qa`.
-2. **Set up once:** put the Super Admin password in a `.env` file as `ECOCREW_SUPERADMIN_PASSWORD=...` (the file is never committed), then run `ecocrew-qa init --profile web` and `ecocrew-qa doctor --profile web`. Fix any line marked with a cross.
+2. **Set up once:** put the Super Admin password in a `.env` file as `ECOCREW_SUPERADMIN_PASSWORD=...` (the file is never committed), then run `ecocrew setup --profile web` and `ecocrew check --profile web`. Fix any line marked with a cross.
 3. **Run:**
-   - one area: `ecocrew-qa chains run --module warehouses`
-   - one check: `ecocrew-qa chains run --id stock-summary-adds-up`
-   - everything read-only: `ecocrew-qa chains run-all` (over an hour today; prefer one area at a time)
+   - one area: `ecocrew chains run --module warehouses`
+   - one check: `ecocrew chains run --id stock-summary-adds-up`
+   - everything read-only: `ecocrew chains run-all` (over an hour today; prefer one area at a time)
 4. **Read the report:** open `runs/<run id>/report.md`. Each failure says what was expected, what was found, and what to do next.
-5. **File bugs:** `ecocrew-qa bug` turns the failures into a `bugs.csv`.
-6. **Order flows (need the phone):** `ecocrew-qa run b2b` registers, approves and collects a business pickup. `ecocrew-qa run b2c` places a test order through all three apps and checks the admin at every step. It creates test data, so it asks first. `--executive-payment Cash|UPI|Donation` and `--payout Donation|UPI` choose the payment variant.
+5. **File bugs:** `ecocrew bug` turns the failures into a `bugs.csv`.
+6. **Order flows (need the phone):** `ecocrew order b2b` registers, approves and collects a business pickup. `ecocrew order b2c` places a test order through all three apps and checks the admin at every step. It creates test data, so it asks first. `--executive-payment Cash|UPI|Donation` and `--payout Donation|UPI` choose the payment variant.
 
 ## How to read a result
 | Word | Meaning |

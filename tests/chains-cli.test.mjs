@@ -15,8 +15,8 @@ test('parseChainsArgs reads the action and flags', () => {
 })
 
 test('parseChainsArgs rejects an unknown action with the usage line', () => {
-  assert.throws(() => parseChainsArgs(['chains', 'fly']), /Usage: ecocrew-qa chains/)
-  assert.throws(() => parseChainsArgs(['chains']), /Usage: ecocrew-qa chains/)
+  assert.throws(() => parseChainsArgs(['chains', 'fly']), /Usage: ecocrew chains/)
+  assert.throws(() => parseChainsArgs(['chains']), /Usage: ecocrew chains/)
 })
 
 test('selectChains picks by module or by id, and everything when neither is given', () => {

@@ -17,7 +17,7 @@ export function decide(input) {
   if (name === 'run_command') {
     const cmd = String(args.CommandLine ?? '')
     if (READS_SECRET.test(cmd)) return { decision: 'deny', reason: 'This would read or copy the .env file. Passwords must never be shown or moved by the agent.' }
-    if (/ecocrew-qa|ecocrew-qa\.mjs/.test(cmd) && HUMAN_ONLY.test(cmd)) {
+    if (/(^|[\s/])ecocrew(-qa)?(\s|$)|ecocrew-qa\.mjs/.test(cmd) && HUMAN_ONLY.test(cmd)) {
       return { decision: 'force_ask', reason: 'This flag approves a data change, a production write or a human gate. Only the tester may decide that.' }
     }
   }

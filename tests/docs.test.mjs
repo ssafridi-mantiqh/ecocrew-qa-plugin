@@ -9,7 +9,7 @@ const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
 const skill = readFileSync(new URL('../skills/ecocrew-qa/SKILL.md', import.meta.url), 'utf8')
 
 test('the README documents every command the tool has', () => {
-  for (const cmd of ['init', 'doctor', 'preflight', 'run b2c', 'chains map', 'chains list', 'chains run', 'chains run-all', 'feedback', 'scrub-runs']) assert.ok(readme.includes(cmd), `README does not mention "${cmd}"`)
+  for (const cmd of ['setup', 'check', 'preflight', 'order b2c', 'test all', 'list', 'report', 'chains map', 'chains list', 'chains run', 'chains run-all', 'feedback', 'scrub-runs']) assert.ok(readme.includes(cmd), `README does not mention "${cmd}"`)
 })
 
 test('the README documents the safety options and the report features testers will meet', () => {
@@ -39,8 +39,8 @@ test('the README explains how chains take city and group names from config (no s
 })
 
 test('the README and skill document the v0.2 features', () => {
-  for (const word of ['ECOCREW_QA_HOME', '--profile web', 'ecocrew-qa needs', 'ecocrew-qa bug', 'ecocrew-qa discover', 'ecocrew-qa diagnose', 'ecocrew-qa screen', '--env', '--approve', '--file', 'NEEDS HUMAN', '--tag', 'coverage.md']) assert.ok(readme.includes(word), `README does not mention "${word}"`)
-  for (const word of ['NEEDS HUMAN', 'ecocrew-qa bug', 'ecocrew-qa needs', '--approve', 'never sends anything to Google']) assert.ok(skill.includes(word), `SKILL.md does not mention "${word}"`)
+  for (const word of ['ECOCREW_QA_HOME', '--profile web', 'ecocrew needs', 'ecocrew bug', 'ecocrew discover', 'ecocrew diagnose', 'ecocrew screen', '--env', '--approve', '--file', 'NEEDS HUMAN', '--tag', 'coverage.md']) assert.ok(readme.includes(word), `README does not mention "${word}"`)
+  for (const word of ['NEEDS HUMAN', 'ecocrew bug', 'ecocrew needs', '--approve', 'never sends anything to Google']) assert.ok(skill.includes(word), `SKILL.md does not mention "${word}"`)
 })
 
 test('plugin.json uses only the supported Antigravity fields', () => {

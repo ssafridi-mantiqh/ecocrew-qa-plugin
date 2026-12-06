@@ -1,7 +1,7 @@
-/** Argument parsing and text output for `ecocrew-qa chains ...`. */
+/** Argument parsing and text output for `ecocrew chains ...`. */
 import { MODULES, chainsForModule } from './load.mjs'
 
-const USAGE = 'Usage: ecocrew-qa chains list [--module <m>] | map | run [--module <m>] [--tag <suite>] [--id <chain>] [--yes] [--resume <runId>] | run-all [--with-phone] [--with-changes] [--yes]'
+const USAGE = 'Usage: ecocrew chains list [--module <m>] | map | run [--module <m>] [--tag <suite>] [--id <chain>] [--yes] [--resume <runId>] | run-all [--with-phone] [--with-changes] [--yes]'
 
 const valueOf = (argv, flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] ?? null : null)
 

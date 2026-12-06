@@ -5,7 +5,7 @@
 import { passwordVarFor, personaNames } from './config.mjs'
 
 const PHONE = {
-  customer: [['customer.mobile', (c) => c.customer?.mobile, 'Set customer.mobile in your config (ecocrew-qa init)'], ['ECOCREW_CUSTOMER_OTP', (c, e) => e.ECOCREW_CUSTOMER_OTP, 'Put the shared test code in your .env']],
+  customer: [['customer.mobile', (c) => c.customer?.mobile, 'Set customer.mobile in your config (ecocrew setup)'], ['ECOCREW_CUSTOMER_OTP', (c, e) => e.ECOCREW_CUSTOMER_OTP, 'Put the shared test code in your .env']],
   executive: [['executive.mobile', (c) => c.executive?.mobile, 'Set executive.mobile in your config'], ['ECOCREW_EXECUTIVE_PASSWORD', (c, e) => e.ECOCREW_EXECUTIVE_PASSWORD, 'Put the executive password in your .env']],
   manager: [['manager.mobile', (c) => c.manager?.mobile, 'Set manager.mobile in your config'], ['ECOCREW_MANAGER_PASSWORD', (c, e) => e.ECOCREW_MANAGER_PASSWORD, 'Put the manager password in your .env']]
 }
@@ -18,7 +18,7 @@ export function checkRequirements({ chains, config, env = process.env, hasSessio
     const missing = []
     const ask = []
     for (const p of chain.needs?.personas ?? []) {
-      if (!have.includes(p)) missing.push({ what: `the ${p} login`, fix: `Add personas.${p}.email to your config (ecocrew-qa init) to enable this chain`, optional: true })
+      if (!have.includes(p)) missing.push({ what: `the ${p} login`, fix: `Add personas.${p}.email to your config (ecocrew setup) to enable this chain`, optional: true })
       else if (!env[passwordVarFor(p)] && !hasSession(p)) missing.push({ what: passwordVarFor(p), fix: 'Put the password in your .env' })
     }
     const optionalOnly = missing.length > 0 && missing.every((m) => m.optional)
