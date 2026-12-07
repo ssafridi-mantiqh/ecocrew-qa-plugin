@@ -26,7 +26,7 @@ import { checkBusinesses } from '../admin/businesses.mjs'
 import { checkSlots } from '../admin/slots.mjs'
 import { checkFeeds } from '../admin/feeds.mjs'
 import { checkB2cOrders } from '../admin/b2c-orders.mjs'
-import { checkDrives, checkFestiveOffers } from '../admin/master-lists.mjs'
+import { checkDrives, checkFestiveOffers, checkFaqs, checkRzpLedgers } from '../admin/master-lists.mjs'
 import { readDashboardTotals, checkDashboardSections, dashboardAccessOf } from '../admin/dashboard.mjs'
 import { readPaymentModes, readNgos, readPaymentModeRows, pickModeToToggle, setPaymentMode } from '../admin/payments.mjs'
 import { parsePayoutOptions } from './payout.mjs'
@@ -70,6 +70,10 @@ export const VOCABULARY = {
   'read-role': hq(async (ctx, args, { session }) => expectedSidebar(await readRoleModules(session, args.role ?? ctx.config.personas.subAdmin?.role))),
   /** Drives of every city: dates, group, not deleted; the table and one drive's page in the first city with drives. Read-only. */
   'check-drives': async (ctx, args, { session }) => checkDrives(session, { city: args.city }),
+  /** FAQs and FAQ categories: text, categories, no repeats, the form's category list; both tables = API. Read-only. */
+  'check-faqs': async (ctx, args, { session }) => checkFaqs(session),
+  /** Razorpay ledgers: every holder's balance = credits less debits and = the list; the list table and one ledger page = API. Read-only. */
+  'check-rzp-ledgers': async (ctx, args, { session }) => checkRzpLedgers(session),
   /** Festive offers: status fits the dates; active offers have sane values and do not overlap at one priority; table = API. Read-only. */
   'check-festive-offers': async (ctx, args, { session }) => checkFestiveOffers(session),
   /** B2C pickup lists (every slot and order of the city) against /order, the first page against the table, one Ongoing order's OCC page. Read-only. */

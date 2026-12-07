@@ -77,7 +77,8 @@
       "run": "chains run --id <chain>",
       "steps": [
         { "id": "expenses", "title": "Expense lists and add forms", "modules": ["settlements"], "rule": "Totals equal the sum of the rows; amounts are valid numbers; add forms require their fields.", "chains": ["settlements-pickup-expenses-add-up", "settlements-warehouse-expenses-reachable", "settlements-admin-expenses-add-up", "admin-expense-dialog-requires-fields", "pickup-expense-dialog-requires-fields"] },
-        { "id": "ngo-referrals", "title": "NGO payments and referrals", "modules": ["settlements", "ngos"], "rule": "NGO totals add up; referral totals match their rows.", "chains": ["settlements-ngo-payments-add-up", "settlements-referrals-well-formed"] }
+        { "id": "ngo-referrals", "title": "NGO payments and referrals", "modules": ["settlements", "ngos"], "rule": "NGO totals add up; referral totals match their rows.", "chains": ["settlements-ngo-payments-add-up", "settlements-referrals-well-formed"] },
+        { "id": "rzp-ledger", "title": "Razorpay ledgers", "modules": ["rzp-ledger", "settlements"], "rule": "Each city account's balance is its credits less its debits, the same on the list and on its page.", "chains": ["rzp-ledger-balances-add-up"] }
       ]
     },
     {
@@ -91,7 +92,8 @@
         { "id": "slots", "title": "Master time slots", "modules": ["slots", "groups"], "rule": "Each slot has a start before its end and shows those times (showFrom/showTo) to the apps; active labels and priorities are unique; date overrides name active slots.", "chains": ["slots-master-well-formed"] },
         { "id": "feeds", "title": "Eco feeds", "modules": ["feeds"], "rule": "The cards equal the API totals; category post counts add up to all posts; each category holds as many posts as it says, all its own, each with text and an image.", "chains": ["feeds-categories-and-posts"] },
         { "id": "drives", "title": "Drives", "modules": ["drives", "groups"], "rule": "A drive has a name, starts on or before it ends and belongs to a group that is not deleted.", "chains": ["drives-well-formed"] },
-        { "id": "festive-offers", "title": "Festive offers", "modules": ["festive-offers"], "rule": "An offer's status follows its dates; an active offer pays a cashback above 0 and not above its order value, and active offers do not overlap at the same priority.", "chains": ["festive-offers-well-formed"] }
+        { "id": "festive-offers", "title": "Festive offers", "modules": ["festive-offers"], "rule": "An offer's status follows its dates; an active offer pays a cashback above 0 and not above its order value, and active offers do not overlap at the same priority.", "chains": ["festive-offers-well-formed"] },
+        { "id": "faqs", "title": "FAQs", "modules": ["faqs"], "rule": "Every FAQ has a question and an answer in a listed category; no question or category label repeats; the FAQ form offers every active category.", "chains": ["faqs-and-categories-consistent"] }
       ]
     },
     {

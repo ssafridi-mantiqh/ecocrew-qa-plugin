@@ -13,6 +13,8 @@ export const WEB_FLOWS = Object.freeze({
   warehouses: { module: 'warehouses', about: 'Warehouses, stock, inward and outward' },
   settlements: { module: 'settlements', about: 'Expenses, NGO payments, referrals' },
   roles: { module: 'roles', about: 'Roles, sidebars and permissions' },
+  faqs: { module: 'faqs', about: 'FAQs and FAQ categories' },
+  'rzp-ledger': { module: 'rzp-ledger', about: 'Razorpay ledgers: balances and transactions' },
   drives: { module: 'drives', about: 'Drives in every city and their groups' },
   'festive-offers': { module: 'festive-offers', about: 'Festive offers: dates, values, status' },
   feeds: { module: 'feeds', about: 'Eco feeds: categories and their posts' },

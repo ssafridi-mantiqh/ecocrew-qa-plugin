@@ -1,4 +1,4 @@
-/** Master directory lists without a module of their own in src/admin: Drives, Festive offers. Each against the API its page loads. Read-only. */
+/** Master directory lists without a module of their own in src/admin: Drives, Festive offers, FAQs, Razorpay ledgers. Each against the API its page loads. Read-only. */
 import { NotApplicable } from '../not-applicable.mjs'
 import { capturePageApi, readTableRows } from './pageapi.mjs'
 
@@ -111,4 +111,132 @@ export async function checkFestiveOffers(s) {
   if (!all.length) throw new NotApplicable('There are no festive offers on this environment')
   const page = offers.body.data ?? []
   return [...judgeOffers(all), ...judgeOfferTable(page, (await readTableRows(s, { minCells: 8 })).filter((r) => r[1]))]
+}
+
+// ---- FAQs (/faq, /faq-category, /faq-category/dropdown/list) ----
+
+const key = (v) => clean(v).toLowerCase().replace(/\s+/g, ' ')
+
+/** FAQs and their categories: text present, category consistent and listed, no repeated question or label, the form's dropdown = active categories. */
+export function judgeFaqs({ faqs, categories, dropdown }) {
+  const problems = []
+  const ids = new Set(categories.map((c) => c.id))
+  const questions = new Set()
+  for (const f of faqs) {
+    const who = `FAQ "${clean(f.question) || f.id}"`
+    if (!clean(f.question)) problems.push(`FAQ ${f.id} has no question`)
+    if (!clean(f.answer)) problems.push(`${who} has no answer`)
+    if (questions.has(key(f.question))) problems.push(`${who} repeats another question`)
+    questions.add(key(f.question))
+    if (f.faqCategory && !ids.has(f.faqCategory.id)) problems.push(`${who} is in category "${f.faqCategory.label}", which is not on the Categories tab`)
+    if (f.faqCategory && f.categoryId !== f.faqCategory.id) problems.push(`${who} has categoryId ${f.categoryId} but its category is ${f.faqCategory.id}`)
+  }
+  const labels = new Set()
+  for (const c of categories) {
+    if (!clean(c.label)) problems.push(`FAQ category ${c.id} has no label`)
+    if (labels.has(key(c.label))) problems.push(`FAQ category label "${clean(c.label)}" is used twice`)
+    labels.add(key(c.label))
+  }
+  const offered = new Set(dropdown.map((d) => d.id))
+  for (const c of categories) if (c.status && !offered.has(c.id) && labels.has(key(c.label))) problems.push(`The FAQ form's category list misses active category "${clean(c.label)}"`)
+  return [...new Set(problems)]
+}
+
+/** Categories table ([Sr, Label, Status, Action]) and FAQs table (['', Sr, Question, Category, Action]) against their API pages, in order. */
+export function judgeFaqTables(catPage, catRows, faqPage, faqRows) {
+  const problems = []
+  if (catRows.length !== catPage.length) problems.push(`The FAQ Categories table shows ${catRows.length} rows but the API page has ${catPage.length}`)
+  catPage.forEach((c, i) => {
+    const row = catRows[i]
+    if (!row) return
+    if (row[1] !== clean(c.label)) problems.push(`FAQ Categories table row ${i + 1} shows "${row[1]}" but the API has "${clean(c.label)}"`)
+    else if ((row[2] === 'ON') !== Boolean(c.status)) problems.push(`FAQ category "${clean(c.label)}": the table shows ${row[2]} but the API says ${c.status ? 'on' : 'off'}`)
+  })
+  if (faqRows.length !== faqPage.length) problems.push(`The FAQs table shows ${faqRows.length} rows but the API page has ${faqPage.length}`)
+  faqPage.forEach((f, i) => {
+    const row = faqRows[i]
+    if (!row) return
+    if (row[2] !== clean(f.question)) problems.push(`FAQs table row ${i + 1} shows "${row[2]}" but the API has "${clean(f.question)}"`)
+    else if (row[3] !== clean(f.faqCategory?.label)) problems.push(`FAQ "${clean(f.question)}": the table shows category "${row[3]}" but the API has "${clean(f.faqCategory?.label)}"`)
+  })
+  return problems
+}
+
+/** Both FAQ tabs: every FAQ and category (one large page each) judged, the dropdown compared, and each table against its API page. */
+export async function checkFaqs(s) {
+  const { cats } = await capturePageApi(s, { cats: (u) => u.includes('/faq-category?') }, () => s.goto('/master-directory/faqs/list-faqs'))
+  const catRows = (cats.body.result ?? []).length ? await readTableRows(s, { minCells: 3 }) : []
+  const api = await capturePageApi(s, { faq: (u) => u.includes('/faq?'), drop: (u) => u.includes('/faq-category/dropdown/list') }, () => s.page.getByRole('tab', { name: 'FAQs' }).click())
+  const faqs = (await api.faq.refetch({ params: { page: 1, limit: 1000 } })).result ?? []
+  const categories = (await cats.refetch({ params: { page: 1, limit: 1000 } })).result ?? []
+  if (!faqs.length && !categories.length) throw new NotApplicable('There are no FAQs or FAQ categories on this environment')
+  const faqRows = (api.faq.body.result ?? []).length ? (await readTableRows(s, { minCells: 4 })).filter((r) => r[2]) : []
+  return [...judgeFaqs({ faqs, categories, dropdown: Array.isArray(api.drop.body) ? api.drop.body : [] }), ...judgeFaqTables(cats.body.result ?? [], catRows, api.faq.body.result ?? [], faqRows)]
+}
+
+// ---- Razorpay ledgers (/rzp-acc-ledger, /rzp-acc-ledger/view-breakdown/:id) ----
+
+/** An amount as the ledger pages print it: "₹ -2,441.00" (Indian grouping). */
+export const rupees = (n) => `₹ ${new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)}`
+
+/** One account holder: the list balance = its page's balance = credits less debits; total = entries; entries debit/credit above 0. */
+export function judgeLedger(holder, breakdown) {
+  const who = `Ledger "${clean(holder.name)}"`
+  const problems = []
+  const bal = Number(breakdown.accHolder?.balance)
+  const entries = breakdown.ledger ?? []
+  if (Number(holder.balance) !== bal) problems.push(`${who}: the list shows balance ${holder.balance} but its page has ${bal}`)
+  const net = Math.round(entries.reduce((t, x) => t + (x.status === 'credit' ? 1 : x.status === 'debit' ? -1 : 0) * Number(x.amount), 0) * 100) / 100
+  if (net !== bal) problems.push(`${who}: balance ${bal} is not credits less debits (${net})`)
+  if (Number(breakdown.total) !== entries.length) problems.push(`${who}: the API says ${breakdown.total} entries but returned ${entries.length}`)
+  for (const x of entries) {
+    if (!['debit', 'credit'].includes(x.status)) problems.push(`${who}: an entry has status "${x.status}" (expected debit or credit)`)
+    if (!(Number(x.amount) > 0)) problems.push(`${who}: an entry has amount ${x.amount} (expected above 0)`)
+  }
+  return problems
+}
+
+/** Ledger list rows ([Sr, Name, City, Balance, Action]) against the API, in order. */
+export function judgeLedgerTable(holders, uiRows) {
+  const problems = uiRows.length === holders.length ? [] : [`The Razorpay ledger table shows ${uiRows.length} rows but the API has ${holders.length}`]
+  holders.forEach((h, i) => {
+    const row = uiRows[i]
+    if (!row) return
+    const who = `Ledger "${clean(h.name)}"`
+    if (row[1] !== clean(h.name)) problems.push(`Razorpay ledger row ${i + 1} shows "${row[1]}" but the API has "${clean(h.name)}"`)
+    if (row[2] !== clean(h.city?.city)) problems.push(`${who}: the table shows city "${row[2]}" but the API has "${clean(h.city?.city)}"`)
+    if (row[3] !== rupees(h.balance)) problems.push(`${who}: the table shows balance "${row[3]}" but the API has "${rupees(h.balance)}"`)
+  })
+  return problems
+}
+
+/** One ledger page: shows the current balance, and its transactions ([Date, Type, Amount, Action]) are the API page's entries in order. */
+export function judgeLedgerPage(holder, breakdown, text, uiRows) {
+  const who = `Ledger "${clean(holder.name)}"`
+  const problems = []
+  if (!text.includes(rupees(breakdown.accHolder?.balance))) problems.push(`${who}: the page does not show the current balance ${rupees(breakdown.accHolder?.balance)}`)
+  const entries = breakdown.ledger ?? []
+  if (uiRows.length !== entries.length) problems.push(`${who}: the page shows ${uiRows.length} transactions but the API page has ${entries.length}`)
+  entries.forEach((x, i) => {
+    const row = uiRows[i]
+    if (!row) return
+    if (row[1] !== x.status.toUpperCase()) problems.push(`${who}: transaction ${i + 1} shows ${row[1]} but the API has ${x.status.toUpperCase()}`)
+    // the page prints the sign before the symbol: "- ₹ 234.00"
+    else if (!row[2].endsWith(rupees(x.amount))) problems.push(`${who}: transaction ${i + 1} shows ${row[2]} but the API has ${rupees(x.amount)}`)
+  })
+  return problems
+}
+
+/** Every account holder's ledger (one large page each), the list table, and the first holder's page. */
+export async function checkRzpLedgers(s) {
+  const { list } = await capturePageApi(s, { list: (u) => u.includes('/rzp-acc-ledger?') }, () => s.goto('/master-directory/rzp-ledger'))
+  const holders = Array.isArray(list.body) ? list.body : []
+  if (!holders.length) throw new NotApplicable('There are no Razorpay ledger accounts on this environment')
+  const problems = judgeLedgerTable(holders, (await readTableRows(s, { minCells: 4 })).filter((r) => r[1]))
+  const first = holders[0]
+  const { bd } = await capturePageApi(s, { bd: (u) => u.includes(`/view-breakdown/${first.id}`) }, () => s.goto(`/master-directory/rzp-ledger/${first.id}`))
+  const pageRows = (bd.body.ledger ?? []).length ? (await readTableRows(s, { minCells: 3 })).filter((r) => r[1]) : []
+  problems.push(...judgeLedgerPage(first, bd.body, await s.page.evaluate(() => document.body.innerText.replace(/\n+/g, ' | ')), pageRows))
+  for (const h of holders) problems.push(...judgeLedger(h, await bd.refetch({ replace: [first.id, h.id], params: { page: 1, limit: 1000 } })))
+  return problems
 }

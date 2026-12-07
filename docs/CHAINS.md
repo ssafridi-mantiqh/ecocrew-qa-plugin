@@ -2,9 +2,9 @@
 
 Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocrew chains list` shows the same live.
 
-Each chain has a `kind`. **69 are journeys** (follow one change across screens, apps or modules; run by `ecocrew test <module>`). **13 are audits** (crawl pages; run by `ecocrew audit`): `generic-a11y-basics`, `generic-api-failure-handled`, `generic-dashboard-exports`, `generic-field-validation`, `generic-list-filters`, `generic-navigation`, `generic-refresh-safe`, `generic-search-probes`, `generic-session-expiry`, `list-pages-basics`, `list-pages-basics-subadmin`, `module-pages-smoke`, `rbac-every-module-route`.
+Each chain has a `kind`. **71 are journeys** (follow one change across screens, apps or modules; run by `ecocrew test <module>`). **13 are audits** (crawl pages; run by `ecocrew audit`): `generic-a11y-basics`, `generic-api-failure-handled`, `generic-dashboard-exports`, `generic-field-validation`, `generic-list-filters`, `generic-navigation`, `generic-refresh-safe`, `generic-search-probes`, `generic-session-expiry`, `list-pages-basics`, `list-pages-basics-subadmin`, `module-pages-smoke`, `rbac-every-module-route`.
 
-**Totals: 82 chains.** 66 are read-only and need no phone (`chains run-all`); 4 are read-only and use the phone (`--with-phone`); 12 change data (`--with-changes`), of which 5 also use the phone. 9 chains use the phone in all.
+**Totals: 84 chains.** 68 are read-only and need no phone (`chains run-all`); 4 are read-only and use the phone (`--with-phone`); 12 change data (`--with-changes`), of which 5 also use the phone. 9 chains use the phone in all.
 
 | Chain | What it checks | Modules | Needs |
 |---|---|---|---|
@@ -28,6 +28,8 @@ Each chain has a `kind`. **69 are journeys** (follow one change across screens, 
 | `feeds-categories-and-posts` | Feeds cards equal the API totals, category post counts add up to all posts, the table shows the API, and every category's posts API holds its count of posts, each of that category with text and an image | feeds | read-only, as superAdmin; verb `check-feeds` |
 | `drives-well-formed` | Drives of every city have a name, start on or before they end, a group that is not deleted, and are not deleted; the Drives table and a drive's page show the API's drives | drives, groups | read-only, as superAdmin; verb `check-drives` |
 | `festive-offers-well-formed` | Every festive offer's status follows its dates; active offers have cashback above 0 and not above the order value and do not overlap at one priority; the table shows the API page (IST dates, values, ON/OFF) | festive-offers | read-only, as superAdmin; verb `check-festive-offers` |
+| `faqs-and-categories-consistent` | Every FAQ has a question and an answer in a listed category, no question or category label repeats, the FAQ form offers every active category, and both tables show their API pages | faqs | read-only, as superAdmin; verb `check-faqs` |
+| `rzp-ledger-balances-add-up` | Every Razorpay ledger's balance is its credits less its debits and equals the list; the list table and one ledger page show the API | rzp-ledger, settlements | read-only, as superAdmin; verb `check-rzp-ledgers` |
 | `executive-comment-dialog-requires-fields` | The Add executive comment dialog asks for its required fields | executives | read-only, as superAdmin |
 | `executive-form-requires-fields` | The add-executive form asks for every required field | executives | read-only, as superAdmin |
 | `franchise-cannot-read-other-cities` | A franchise sub-admin cannot read another city's data by sending its warehouse ids | roles, orders, groups, warehouses, cities | read-only, as superAdmin + subAdmin, KNOWN ISSUE |

@@ -124,6 +124,9 @@ Run: `ecocrew chains run --id <chain>`
 2. **NGO payments and referrals** (settlements, ngos)
    - Rule: NGO totals add up; referral totals match their rows.
    - Chains: `settlements-ngo-payments-add-up`, `settlements-referrals-well-formed`
+3. **Razorpay ledgers** (rzp-ledger, settlements)
+   - Rule: Each city account's balance is its credits less its debits, the same on the list and on its page.
+   - Chains: `rzp-ledger-balances-add-up`
 
 ## Customers, businesses and app content
 
@@ -149,6 +152,9 @@ Run: `ecocrew chains run --id <chain>`
 6. **Festive offers** (festive-offers)
    - Rule: An offer's status follows its dates; an active offer pays a cashback above 0 and not above its order value, and active offers do not overlap at the same priority.
    - Chains: `festive-offers-well-formed`
+7. **FAQs** (faqs)
+   - Rule: Every FAQ has a question and an answer in a listed category; no question or category label repeats; the FAQ form offers every active category.
+   - Chains: `faqs-and-categories-consistent`
 
 ## Checks that apply to every module
 

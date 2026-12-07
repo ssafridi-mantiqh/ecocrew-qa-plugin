@@ -1,0 +1,18 @@
+# Master directory > FAQs, both tabs, every FAQ (/faq) and category (/faq-category) in one large page each: an FAQ has a question and an
+# answer, its categoryId is its category's id and that category is on the Categories tab; no question repeats and no category label
+# repeats (case and spacing ignored); the FAQ form's category list (/faq-category/dropdown/list) offers every active category. Each tab's
+# table shows its API page in order. Read-only; NotApplicable with no FAQs and no categories.
+id: faqs-and-categories-consistent
+kind: journey
+title: FAQs and their categories are consistent and the tables show them
+connects: [faqs]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-faqs
+    save: problems
+  - expect: empty
+    left: problems
+    explain: An FAQ lacks text or a listed category, a question or label repeats, the form misses an active category, or a table differs from the API
