@@ -120,7 +120,7 @@ Run: `ecocrew chains run --id <chain>`
 
 1. **Expense lists and add forms** (settlements)
    - Rule: Totals equal the sum of the rows; amounts are valid numbers; add forms require their fields.
-   - Chains: `settlements-pickup-expenses-add-up`, `settlements-warehouse-expenses-reachable`, `settlements-admin-expenses-add-up`, `admin-expense-dialog-requires-fields`, `pickup-expense-dialog-requires-fields`
+   - Chains: `settlements-pickup-expenses-add-up`, `settlements-expense-details-match`, `settlements-warehouse-expenses-reachable`, `settlements-admin-expenses-add-up`, `admin-expense-dialog-requires-fields`, `pickup-expense-dialog-requires-fields`
 2. **NGO payments and referrals** (settlements, ngos)
    - Rule: NGO totals add up; referral totals match their rows.
    - Chains: `settlements-ngo-payments-add-up`, `settlements-referrals-well-formed`

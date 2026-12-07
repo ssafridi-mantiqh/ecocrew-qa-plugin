@@ -77,6 +77,7 @@ Each chain has a `kind`. **71 are journeys** (follow one change across screens, 
 | `settlements-admin-expenses-add-up` | Admin expenses month totals equal the listed rows and every row is in its month | settlements | read-only, as superAdmin |
 | `settlements-ngo-payments-add-up` | NGO payments Pending figure equals the listed NGOs and each row adds up | settlements | read-only, as superAdmin |
 | `settlements-pickup-expenses-add-up` | Pickup expenses totals equal the listed rows and date filters narrow them consistently | settlements | read-only, as superAdmin |
+| `settlements-expense-details-match` | Pickup expense list rows equal the page API; a few expenses per status open details that match the row, their API and the allowed buttons | settlements | read-only, as superAdmin; verb `check-pickup-expense-details` |
 | `settlements-referrals-well-formed` | Referral lists have valid amounts and dates and no repeated entries | settlements | read-only, as superAdmin |
 | `settlements-warehouse-expenses-reachable` | Warehouse expenses opens from its sidebar link | settlements | read-only, as superAdmin, KNOWN ISSUE |
 | `stock-summary-adds-up` | Warehouse stock total equals the sum of its categories | warehouses, stock | read-only, as superAdmin |

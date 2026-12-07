@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseAmount, filterDate, judgePickupExpenses, judgePickupDateFilter, judgeAdminExpenseMonth, parseExpensesThisMonth, parseNgoPendingHeader, judgeNgoPayments, judgeReferrals, judgeWarehouseExpenses } from '../src/admin/settlements.mjs'
+import { parseAmount, filterDate, judgePickupExpenses, judgePickupDateFilter, judgeAdminExpenseMonth, parseExpensesThisMonth, parseNgoPendingHeader, judgeNgoPayments, judgeReferrals, judgeWarehouseExpenses, expenseListCells, judgeExpenseTable, parseExpenseDetail, judgeExpenseDetail } from '../src/admin/settlements.mjs'
 
 const row = (id, amount, status, date) => ({ ex_id: id, title: id, amount, ex_status: status, expense_date: `${date}T00:00:00.000Z` })
 
@@ -92,4 +92,44 @@ test('Warehouse expenses: the sidebar link must be a real settlements path and t
   assert.ok(broken.some((p) => /instead of the list/.test(p)))
   assert.ok(judgeWarehouseExpenses({ href: null }).some((p) => /no "Warehouse expenses" link/.test(p)))
   assert.ok(judgeWarehouseExpenses({ href: '/settlements/x', text: 'ok', amounts: ['₹ abc'] }).some((p) => /not a valid amount/.test(p)))
+})
+
+const exRow = { ex_id: 'e1', title: 'Fuel', expense_date: '2026-11-30T20:00:00.000Z', executive_id: 'x1', executive_name: 'Asha', executive_phone: '9000000001', amount: 1500, category: 'vehicle-expense', ex_status: 'pending' }
+const exDetail = { expenses_id: 'e1', expenses_title: 'Fuel', expenses_description: '', expenses_amount: 1500, expenses_status: 'pending', expenses_category: 'vehicle-expense', executive_id: 'x1', executive_name: 'Asha', executive_phone: '9000000001', executive_email: 'a@x.in', executive_pincode: '560001', executive_state: 'Karnataka' }
+const exPage = 'EXPENSE DETAILS\nExpense title :- Fuel\nDescription :- -\nStatus:-\nPending\nAmount :- ₹ 1,500.00\nName :- Asha\nMobile number :- 9000000001\nEmail :- a@x.in\nAddress :- x, y\nPincode :- 560001\nState :- Karnataka'
+
+test('expenseListCells renders a row like the list columns (IST date, no-decimal amount, type and status names)', () => {
+  assert.deepEqual(expenseListCells(exRow), ['Fuel', '01/12/2026', 'Asha', '9000000001', '₹ 1,500', 'Vehicle expense', 'Pending'])
+  assert.deepEqual(expenseListCells({ ex_status: 'odd' }), ['-', '-', '-', '-', '₹ 0', 'N/A', 'Approved'])
+})
+
+test('judgeExpenseTable flags a cell that differs from the API row and never prints a mobile', () => {
+  const ok = ['1', ...expenseListCells(exRow), 'View details']
+  assert.deepEqual(judgeExpenseTable([ok], [exRow]), [])
+  const bad = [...ok]; bad[5] = '₹ 1,000'; bad[4] = '9999999999'
+  const p = judgeExpenseTable([bad], [exRow])
+  assert.equal(p.length, 2)
+  assert.ok(p.every((x) => !x.includes('9999999999')))
+  assert.match(judgeExpenseTable([ok, ok], [exRow])[0], /row 2 is not in the API answer/)
+})
+
+test('judgeExpenseDetail passes a consistent expense and flags list/API/page/button mismatches', () => {
+  const shown = parseExpenseDetail(exPage)
+  assert.equal(shown.Status, 'Pending')
+  assert.equal(shown.Description, '-')
+  assert.deepEqual(judgeExpenseDetail(exRow, exDetail, shown, ['Reject', 'Approve']), [])
+  assert.match(judgeExpenseDetail({ ...exRow, amount: 10 }, exDetail, shown, ['Reject', 'Approve'])[0], /list amount is 10/)
+  assert.match(judgeExpenseDetail(exRow, exDetail, { ...shown, Amount: '₹ 15.00' }, ['Reject', 'Approve'])[0], /Amount "₹ 15.00"/)
+  assert.match(judgeExpenseDetail(exRow, exDetail, shown, [])[0], /offers no buttons, expected Approve, Reject/)
+  const approved = judgeExpenseDetail({ ...exRow, ex_status: 'approved' }, { ...exDetail, expenses_status: 'approved' }, { ...shown, Status: 'Approved' }, [])
+  assert.deepEqual(approved, [])
+  const p = judgeExpenseDetail(exRow, { ...exDetail, executive_phone: '9888888888' }, { ...shown, 'Mobile number': '9888888888' }, ['Approve', 'Reject'])
+  assert.equal(p.length, 1)
+  assert.ok(!p[0].includes('98888'))
+})
+
+test('expense judges compare text the way HTML shows it: runs of spaces collapse', () => {
+  const r = { ...exRow, title: 'A  to   B' }
+  assert.deepEqual(judgeExpenseTable([['1', ...expenseListCells({ ...exRow, title: 'A to B' })]], [r]), [])
+  assert.deepEqual(judgeExpenseDetail(r, { ...exDetail, expenses_title: 'A  to   B' }, { ...parseExpenseDetail(exPage), 'Expense title': 'A to B' }, ['Approve', 'Reject']), [])
 })

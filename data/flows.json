@@ -76,7 +76,7 @@
       "summary": "Money out: pickup, warehouse and admin expenses, NGO payments, referrals.",
       "run": "chains run --id <chain>",
       "steps": [
-        { "id": "expenses", "title": "Expense lists and add forms", "modules": ["settlements"], "rule": "Totals equal the sum of the rows; amounts are valid numbers; add forms require their fields.", "chains": ["settlements-pickup-expenses-add-up", "settlements-warehouse-expenses-reachable", "settlements-admin-expenses-add-up", "admin-expense-dialog-requires-fields", "pickup-expense-dialog-requires-fields"] },
+        { "id": "expenses", "title": "Expense lists and add forms", "modules": ["settlements"], "rule": "Totals equal the sum of the rows; amounts are valid numbers; add forms require their fields.", "chains": ["settlements-pickup-expenses-add-up", "settlements-expense-details-match", "settlements-warehouse-expenses-reachable", "settlements-admin-expenses-add-up", "admin-expense-dialog-requires-fields", "pickup-expense-dialog-requires-fields"] },
         { "id": "ngo-referrals", "title": "NGO payments and referrals", "modules": ["settlements", "ngos"], "rule": "NGO totals add up; referral totals match their rows.", "chains": ["settlements-ngo-payments-add-up", "settlements-referrals-well-formed"] },
         { "id": "rzp-ledger", "title": "Razorpay ledgers", "modules": ["rzp-ledger", "settlements"], "rule": "Each city account's balance is its credits less its debits, the same on the list and on its page.", "chains": ["rzp-ledger-balances-add-up"] }
       ]

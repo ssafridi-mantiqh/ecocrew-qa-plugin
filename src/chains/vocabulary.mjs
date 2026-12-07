@@ -43,7 +43,7 @@ import { checkEcoStoreTabs, checkEcoStoreDetails, checkEcoCancelReasons, checkPi
 import { checkConfiguration } from '../admin/configuration.mjs'
 import { cancelCustomerOrders } from '../admin/ordercancel.mjs'
 import { checkCustomerIssuesHandoff } from '../admin/issues.mjs'
-import { checkPickupExpenses, checkAdminExpenses, checkNgoPayments, checkReferrals, checkWarehouseExpenses } from '../admin/settlements.mjs'
+import { checkPickupExpenses, checkPickupExpenseDetails, checkAdminExpenses, checkNgoPayments, checkReferrals, checkWarehouseExpenses } from '../admin/settlements.mjs'
 import { readRoleModules, readSidebar, probeUrl, expectedSidebar, setRoleModule, checkAdminUsers } from '../admin/roles.mjs'
 import { makeCommentData, addComment, editComment, deleteComment, findComment, judgeRecord, makeRoleData, addRole, editRoleModules, readRoleChecked, roleListed, deleteRole } from '../admin/crud.mjs'
 import { checkWarehouseStock, checkWarehouseInward, checkWarehouseOutward, checkWarehouseDismantled, checkFleet, checkOutwardClients } from '../admin/warehouse-ops.mjs'
@@ -245,6 +245,8 @@ export const VOCABULARY = {
   'check-navigation': async (ctx, args, { session }) => checkNavigation(session, args.paths.slice(0, args.limit ?? 30), JSON.parse(readFileSync(fileURLToPath(new URL('../../data/routes.json', import.meta.url)), 'utf8')).routes, { pairs: args.pairs ?? 4 }),
   /** Settlements: totals equal the listed rows, date filters narrow rows consistently, amounts are valid numbers. Read-only; returns the problems. */
   'check-pickup-expenses': hq(async (ctx, args, { session }) => checkPickupExpenses(session, { city: ctx.config.city?.name ?? null })),
+  /** Pickup expenses: list rows = the page's API; a few expenses per status open details that match the row and their own API. Read-only. */
+  'check-pickup-expense-details': hq(async (ctx, args, { session }) => checkPickupExpenseDetails(session, { city: ctx.config.city?.name ?? null })),
   'check-admin-expenses': hq(async (ctx, args, { session }) => checkAdminExpenses(session)),
   'check-ngo-payments': hq(async (ctx, args, { session }) => checkNgoPayments(session)),
   'check-referrals': hq(async (ctx, args, { session }) => checkReferrals(session)),
