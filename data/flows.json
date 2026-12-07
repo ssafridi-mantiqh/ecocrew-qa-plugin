@@ -19,7 +19,7 @@
         { "id": "rate-card", "title": "Rate card", "modules": ["rate-card", "pickup-app", "orders"], "rule": "Material prices set here are what the Pickup App offers and what an order amount is built from.", "chains": ["ratecard-category-dialog-requires-fields", "ratecard-price-to-order-amount", "ratecard-to-pickup-app"] },
         { "id": "group-slots", "title": "Group, polygon and slot limits", "modules": ["groups", "orders", "user-app"], "rule": "A group's polygon and slot limits decide which slots the User App offers; limit 0 or a full slot closes it.", "chains": ["group-slot-limit-shows-in-calendar", "group-slot-limit-reaches-user-app", "group-slot-limit-blocks-order"] },
         { "id": "serviceability", "title": "Serviceability on the User App", "modules": ["groups", "user-app"], "rule": "Open: slots active, warehouse active, group active with polygon and limits above zero. Closed by group off, a hole, limit 0 or full.", "chains": ["serviceability-served-pincodes", "serviceability-user-app-matches-map"] },
-        { "id": "payments-ngos", "title": "Payment modes, NGOs, configuration", "modules": ["payment-modes", "ngos", "dashboard", "user-app"], "rule": "Payment modes and NGOs set here are the choices the apps show; Configuration switches such as the B2C pickup charge change app screens.", "chains": ["payment-modes-to-user-app", "payment-mode-off-reaches-user-app", "ngo-form-requires-fields", "configuration-dialog-requires-fields", "ngo-directory-matches-payments"] }
+        { "id": "payments-ngos", "title": "Payment modes, NGOs, configuration", "modules": ["payment-modes", "ngos", "configuration", "user-app"], "rule": "Payment modes and NGOs set here are the choices the apps show; Configuration switches such as the B2C pickup charge change app screens.", "chains": ["payment-modes-to-user-app", "payment-mode-off-reaches-user-app", "ngo-form-requires-fields", "configuration-dialog-requires-fields", "ngo-directory-matches-payments"] }
       ]
     },
     {
@@ -41,11 +41,11 @@
       "run": "order b2b",
       "steps": [
         { "id": "register", "title": "Customer registers a business", "modules": ["user-app"], "rule": "Name, city, UPI ID, photo and address are required; the app thanks the customer and shows the details.", "chains": [], "covered_by": "run b2b" },
-        { "id": "approve", "title": "Admin approves it under Businesses", "modules": ["orders"], "rule": "A new business waits under Pending and moves to Active once verified.", "chains": [], "covered_by": "run b2b" },
+        { "id": "approve", "title": "Admin approves it under Businesses", "modules": ["businesses"], "rule": "A new business waits under Pending and moves to Active once verified.", "chains": [], "covered_by": "run b2b" },
         { "id": "place", "title": "Business places a one-time pickup", "modules": ["user-app"], "rule": "Switch Profile to the business, Raise Request, date, slot, payment; one open order per business.", "chains": [], "covered_by": "run b2b" },
-        { "id": "assign", "title": "Admin assigns an executive", "modules": ["orders", "executives"], "rule": "Cancel and edit are offered before assignment and gone after.", "chains": [], "covered_by": "run b2b" },
+        { "id": "assign", "title": "Admin assigns an executive", "modules": ["b2b-orders", "executives"], "rule": "Cancel and edit are offered before assignment and gone after.", "chains": [], "covered_by": "run b2b" },
         { "id": "collect", "title": "Executive collects and closes", "modules": ["pickup-app", "rate-card"], "rule": "Business pickups use the business rate card; the admin shows the closed order with the amount and payment mode chosen.", "chains": [], "covered_by": "run b2b" },
-        { "id": "b2b-lists", "title": "Status tabs and rows", "modules": ["orders"], "rule": "A row sits in exactly one status tab; its detail page shows the same customer, status and slot.", "chains": ["b2b-lists-consistent", "b2b-detail-matches-list", "b2b-search-by-mobile"] }
+        { "id": "b2b-lists", "title": "Status tabs and rows", "modules": ["b2b-orders"], "rule": "A row sits in exactly one status tab; its detail page shows the same customer, status and slot.", "chains": ["b2b-lists-consistent", "b2b-detail-matches-list", "b2b-search-by-mobile"] }
       ]
     },
     {
@@ -54,8 +54,8 @@
       "summary": "Eco store products, cancel reasons and orders.",
       "run": "chains run --id <chain>",
       "steps": [
-        { "id": "ecostore-master", "title": "Products and cancel reasons", "modules": ["orders"], "rule": "No duplicate active products; discounted price not above price; cancel reasons non-empty and unique.", "chains": ["ecostore-master-data-well-formed", "ecostore-master-filters-and-details", "ecostore-cancel-reasons-valid"] },
-        { "id": "ecostore-orders", "title": "Order tabs and details", "modules": ["orders"], "rule": "Tabs are consistent and a row's detail matches the list.", "chains": ["ecostore-orders-tabs-consistent", "ecostore-order-details-match-list"] }
+        { "id": "ecostore-master", "title": "Products and cancel reasons", "modules": ["ecostore", "cancel-reasons"], "rule": "No duplicate active products; discounted price not above price; cancel reasons non-empty and unique.", "chains": ["ecostore-master-data-well-formed", "ecostore-master-filters-and-details", "ecostore-cancel-reasons-valid"] },
+        { "id": "ecostore-orders", "title": "Order tabs and details", "modules": ["ecostore"], "rule": "Tabs are consistent and a row's detail matches the list.", "chains": ["ecostore-orders-tabs-consistent", "ecostore-order-details-match-list"] }
       ]
     },
     {

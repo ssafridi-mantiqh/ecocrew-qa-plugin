@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
-import { loadChains } from '../src/chains/load.mjs'
+import { loadChains, MODULES } from '../src/chains/load.mjs'
 import { VOCABULARY } from '../src/chains/vocabulary.mjs'
 import { FLOW_NAMES, WEB_FLOWS, chainsForFlow, formatFlowMenu, isWebFlow, parseFlowArgs, pickFlow } from '../src/chains/flows.mjs'
 
@@ -66,4 +66,10 @@ test('a module flow never contains an audit chain; audit is its own flow; all is
   assert.ok(audit.length >= 8 && audit.every((id) => audits.has(id)))
   assert.equal(chainsForFlow(chains, 'executives').length, 2) // read-only journeys; the 3 data-changing ones need --with-changes
   assert.equal(chainsForFlow(chains, 'executives', { withChanges: true }).length, 5) // new-executive-to-login also needs --with-phone
+})
+
+test('every module flow names a known module, and the re-tagged modules have their own flow', () => {
+  for (const [name, f] of Object.entries(WEB_FLOWS)) if (f.module) assert.ok(MODULES.includes(f.module), name)
+  for (const name of ['orders', 'b2b-orders', 'configuration', 'cancel-reasons', 'customer-issues', 'cities', 'dashboard', 'managers', 'ngos', 'stock']) assert.ok(Object.hasOwn(WEB_FLOWS, name), name)
+  assert.ok(chainsForFlow(chains, 'b2b-orders').every((c) => c.id.startsWith('b2b-')))
 })

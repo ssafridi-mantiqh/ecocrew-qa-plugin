@@ -16,6 +16,16 @@ export const WEB_FLOWS = Object.freeze({
   'rate-card': { module: 'rate-card', about: 'Rate card prices and categories' },
   ecostore: { tag: 'ecostore', about: 'Eco store orders and master data' },
   executives: { module: 'executives', about: 'Pickup executives and their forms' },
+  orders: { module: 'orders', about: 'B2C pickup orders (web only; the full order is "ecocrew order b2c")' },
+  'b2b-orders': { module: 'b2b-orders', about: 'B2B pickup lists, details and search' },
+  dashboard: { module: 'dashboard', about: 'Dashboard figures and city scoping' },
+  cities: { module: 'cities', about: 'Cities, their form and the city selector' },
+  managers: { module: 'managers', about: 'Warehouse managers and their form' },
+  stock: { module: 'stock', about: 'Warehouse stock, inward and outward details' },
+  ngos: { module: 'ngos', about: 'NGOs and NGO payments' },
+  configuration: { module: 'configuration', about: 'Master directory > Configuration' },
+  'cancel-reasons': { module: 'cancel-reasons', about: 'Master directory > Cancellation reasons' },
+  'customer-issues': { module: 'customer-issues', about: 'Hand-off to the Customer issues portal' },
   audit: { kind: 'audit', about: 'Whole-site page checks: titles, refresh, forms, filters, search, access (read-only)' }
 })
 
@@ -50,7 +60,7 @@ export function chainsForFlow(chains, flow, { withPhone = false, withChanges = f
 
 /** The numbered menu. */
 export function formatFlowMenu() {
-  const rows = FLOW_NAMES.map((n, i) => `  ${String(i + 1).padStart(2)}. ${n.padEnd(11)} ${ABOUT[n] ?? WEB_FLOWS[n].about}`)
+  const rows = FLOW_NAMES.map((n, i) => `  ${String(i + 1).padStart(2)}. ${n.padEnd(15)} ${ABOUT[n] ?? WEB_FLOWS[n].about}`)
   return ['Which flow do you want to run?', ...rows].join('\n')
 }
 

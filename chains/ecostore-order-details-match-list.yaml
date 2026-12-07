@@ -4,7 +4,7 @@
 id: ecostore-order-details-match-list
 kind: journey
 title: Eco store order details match the list row
-connects: [orders]
+connects: [ecostore]
 tags: [ecostore]
 needs:
   personas: [superAdmin]

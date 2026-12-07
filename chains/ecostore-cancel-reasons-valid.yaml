@@ -3,7 +3,7 @@
 id: ecostore-cancel-reasons-valid
 kind: journey
 title: Cancel eco store reasons are present, unique and shown
-connects: [orders]
+connects: [ecostore, cancel-reasons]
 tags: [ecostore]
 needs:
   personas: [superAdmin]

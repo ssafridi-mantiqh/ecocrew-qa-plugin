@@ -30,7 +30,7 @@ Run: `ecocrew chains run --id <chain>`
 7. **Serviceability on the User App** (groups, user-app)
    - Rule: Open: slots active, warehouse active, group active with polygon and limits above zero. Closed by group off, a hole, limit 0 or full.
    - Chains: `serviceability-served-pincodes`, `serviceability-user-app-matches-map`
-8. **Payment modes, NGOs, configuration** (payment-modes, ngos, dashboard, user-app)
+8. **Payment modes, NGOs, configuration** (payment-modes, ngos, configuration, user-app)
    - Rule: Payment modes and NGOs set here are the choices the apps show; Configuration switches such as the B2C pickup charge change app screens.
    - Chains: `payment-modes-to-user-app`, `payment-mode-off-reaches-user-app`, `ngo-form-requires-fields`, `configuration-dialog-requires-fields`, `ngo-directory-matches-payments`
 
@@ -63,19 +63,19 @@ Run: `ecocrew order b2b`
 1. **Customer registers a business** (user-app)
    - Rule: Name, city, UPI ID, photo and address are required; the app thanks the customer and shows the details.
    - Covered by: `ecocrew run b2b`
-2. **Admin approves it under Businesses** (orders)
+2. **Admin approves it under Businesses** (businesses)
    - Rule: A new business waits under Pending and moves to Active once verified.
    - Covered by: `ecocrew run b2b`
 3. **Business places a one-time pickup** (user-app)
    - Rule: Switch Profile to the business, Raise Request, date, slot, payment; one open order per business.
    - Covered by: `ecocrew run b2b`
-4. **Admin assigns an executive** (orders, executives)
+4. **Admin assigns an executive** (b2b-orders, executives)
    - Rule: Cancel and edit are offered before assignment and gone after.
    - Covered by: `ecocrew run b2b`
 5. **Executive collects and closes** (pickup-app, rate-card)
    - Rule: Business pickups use the business rate card; the admin shows the closed order with the amount and payment mode chosen.
    - Covered by: `ecocrew run b2b`
-6. **Status tabs and rows** (orders)
+6. **Status tabs and rows** (b2b-orders)
    - Rule: A row sits in exactly one status tab; its detail page shows the same customer, status and slot.
    - Chains: `b2b-lists-consistent`, `b2b-detail-matches-list`, `b2b-search-by-mobile`
 
@@ -85,10 +85,10 @@ Run: `ecocrew order b2b`
 
 Run: `ecocrew chains run --id <chain>`
 
-1. **Products and cancel reasons** (orders)
+1. **Products and cancel reasons** (ecostore, cancel-reasons)
    - Rule: No duplicate active products; discounted price not above price; cancel reasons non-empty and unique.
    - Chains: `ecostore-master-data-well-formed`, `ecostore-master-filters-and-details`, `ecostore-cancel-reasons-valid`
-2. **Order tabs and details** (orders)
+2. **Order tabs and details** (ecostore)
    - Rule: Tabs are consistent and a row's detail matches the list.
    - Chains: `ecostore-orders-tabs-consistent`, `ecostore-order-details-match-list`
 
