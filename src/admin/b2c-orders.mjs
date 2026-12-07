@@ -75,7 +75,9 @@ export async function checkB2cOrders(s, { city } = {}) {
   if (firstOngoing) {
     await s.goto(`/pickup-schedule/occ-info-details/${firstOngoing.id}/${firstOngoing.timeslot_id?.id}`)
     await s.page.waitForTimeout(4000)
-    problems.push(...judgeOccDetail(firstOngoing, { url: s.page.url(), text: await s.page.evaluate(() => document.body.innerText) }))
+    // the redesigned OCC page (cmpPickups/components/OCC/OCC.tsx) shows name, mobile and email in read-only inputs, which innerText leaves out
+    const text = await s.page.evaluate(() => [document.body.innerText, ...[...document.querySelectorAll('input, textarea')].map((i) => i.value)].join('\n'))
+    problems.push(...judgeOccDetail(firstOngoing, { url: s.page.url(), text }))
   }
   return problems
 }
