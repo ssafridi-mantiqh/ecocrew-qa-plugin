@@ -26,7 +26,7 @@ import { checkBusinesses } from '../admin/businesses.mjs'
 import { checkSlots } from '../admin/slots.mjs'
 import { checkFeeds } from '../admin/feeds.mjs'
 import { checkB2cOrders } from '../admin/b2c-orders.mjs'
-import { checkDrives, checkFestiveOffers, checkFaqs, checkRzpLedgers } from '../admin/master-lists.mjs'
+import { checkDrives, checkFestiveOffers, checkFaqs, checkRzpLedgers, checkListsAgainstApi } from '../admin/master-lists.mjs'
 import { readDashboardTotals, checkDashboardSections, dashboardAccessOf } from '../admin/dashboard.mjs'
 import { readPaymentModes, readNgos, readPaymentModeRows, pickModeToToggle, setPaymentMode } from '../admin/payments.mjs'
 import { parsePayoutOptions } from './payout.mjs'
@@ -72,6 +72,8 @@ export const VOCABULARY = {
   'check-drives': async (ctx, args, { session }) => checkDrives(session, { city: args.city }),
   /** FAQs and FAQ categories: text, categories, no repeats, the form's category list; both tables = API. Read-only. */
   'check-faqs': async (ctx, args, { session }) => checkFaqs(session),
+  /** NGOs, NGO payments, Payment modes, Cities, Rate card categories, executives, warehouses, managers: each table's first page = the API answer it loaded. Read-only. */
+  'check-lists-against-api': async (ctx, args, { session }) => checkListsAgainstApi(session, { city: ctx.config.city?.name ?? null }),
   /** Razorpay ledgers: every holder's balance = credits less debits and = the list; the list table and one ledger page = API. Read-only. */
   'check-rzp-ledgers': async (ctx, args, { session }) => checkRzpLedgers(session),
   /** Festive offers: status fits the dates; active offers have sane values and do not overlap at one priority; table = API. Read-only. */

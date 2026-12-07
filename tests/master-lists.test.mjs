@@ -107,3 +107,19 @@ test('judgeLedgerTable and judgeLedgerPage: the list and a ledger page show the 
     'Ledger "ecocrew": transaction 1 shows CREDIT but the API has DEBIT'
   ])
 })
+
+import { LIST_API } from '../src/admin/master-lists.mjs'
+import { judgeRowsAgainstApi } from '../src/admin/pageapi.mjs'
+
+test('LIST_API maps each list table to its API fields (amount text, ON/OFF, counts)', () => {
+  const list = (name) => LIST_API.find((l) => l.name === name)
+  const pay = list('NGO payments')
+  const api = { data: [{ n_name: 'Smile', paid: 6004, pending: '204195.00', n_contact: '9000000001', n_email: 'a@b.in' }] }
+  assert.deepEqual(judgeRowsAgainstApi([['1', 'Smile', '6,004.00', '2,04,195.00', '9000000001', 'a@b.in', 'Pay']], pay.rows(api), pay.fields, pay.name), [])
+  const p = judgeRowsAgainstApi([['1', 'Smile', '6,004.00', '2,04,195.00', '9000000009', 'x@b.in', 'Pay']], pay.rows(api), pay.fields, pay.name)
+  assert.deepEqual(p, ['NGO payments: row 1 shows a different mobile than the API', 'NGO payments: row 1 shows a different email than the API'])
+  const rc = list('Rate card categories')
+  assert.deepEqual(judgeRowsAgainstApi([['1', 'Papers', '11', '10', 'View materials', 'OFF']], rc.rows({ result: [{ name: 'Papers', materials: '11', active_materials: '10', active: false }] }), rc.fields, rc.name), [])
+  const modes = list('Payment modes')
+  assert.equal(modes.rows(Array.from({ length: 12 }, () => ({}))).length, 10)
+})

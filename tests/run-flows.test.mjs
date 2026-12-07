@@ -64,8 +64,8 @@ test('a module flow never contains an audit chain; audit is its own flow; all is
   assert.ok(chainsForFlow(chains, 'all').every((c) => !audits.has(c.id)))
   const audit = chainsForFlow(chains, 'audit').map((c) => c.id)
   assert.ok(audit.length >= 8 && audit.every((id) => audits.has(id)))
-  assert.equal(chainsForFlow(chains, 'executives').length, 2) // read-only journeys; the 3 data-changing ones need --with-changes
-  assert.equal(chainsForFlow(chains, 'executives', { withChanges: true }).length, 5) // new-executive-to-login also needs --with-phone
+  assert.equal(chainsForFlow(chains, 'executives').length, 3) // read-only journeys (master-lists-match-api included); the 3 data-changing ones need --with-changes
+  assert.equal(chainsForFlow(chains, 'executives', { withChanges: true }).length, 6) // new-executive-to-login also needs --with-phone
 })
 
 test('every module flow names a known module, and the re-tagged modules have their own flow', () => {

@@ -1,6 +1,6 @@
 /** Master directory lists without a module of their own in src/admin: Drives, Festive offers, FAQs, Razorpay ledgers. Each against the API its page loads. Read-only. */
 import { NotApplicable } from '../not-applicable.mjs'
-import { capturePageApi, readTableRows } from './pageapi.mjs'
+import { capturePageApi, captureLastApi, readTableRows, judgeRowsAgainstApi } from './pageapi.mjs'
 
 const clean = (v) => String(v ?? '').trim()
 
@@ -238,5 +238,49 @@ export async function checkRzpLedgers(s) {
   const pageRows = (bd.body.ledger ?? []).length ? (await readTableRows(s, { minCells: 3 })).filter((r) => r[1]) : []
   problems.push(...judgeLedgerPage(first, bd.body, await s.page.evaluate(() => document.body.innerText.replace(/\n+/g, ' | ')), pageRows))
   for (const h of holders) problems.push(...judgeLedger(h, await bd.refetch({ replace: [first.id, h.id], params: { page: 1, limit: 1000 } })))
+  return problems
+}
+
+// ---- list tables against the API answer the page loaded ----
+
+const num = (text) => Number(String(text ?? '').replace(/[^\d.-]/g, ''))
+const onOff = (b) => (b ? 'ON' : 'OFF')
+
+/** Lists whose readers feed app or mutating journeys: each table's cells (left, by column) against the API fields the page loaded (right). */
+export const LIST_API = [
+  // first: NGO payments loads /payment-mode too, and the app then reuses that answer without asking again. The API sends every mode;
+  // the table pages them by ten
+  { name: 'Payment modes', path: '/master-directory/payment-modes/list-payment-modes', api: (u) => /\/payment-mode(\?|$)/.test(u), rows: (b) => (Array.isArray(b) ? b.slice(0, 10) : []),
+    fields: { name: [(c) => c[1], (a) => a.name], description: [(c) => c[2], (a) => a.description], status: [(c) => c[3], (a) => onOff(a.active)] } },
+  { name: 'NGOs', path: '/master-directory/NGOs', api: (u) => u.includes('/ngo/get-all-ngos?'), rows: (b) => b?.data ?? [],
+    fields: { name: [(c) => c[1], (a) => a.n_name], mobile: [(c) => c[2], (a) => a.n_contact], email: [(c) => c[3], (a) => a.n_email], 'area of service': [(c) => c[4], (a) => a.area_of_operation], visibility: [(c) => c[5], (a) => onOff(a.n_active)] } },
+  { name: 'NGO payments', path: '/settlements/NGO-payments', api: (u) => u.includes('/ngo/get-payment-ngos?'), rows: (b) => b?.data ?? [],
+    fields: { name: [(c) => c[1], (a) => a.n_name], paid: [(c) => num(c[2]), (a) => a.paid], pending: [(c) => num(c[3]), (a) => a.pending], mobile: [(c) => c[4], (a) => a.n_contact], email: [(c) => c[5], (a) => a.n_email] } },
+  { name: 'Cities', path: '/master-directory/city', api: (u) => /\/city\?/.test(u), rows: (b) => b?.data ?? [],
+    fields: { city: [(c) => c[1], (a) => a.city], state: [(c) => c[2], (a) => a.state] } },
+  { name: 'Rate card categories', path: '/master-directory/rate-card/list-rate-card', city: true, api: (u) => u.includes('/recyclable-category?'), rows: (b) => b?.result ?? [],
+    fields: { name: [(c) => c[1], (a) => a.name], materials: [(c) => num(c[2]), (a) => a.materials], 'active materials': [(c) => num(c[3]), (a) => a.active_materials], visibility: [(c) => c[5], (a) => onOff(a.active)] } },
+  { name: 'Pickup executives', path: '/master-directory/pickup-executives/list-pickup-executives', city: true, api: (u) => u.includes('/delivery-executive?'), rows: (b) => b?.result ?? [],
+    fields: { name: [(c) => c[1], (a) => a.name], mobile: [(c) => c[2], (a) => a.phone], email: [(c) => c[3], (a) => a.email], status: [(c) => c[4], (a) => (a.status ? 'Active' : 'Inactive')], pickups: [(c) => c[5], (a) => onOff(a.pickup_orders)], 'eco store': [(c) => c[6], (a) => onOff(a.ecostore_orders)] } },
+  // the Manager cell numbers each manager: "1 Asha 2 Ravi"
+  { name: 'Warehouses', path: '/master-directory/warehouse-and-manager/warehouse-list', city: true, api: (u) => u.includes('/ware-house?'), rows: (b) => b?.data ?? [],
+    fields: { 'area name': [(c) => c[1], (a) => a.area_name], city: [(c) => c[2], (a) => a.city], pincode: [(c) => c[3], (a) => a.pincode], managers: [(c) => c[4], (a) => (a.manager ?? []).map((m, i) => `${i + 1} ${m?.name ?? ''}`).join(' ')] } },
+  { name: 'Warehouse managers', path: '/master-directory/warehouse-and-manager/warehouse-list', city: true, tab: 'Manager', api: (u) => u.includes('/warehouse-manager?'), rows: (b) => b?.data ?? [],
+    fields: { name: [(c) => c[1], (a) => a.name], mobile: [(c) => c[2], (a) => a.mobile], 'assigned warehouse': [(c) => c[3], (a) => a.assigned_warehouse], status: [(c) => c[4], (a) => (a.status ? 'Active' : 'Inactive')], 'expense admin': [(c) => c[5], (a) => onOff(a.expense_admin)] } }
+]
+
+/** Each list in LIST_API: the first page (of its tab) of its table equals the API answer the page loaded last (after the city switch, if it has one). Read-only. */
+export async function checkListsAgainstApi(session, { city = null } = {}) {
+  const problems = []
+  for (const list of LIST_API) {
+    const api = await captureLastApi(session, list.api, async () => {
+      await session.goto(list.path)
+      if (list.city && city) await session.ensureCity(city)
+      if (list.tab) await session.page.locator('.ant-tabs-tab', { hasText: new RegExp(`^${list.tab}$`) }).first().click()
+    })
+    const cells = await readTableRows(session, { minCells: 3, timeout: 10000 }).catch(() => []) // an empty list renders no row
+    if (!api) problems.push(`${list.name}: the page made no list request, so its table cannot be compared`)
+    else problems.push(...judgeRowsAgainstApi(cells, list.rows(api.body), list.fields, list.name))
+  }
   return problems
 }
