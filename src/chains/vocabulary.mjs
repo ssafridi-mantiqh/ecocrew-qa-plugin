@@ -21,7 +21,7 @@ import { makeManagerData, firstWarehouseArea, findManager, warehouseManagers, ju
 import { fillManagerForm } from '../admin/bootstrap.mjs'
 import { submitEmptyExecutiveForm, fillExecutiveForm, makeExecutiveData, writeTinyPng, findExecutive, blockExecutive, judgeExecutiveRow } from '../admin/executive.mjs'
 import { captureScopedUrls, probeCrossCity } from './isolation.mjs'
-import { readDashboardTotals } from '../admin/dashboard.mjs'
+import { readDashboardTotals, checkDashboardSections, dashboardAccessOf } from '../admin/dashboard.mjs'
 import { readPaymentModes, readNgos, readPaymentModeRows, pickModeToToggle, setPaymentMode } from '../admin/payments.mjs'
 import { parsePayoutOptions } from './payout.mjs'
 import { readDonationNgos } from './donation.mjs'
@@ -176,6 +176,21 @@ export const VOCABULARY = {
   'set-role-module': hq(async (ctx, args, { session }) => setRoleModule(session, args.role ?? ctx.config.personas.subAdmin?.role, args.module, args.checked)),
   /** The B2C dashboard totals for args.city (a city name). */
   'read-dashboard-totals': async (ctx, args, { session }) => readDashboardTotals(session, { city: args.city }),
+  /**
+   * The dashboard as this persona shows exactly the sections its access allows: args.access ('all' | 'franchise'), or
+   * args.fromRole reads it from the configured sub-admin's role (Dashboard > All / Franchise) as the super admin.
+   * Returns the problems. NotApplicable when the role has no dashboard at all.
+   */
+  'check-dashboard-sections': async (ctx, args, { session }) => {
+    let access = args.access
+    if (args.fromRole) {
+      const role = ctx.config.personas.subAdmin?.role
+      if (!role) throw new NotApplicable('No sub-admin role is configured (personas.subAdmin.role)')
+      access = dashboardAccessOf((await readRoleModules(ctx.sessions.superAdmin, role)).granted)
+    }
+    if (access === 'none') throw new NotApplicable('The role grants no dashboard, so there are no sections to compare')
+    return checkDashboardSections(session, { access, city: args.city || undefined })
+  },
   /**
    * Franchise isolation: the endpoints (args.endpoints, seen while args.pages load) where the sub-admin can read another city's
    * data (args.otherCity) by sending that city's warehouse ids. Read-only GETs. Should be none.

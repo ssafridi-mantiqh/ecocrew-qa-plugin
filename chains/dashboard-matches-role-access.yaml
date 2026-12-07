@@ -1,0 +1,18 @@
+# The role decides the dashboard: Admin users > Roles > Dashboard > All (dashboard_all) or Franchise (dashboard_franchise). Reads the
+# sub-admin's role as the super admin, then opens the sub-admin's dashboard: Franchise must hide the Area-wise analysis tab,
+# Monthly New Users and Cashback referral; All must show them. Read-only; NotApplicable when the role has no dashboard.
+id: dashboard-matches-role-access
+kind: journey
+title: The sub-admin's dashboard shows exactly the sections its role's dashboard access allows
+connects: [dashboard, roles]
+needs:
+  personas: [superAdmin, subAdmin]
+  mutates: false
+steps:
+  - admin: subAdmin
+    do: check-dashboard-sections
+    args: { fromRole: true }
+    save: problems
+  - expect: empty
+    left: problems
+    explain: The sub-admin's dashboard shows an HQ-only section its Franchise role should hide, or hides one its All role should show

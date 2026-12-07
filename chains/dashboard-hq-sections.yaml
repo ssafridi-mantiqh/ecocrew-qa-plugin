@@ -1,0 +1,17 @@
+# The super admin's dashboard (dashboard_all) shows the HQ-only sections a franchise dashboard hides: the Area-wise
+# analysis tab, Monthly New Users and Cashback referral (web-admin cmpDashboard/Dashboard.tsx), plus the shared B2C figures. Read-only.
+id: dashboard-hq-sections
+kind: journey
+title: The full dashboard shows the HQ-only sections and the shared figures
+connects: [dashboard]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-dashboard-sections
+    args: { access: all, city: "{{city}}" }
+    save: problems
+  - expect: empty
+    left: problems
+    explain: The super admin's dashboard lacks an HQ-only section or the shared B2C figures (dashboard_all should show them all)

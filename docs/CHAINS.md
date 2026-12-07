@@ -2,31 +2,33 @@
 
 Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocrew chains list` shows the same live.
 
-Each chain has a `kind`. **57 are journeys** (follow one change across screens, apps or modules; run by `ecocrew test <module>`). **13 are audits** (crawl pages; run by `ecocrew audit`): `generic-a11y-basics`, `generic-api-failure-handled`, `generic-dashboard-exports`, `generic-field-validation`, `generic-list-filters`, `generic-navigation`, `generic-refresh-safe`, `generic-search-probes`, `generic-session-expiry`, `list-pages-basics`, `list-pages-basics-subadmin`, `module-pages-smoke`, `rbac-every-module-route`.
+Each chain has a `kind`. **59 are journeys** (follow one change across screens, apps or modules; run by `ecocrew test <module>`). **13 are audits** (crawl pages; run by `ecocrew audit`): `generic-a11y-basics`, `generic-api-failure-handled`, `generic-dashboard-exports`, `generic-field-validation`, `generic-list-filters`, `generic-navigation`, `generic-refresh-safe`, `generic-search-probes`, `generic-session-expiry`, `list-pages-basics`, `list-pages-basics-subadmin`, `module-pages-smoke`, `rbac-every-module-route`.
 
-**Totals: 70 chains.** 54 are read-only and need no phone (`chains run-all`); 4 are read-only and use the phone (`--with-phone`); 12 change data (`--with-changes`), of which 5 also use the phone. 9 chains use the phone in all.
+**Totals: 72 chains.** 56 are read-only and need no phone (`chains run-all`); 4 are read-only and use the phone (`--with-phone`); 12 change data (`--with-changes`), of which 5 also use the phone. 9 chains use the phone in all.
 
 | Chain | What it checks | Modules | Needs |
 |---|---|---|---|
 | `admin-expense-dialog-requires-fields` | The Add admin expense dialog asks for its required fields | settlements | read-only, as superAdmin |
-| `b2b-lists-consistent` | B2B pickup lists (Ongoing, Completed, Cancelled) agree with each other and with their slot badges | orders | read-only, as superAdmin |
-| `b2b-detail-matches-list` | A B2B pickup row opens a details page with the same customer, date, slot and executive | orders | read-only, as superAdmin |
-| `b2b-search-by-mobile` | Searching a customer's mobile in the B2B list returns exactly that customer's orders | orders | read-only, as superAdmin |
+| `b2b-lists-consistent` | B2B pickup lists (Ongoing, Completed, Cancelled) agree with each other and with their slot badges | b2b-orders | read-only, as superAdmin |
+| `b2b-detail-matches-list` | A B2B pickup row opens a details page with the same customer, date, slot and executive | b2b-orders | read-only, as superAdmin |
+| `b2b-search-by-mobile` | Searching a customer's mobile in the B2B list returns exactly that customer's orders | b2b-orders | read-only, as superAdmin |
 | `city-list-matches-selector` | The City list and the header city selector offer the same cities, none blank or repeated | cities, dashboard | read-only, as superAdmin; verbs `read-city-list`, `read-city-selector`, `check-city-list` |
 | `city-dialog-requires-fields` | The Add City dialog asks for its required fields | cities | read-only, as superAdmin |
-| `configuration-dialog-requires-fields` | The Add configuration dialog asks for its required fields | dashboard | read-only, as superAdmin |
-| `customer-issues-handoff` | The Customer issues sidebar link opens the Customer Support app signed in (the five CS sub-lists are not covered: they need a CS login) | roles | read-only, as superAdmin, KNOWN ISSUE |
+| `configuration-dialog-requires-fields` | The Add configuration dialog asks for its required fields | configuration | read-only, as superAdmin |
+| `customer-issues-handoff` | The Customer issues sidebar link opens the Customer Support app signed in (the five CS sub-lists are not covered: they need a CS login) | customer-issues, roles | read-only, as superAdmin, KNOWN ISSUE |
 | `dashboard-scoped-by-city` | Dashboard B2C totals differ between two cities | dashboard, cities, orders | read-only, as superAdmin |
+| `dashboard-hq-sections` | The full dashboard shows the HQ-only sections (Area-wise analysis tab, Monthly New Users, Cashback referral) and the shared figures | dashboard | read-only, as superAdmin; verb `check-dashboard-sections` |
+| `dashboard-matches-role-access` | The sub-admin's dashboard shows exactly the sections its role's Dashboard access (All or Franchise) allows | dashboard, roles | read-only, as superAdmin + subAdmin; verb `check-dashboard-sections` |
 | `executive-comment-dialog-requires-fields` | The Add executive comment dialog asks for its required fields | executives | read-only, as superAdmin |
 | `executive-form-requires-fields` | The add-executive form asks for every required field | executives | read-only, as superAdmin |
 | `franchise-cannot-read-other-cities` | A franchise sub-admin cannot read another city's data by sending its warehouse ids | roles, orders, groups, warehouses, cities | read-only, as superAdmin + subAdmin, KNOWN ISSUE |
 | `serviceability-served-pincodes` | The served pincode list is well formed and includes the QA customer's pincode | groups, user-app | read-only, as superAdmin |
 | `serviceability-user-app-matches-map` | The User App accepts an address inside a group area and refuses one outside every group ("AREA NOT SERVICEABLE"); needs `serviceability.inside/outside` in the config | groups, user-app | phone (customer), as superAdmin |
-| `ecostore-orders-tabs-consistent` | Eco store orders tabs hold only their own status, match the API's rows and total, share no order, and the pager covers the total; skipped when every tab is empty | orders | read-only, as superAdmin |
-| `ecostore-order-details-match-list` | The first two orders of each Eco store tab open a details page matching the list row (customer, mobile, product, quantity, executive, status, progress bar, cancellation reason) | orders | read-only, as superAdmin |
-| `ecostore-cancel-reasons-valid` | Cancel eco store Admin and User reasons exist, have no blank, deleted or duplicate entry, and the table matches the API | orders | read-only, as superAdmin |
-| `ecostore-master-data-well-formed` | Master directory > Eco store: KPI, category and brand counts add up to the products, names present and unique, prices valid (discounted not above price), categories and brands exist, no two active twins, tables match the API; KNOWN: four real product defects | orders | read-only, as superAdmin, KNOWN ISSUE |
-| `ecostore-master-filters-and-details` | Eco store search and the Active/Inactive filter narrow the lists (API and screen); a product's edit form (never saved) and a brand's page match the list row and API | orders | read-only, as superAdmin |
+| `ecostore-orders-tabs-consistent` | Eco store orders tabs hold only their own status, match the API's rows and total, share no order, and the pager covers the total; skipped when every tab is empty | ecostore | read-only, as superAdmin |
+| `ecostore-order-details-match-list` | The first two orders of each Eco store tab open a details page matching the list row (customer, mobile, product, quantity, executive, status, progress bar, cancellation reason) | ecostore | read-only, as superAdmin |
+| `ecostore-cancel-reasons-valid` | Cancel eco store Admin and User reasons exist, have no blank, deleted or duplicate entry, and the table matches the API | ecostore, cancel-reasons | read-only, as superAdmin |
+| `ecostore-master-data-well-formed` | Master directory > Eco store: KPI, category and brand counts add up to the products, names present and unique, prices valid (discounted not above price), categories and brands exist, no two active twins, tables match the API; KNOWN: four real product defects | ecostore | read-only, as superAdmin, KNOWN ISSUE |
+| `ecostore-master-filters-and-details` | Eco store search and the Active/Inactive filter narrow the lists (API and screen); a product's edit form (never saved) and a brand's page match the list row and API | ecostore | read-only, as superAdmin |
 | `numeric-fields-reject-invalid` | Numeric fields (coordinates, radius, limits, expense amounts, rate card prices, Eco store product prices) refuse negative, letters, blank, whitespace, huge and out-of-range values; Save never pressed, writes aborted | cities, groups, settlements, rate-card, dashboard, orders | read-only, as superAdmin |
 | `numeric-fields-known-defects` | The invalid numbers seen accepted with no message (city search radius, configuration EcoPoints, slot limit, expense amounts) | cities, groups, settlements, dashboard | read-only, as superAdmin, KNOWN ISSUE |
 | `city-coordinates-reject-blank` | Add City latitude and longitude refuse blank, whitespace and letters (letters accepted; the reported blank case was not reproduced at the field level) | cities | read-only, as superAdmin, KNOWN ISSUE |

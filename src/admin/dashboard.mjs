@@ -33,3 +33,40 @@ export async function readDashboardTotals(s, { city, timeoutMs = 90000, interval
     return same >= stableReads ? now : null
   }, { timeoutMs, intervalMs, what: `the ${city} dashboard totals to settle` })
 }
+
+/**
+ * Sections only a full dashboard (dashboard_all) shows; a franchise one (dashboard_franchise) hides them.
+ * From web-admin cmpDashboard/Dashboard.tsx: UpperKpis (its tab bar ends in Area-wise analysis), MonthlyNewUsers, OfferAnalysis.
+ * Not the KPI card titles: they render only under the Users tab (OBSERVED 2026-12-07: the page opens on another tab).
+ */
+export const HQ_ONLY_SECTIONS = ['Area-wise analysis', 'Monthly New Users', 'Cashback referral']
+
+/** 'all' | 'franchise' | 'none' from the role tree's granted names (Dashboard > All / Franchise), as the admin decides it. */
+export function dashboardAccessOf(granted) {
+  if (granted.includes('All')) return 'all'
+  if (granted.includes('Franchise')) return 'franchise'
+  return granted.includes('Dashboard') ? 'all' : 'none' // legacy roles carry only "dashboard"
+}
+
+/** Problems with the dashboard text for this access level: HQ sections where they should (not) be, shared figures missing. */
+export function judgeDashboardSections({ access, text }) {
+  const problems = []
+  try { parseDashboardTotals(text) } catch { problems.push('The shared B2C figures (Recent Performance) are not on the dashboard') }
+  for (const s of HQ_ONLY_SECTIONS) {
+    const shown = text.includes(s)
+    if (access === 'all' && !shown) problems.push(`"${s}" is missing from a full (dashboard_all) dashboard`)
+    if (access === 'franchise' && shown) problems.push(`"${s}" is shown to a franchise dashboard (HQ only)`)
+  }
+  return problems
+}
+
+/** Opens the dashboard as this session, waits for the shared figures, and judges it against `access`. */
+export async function checkDashboardSections(s, { access, city, timeoutMs = 90000 }) {
+  await s.goto('/dashboard')
+  if (city) await s.ensureCity(city)
+  const text = await pollUntil(async () => {
+    const t = await s.page.evaluate(DASHBOARD_TEXT)
+    try { parseDashboardTotals(t); return t } catch { return null }
+  }, { timeoutMs, intervalMs: 3000, what: 'the dashboard to load' }).catch(async () => s.page.evaluate(DASHBOARD_TEXT))
+  return judgeDashboardSections({ access, text })
+}

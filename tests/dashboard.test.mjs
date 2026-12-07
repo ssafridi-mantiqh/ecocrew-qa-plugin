@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { parseDashboardTotals, readDashboardTotals } from '../src/admin/dashboard.mjs'
+import { parseDashboardTotals, readDashboardTotals, judgeDashboardSections, dashboardAccessOf, HQ_ONLY_SECTIONS } from '../src/admin/dashboard.mjs'
 import { runChains } from '../src/chains/run.mjs'
 import { loadChains } from '../src/chains/load.mjs'
 import { VOCABULARY } from '../src/chains/vocabulary.mjs'
@@ -78,4 +78,27 @@ test('parseDashboardTotals still waits (throws) when the yearly card has neither
 test('a city with only the last-7-days figures and an empty year reads as year zero', () => {
   const t = 'Total B2C orders : 14 | Total orders value : ₹ 1,392.00 | Day | Monthly Order details | B2C | Refresh | Select warehouse | 2026 | Export | No data | B2B | Refresh'
   assert.deepEqual(parseDashboardTotals(t), { recentOrders: 14, recentValue: 1392, yearOrders: 0, yearValue: 0 })
+})
+
+const hqText = `Total app installs | 1,204 | Users | Orders | Area-wise analysis | ${text} | Monthly New Users | Festive offers | Cashback referral`
+
+test('judgeDashboardSections: a franchise dashboard (recorded sub-admin page) hides the HQ-only sections and shows the shared figures', () => {
+  assert.deepEqual(judgeDashboardSections({ access: 'franchise', text }), [])
+  assert.deepEqual(judgeDashboardSections({ access: 'franchise', text: hqText }), HQ_ONLY_SECTIONS.map((s) => `"${s}" is shown to a franchise dashboard (HQ only)`))
+})
+
+test('judgeDashboardSections: a full dashboard shows every HQ-only section', () => {
+  assert.deepEqual(judgeDashboardSections({ access: 'all', text: hqText }), [])
+  assert.deepEqual(judgeDashboardSections({ access: 'all', text }), HQ_ONLY_SECTIONS.map((s) => `"${s}" is missing from a full (dashboard_all) dashboard`))
+})
+
+test('judgeDashboardSections: both levels must show the shared B2C figures', () => {
+  assert.deepEqual(judgeDashboardSections({ access: 'franchise', text: 'Recent Performance | B2C' }), ['The shared B2C figures (Recent Performance) are not on the dashboard'])
+})
+
+test('dashboardAccessOf reads the role tree: All wins, then Franchise, a bare Dashboard is the legacy full access', () => {
+  assert.equal(dashboardAccessOf(['Dashboard', 'All', 'Franchise']), 'all')
+  assert.equal(dashboardAccessOf(['Franchise', 'Users']), 'franchise')
+  assert.equal(dashboardAccessOf(['Dashboard']), 'all')
+  assert.equal(dashboardAccessOf(['Users']), 'none')
 })
