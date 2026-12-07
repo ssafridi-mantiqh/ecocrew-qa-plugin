@@ -16,6 +16,7 @@ A Node 24 (ESM, no build step) command-line tool plus a skill that tests the Eco
 ## Where things live
 
 - `docs/SYSTEM.md` explains how the four surfaces, roles and modules connect (read it first). `data/flows.json` maps each flow step to its chains; `docs/FLOWS.md` is generated from it with `node src/flowsdoc.mjs`. Add a new chain to a flow step, or the test fails.
+- `docs/GOAL.md` is the target: every Web Admin sidebar module covered by a journey, and the steps for adding a check.
 
 - `chains/*.yaml`: one check per file (id, title, `connects` modules, `tags`, `needs`, `steps`, optional `cleanup`). Steps call verbs: `admin: <persona> do: <verb>` or `app: user|pickup do: <verb>`, then `expect: empty|equals|differs|same-items|subset-of|visible|not-visible`. The usual shape is a verb that returns a `problems` list and `expect: empty left: problems`.
 - `src/chains/vocabulary.mjs`: the verbs. `src/chains/load.mjs` validates a chain file against them. A new verb needs a row in `docs/CHAINS.md` (a test enforces it).
