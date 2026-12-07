@@ -143,6 +143,12 @@ Run: `ecocrew chains run --id <chain>`
 4. **Eco feeds** (feeds)
    - Rule: The cards equal the API totals; category post counts add up to all posts; each category holds as many posts as it says, all its own, each with text and an image.
    - Chains: `feeds-categories-and-posts`
+5. **Drives** (drives, groups)
+   - Rule: A drive has a name, starts on or before it ends and belongs to a group that is not deleted.
+   - Chains: `drives-well-formed`
+6. **Festive offers** (festive-offers)
+   - Rule: An offer's status follows its dates; an active offer pays a cashback above 0 and not above its order value, and active offers do not overlap at the same priority.
+   - Chains: `festive-offers-well-formed`
 
 ## Checks that apply to every module
 

@@ -89,7 +89,9 @@
         { "id": "users", "title": "Users and their details", "modules": ["users"], "rule": "The Users cards equal /user/kpi; the table shows the API page; a user's details page shows the same user and their pickups as /user/pickUp.", "chains": ["users-detail-matches-list"] },
         { "id": "businesses", "title": "Businesses by status", "modules": ["businesses"], "rule": "Active lists approved, Pending pending, Rejected failed businesses of the selected city; a business is in one tab only; its profile is the same business.", "chains": ["businesses-tabs-and-profile"] },
         { "id": "slots", "title": "Master time slots", "modules": ["slots", "groups"], "rule": "Each slot has a start before its end and shows those times (showFrom/showTo) to the apps; active labels and priorities are unique; date overrides name active slots.", "chains": ["slots-master-well-formed"] },
-        { "id": "feeds", "title": "Eco feeds", "modules": ["feeds"], "rule": "The cards equal the API totals; category post counts add up to all posts; each category holds as many posts as it says, all its own, each with text and an image.", "chains": ["feeds-categories-and-posts"] }
+        { "id": "feeds", "title": "Eco feeds", "modules": ["feeds"], "rule": "The cards equal the API totals; category post counts add up to all posts; each category holds as many posts as it says, all its own, each with text and an image.", "chains": ["feeds-categories-and-posts"] },
+        { "id": "drives", "title": "Drives", "modules": ["drives", "groups"], "rule": "A drive has a name, starts on or before it ends and belongs to a group that is not deleted.", "chains": ["drives-well-formed"] },
+        { "id": "festive-offers", "title": "Festive offers", "modules": ["festive-offers"], "rule": "An offer's status follows its dates; an active offer pays a cashback above 0 and not above its order value, and active offers do not overlap at the same priority.", "chains": ["festive-offers-well-formed"] }
       ]
     },
     {

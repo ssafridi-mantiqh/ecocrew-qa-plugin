@@ -1,0 +1,19 @@
+# Master directory > Drives, for every city the admin may see (/drives?city=..., all rows): each drive has a name, starts on or before it
+# ends, belongs to a group (area) that exists and is not deleted, and is not deleted itself. In the configured city, or the first city that
+# has drives, the table shows the API page (name, group) and the first drive's page (/master-directory/drives/<id>) shows its name. Selects
+# that city in the header. Read-only; NotApplicable when no city has a drive.
+id: drives-well-formed
+kind: journey
+title: Drives are well formed in every city and the Drives pages show them
+connects: [drives, groups]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-drives
+    args: { city: "{{city}}" }
+    save: problems
+  - expect: empty
+    left: problems
+    explain: A drive has bad dates, no name, a missing or deleted group, or is deleted, or the Drives table or page differs from the API

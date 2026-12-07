@@ -16,18 +16,31 @@ export function withParams(url, { replace, params = {} } = {}) {
 }
 
 /**
+ * The next GET response matching `test`, with its JSON body and authorization. A page that reloads right after a request loses that
+ * body ("No resource with given identifier"), so a lost body means: take the next matching response, until `timeout`.
+ */
+async function nextJson(page, test, timeout) {
+  const end = Date.now() + timeout
+  for (;;) {
+    const res = await page.waitForResponse((r) => r.request().method() === 'GET' && test(r.url()), { timeout: Math.max(1000, end - Date.now()) })
+    try { return [res, await res.json(), (await res.request().allHeaders()).authorization] } catch (err) {
+      if (!/No resource with given identifier|navigated away/.test(err.message) || Date.now() > end) throw err
+    }
+  }
+}
+
+/**
  * Runs `action` and waits for the page's GET responses matching each `parts` test ({name: (url) => boolean}).
  * Returns {name: {url, body, refetch({replace, params})}}.
  */
 export async function capturePageApi(s, parts, action, { timeout = 60000 } = {}) {
-  const waits = Object.entries(parts).map(([name, test]) => s.page.waitForResponse((r) => r.request().method() === 'GET' && test(r.url()), { timeout }).then((res) => [name, res]))
+  const waits = Object.entries(parts).map(([name, test]) => nextJson(s.page, test, timeout).then((got) => [name, ...got]))
   await action()
   const out = {}
-  for (const [name, res] of await Promise.all(waits)) {
-    const authorization = (await res.request().allHeaders()).authorization
+  for (const [name, res, body, authorization] of await Promise.all(waits)) {
     out[name] = {
       url: res.url(),
-      body: await res.json(),
+      body,
       async refetch(change) {
         const r = await s.context.request.get(withParams(res.url(), change), { headers: authorization ? { authorization } : {} })
         if (!r.ok()) throw new Error(`${new URL(withParams(res.url(), change)).pathname} answered ${r.status()}`)
