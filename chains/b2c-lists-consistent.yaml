@@ -1,0 +1,20 @@
+# Pickup orders (B2C) > Ongoing / Completed / Cancelled for the configured city, read from the /order API the lists load. The lists ask
+# for one slot at a time (slotId, Morning first), so every slot is read in full (limit 1000 per page). Same rules as the B2B lists:
+# Completed holds only un_loaded, Cancelled only cancelled, Ongoing neither; no order in two lists or twice in one; each slot's count and
+# badge equal its rows. Each list's first page must be the table the page shows (user, mobile), and the first Ongoing order's OCC page
+# (/pickup-schedule/occ-info-details/<order>/<slot>) shows its customer and slot. Read-only; NotApplicable with no orders.
+id: b2c-lists-consistent
+kind: journey
+title: B2C pickup lists agree with each other, their slot badges, their API and the OCC page
+connects: [orders]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-b2c-orders
+    args: { city: "{{city}}" }
+    save: problems
+  - expect: empty
+    left: problems
+    explain: A B2C list holds a wrong status, repeats or shares an order, a count or badge differs from its rows, a table differs from its API page, or the OCC page misses the customer or slot

@@ -25,6 +25,7 @@ import { checkUsers } from '../admin/users.mjs'
 import { checkBusinesses } from '../admin/businesses.mjs'
 import { checkSlots } from '../admin/slots.mjs'
 import { checkFeeds } from '../admin/feeds.mjs'
+import { checkB2cOrders } from '../admin/b2c-orders.mjs'
 import { readDashboardTotals, checkDashboardSections, dashboardAccessOf } from '../admin/dashboard.mjs'
 import { readPaymentModes, readNgos, readPaymentModeRows, pickModeToToggle, setPaymentMode } from '../admin/payments.mjs'
 import { parsePayoutOptions } from './payout.mjs'
@@ -65,6 +66,8 @@ export const VOCABULARY = {
   },
   /** The sidebar entries the sub-admin's role should produce (args.role, else the configured sub-admin role), read from Admin users > Roles. */
   'read-role': hq(async (ctx, args, { session }) => expectedSidebar(await readRoleModules(session, args.role ?? ctx.config.personas.subAdmin?.role))),
+  /** B2C pickup lists (every slot and order of the city) against /order, the first page against the table, one Ongoing order's OCC page. Read-only. */
+  'check-b2c-orders': async (ctx, args, { session }) => checkB2cOrders(session, { city: args.city }),
   /** Feeds: cards = API totals, category counts add up, table = API, each category's posts API holds its count of posts. Read-only. */
   'check-feeds': async (ctx, args, { session }) => checkFeeds(session),
   /** Master time slots (/time-slot): valid times, display times, unique; the Slots page lists them; Manage By Date overrides name active slots. Read-only. */

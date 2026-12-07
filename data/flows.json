@@ -31,7 +31,7 @@
         { "id": "place", "title": "Customer books a pickup", "modules": ["user-app", "groups"], "rule": "Needs a served pincode and an open slot; one open order blocks the next on purpose.", "chains": [], "covered_by": "run b2c" },
         { "id": "assign", "title": "Admin assigns an executive", "modules": ["orders", "executives"], "rule": "The order's group and city come from its address pincode.", "chains": [], "covered_by": "run b2c" },
         { "id": "collect", "title": "Executive collects, weighs and closes", "modules": ["pickup-app", "rate-card"], "rule": "Payout mode follows the customer's last mode (Cash, UPI, Donation); the charges sheet shows only when B2C pickup charge is Active.", "chains": [], "covered_by": "run b2c" },
-        { "id": "settle", "title": "Admin shows the closed order with the right amounts", "modules": ["orders", "dashboard"], "rule": "Admin received amount, material value and the User App total must agree.", "chains": ["dashboard-scoped-by-city"], "covered_by": "run b2c" }
+        { "id": "settle", "title": "Admin shows the closed order with the right amounts", "modules": ["orders", "dashboard"], "rule": "Admin received amount, material value and the User App total must agree.", "chains": ["dashboard-scoped-by-city", "b2c-lists-consistent"], "covered_by": "run b2c" }
       ]
     },
     {
