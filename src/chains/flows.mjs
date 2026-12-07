@@ -13,6 +13,7 @@ export const WEB_FLOWS = Object.freeze({
   warehouses: { module: 'warehouses', about: 'Warehouses, stock, inward and outward' },
   settlements: { module: 'settlements', about: 'Expenses, NGO payments, referrals' },
   roles: { module: 'roles', about: 'Roles, sidebars and permissions' },
+  businesses: { module: 'businesses', about: 'Businesses: Active, Pending, Rejected and the profile' },
   users: { module: 'users', about: 'Users: cards, list and user details (pickups)' },
   'admin-users': { module: 'admin-users', about: 'Admin users: admins, their roles and Block state' },
   'rate-card': { module: 'rate-card', about: 'Rate card prices and categories' },

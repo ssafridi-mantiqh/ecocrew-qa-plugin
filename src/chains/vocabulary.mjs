@@ -22,6 +22,7 @@ import { fillManagerForm } from '../admin/bootstrap.mjs'
 import { submitEmptyExecutiveForm, fillExecutiveForm, makeExecutiveData, writeTinyPng, findExecutive, blockExecutive, judgeExecutiveRow } from '../admin/executive.mjs'
 import { captureScopedUrls, probeCrossCity } from './isolation.mjs'
 import { checkUsers } from '../admin/users.mjs'
+import { checkBusinesses } from '../admin/businesses.mjs'
 import { readDashboardTotals, checkDashboardSections, dashboardAccessOf } from '../admin/dashboard.mjs'
 import { readPaymentModes, readNgos, readPaymentModeRows, pickModeToToggle, setPaymentMode } from '../admin/payments.mjs'
 import { parsePayoutOptions } from './payout.mjs'
@@ -62,6 +63,8 @@ export const VOCABULARY = {
   },
   /** The sidebar entries the sub-admin's role should produce (args.role, else the configured sub-admin role), read from Admin users > Roles. */
   'read-role': hq(async (ctx, args, { session }) => expectedSidebar(await readRoleModules(session, args.role ?? ctx.config.personas.subAdmin?.role))),
+  /** Businesses Active/Pending/Rejected (all rows of the city, API and table) and the first active business's profile. Read-only. */
+  'check-businesses': async (ctx, args, { session }) => checkBusinesses(session, { city: args.city }),
   /** Users list (cards, first page) and the first two users' details pages against the API the pages load. Read-only. */
   'check-users': async (ctx, args, { session }) => checkUsers(session, { details: args.details ?? 2 }),
   /** Admin users > Admins against Roles and against its own table: no admin holds a deleted role, emails present and unique, table = API page. Read-only. */

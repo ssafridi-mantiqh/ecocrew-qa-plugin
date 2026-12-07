@@ -1,0 +1,19 @@
+# Businesses > Active / Pending / Rejected for the configured city, read from the API each tab loads (all rows, one large page): Active
+# holds only approved, Pending only pending, Rejected only failed businesses (web-admin cmpB2B: Block = failed, Unblock = approved), no
+# business is in two tabs or deleted, and each tab's table shows its API page. The first active business's profile (/business/user/:id)
+# is the same business with the same status and owner mobile. Read-only; NotApplicable when the city has no businesses.
+id: businesses-tabs-and-profile
+kind: journey
+title: Business tabs hold only their status and a profile matches its list row
+connects: [businesses]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-businesses
+    args: { city: "{{city}}" }
+    save: problems
+  - expect: empty
+    left: problems
+    explain: A business is in the wrong tab, in two tabs or deleted, a table differs from its API page, or a profile differs from its list row

@@ -133,6 +133,9 @@ Run: `ecocrew chains run --id <chain>`
 1. **Users and their details** (users)
    - Rule: The Users cards equal /user/kpi; the table shows the API page; a user's details page shows the same user and their pickups as /user/pickUp.
    - Chains: `users-detail-matches-list`
+2. **Businesses by status** (businesses)
+   - Rule: Active lists approved, Pending pending, Rejected failed businesses of the selected city; a business is in one tab only; its profile is the same business.
+   - Chains: `businesses-tabs-and-profile`
 
 ## Checks that apply to every module
 
