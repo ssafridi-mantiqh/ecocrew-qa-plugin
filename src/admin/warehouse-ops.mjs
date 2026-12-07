@@ -9,6 +9,7 @@
 import { pollUntil, withReauth } from '../wait.mjs'
 import { warehouseFromLink } from './checks.mjs'
 import { NotApplicable } from '../not-applicable.mjs'
+import { capturePageApi, captureLastApi, judgeRowsAgainstApi } from './pageapi.mjs'
 
 // ---------- pure parsers ----------
 
@@ -277,6 +278,23 @@ export function judgeClient(row, detail, ledger, { complete = true } = {}) {
 // ---------- Playwright readers ----------
 
 /** The first visible top-level table of the page's main area as {headers, rows:[{cells, href, expandable}]}. Runs in the browser. */
+// ---------- screen against the API the page loaded ----------
+
+// list dates are IST wall-clock minutes ("06-11-2026, 11:39 AM"); the API gives UTC ISO times
+const istMinute = (iso) => { const t = Date.parse(iso); return Number.isFinite(t) ? Math.floor((t + 19800000) / 60000) * 60000 : NaN }
+const listDate = (text) => parseListDate(text) ?? NaN
+const vehicleStatus = (v) => VEHICLE_STATUS[String(v ?? '').trim().toLowerCase()] ?? String(v ?? '')
+
+export const API_FIELDS = {
+  stock: { name: [(c) => c.name, (a) => a.category_name], 'in-house': [(c) => c.inHouse, (a) => a.inhouse], inward: [(c) => c.inward, (a) => a.inward], outward: [(c) => c.outward, (a) => a.outward], total: [(c) => c.total, (a) => a.total_amount] },
+  inward: { date: [(r) => listDate(r.date), (a) => istMinute(a.date)], type: [(r) => r.type, (a) => a.type], amount: [(r) => r.amount, (a) => a.amount], 'order count': [(r) => r.orders, (a) => a.order_count], kg: [(r) => r.qty.kg, (a) => a.kg_quantity], piece: [(r) => r.qty.piece, (a) => a.piece_quantity] },
+  outward: { date: [(r) => listDate(r.date), (a) => istMinute(a.outwarddate)], vendor: [(r) => r.vendor, (a) => a.oc_name], type: [(r) => r.type, (a) => a.outwardtype], amount: [(r) => r.amount, (a) => a.amount], 'products count': [(r) => r.products, (a) => a.product_count], pending: [(r) => (r.pending.kind === 'amount' ? r.pending.value : 0), (a) => a.pending_amount] },
+  dismantled: { name: [(r) => r.name, (a) => a.name], date: [(r) => listDate(r.date), (a) => istMinute(a.created_on)], quantity: [(r) => r.qty, (a) => a.quantity], unit: [(r) => r.unit, (a) => a.unit] },
+  vehicle: { 'reg. number': [(v) => v.reg, (a) => a.registrationNumber], ownership: [(v) => v.ownership, (a) => a.ownership], status: [(v) => vehicleStatus(v.status), (a) => vehicleStatus(a.status)], warehouse: [(v) => v.warehouse, (a) => a.warehouse?.area_name] },
+  overview: { name: [(c) => c.name, (a) => a.area_name], total: [(c) => c.total, (a) => a.vehicleCount], operational: [(c) => c.operational, (a) => a.operationalVehicle], maintenance: [(c) => c.maintenance, (a) => a.maintenanceVehicleCount], retired: [(c) => c.retired, (a) => a.retiredVehicleCount] },
+  client: { name: [(r) => r.name, (a) => a.name], mobile: [(r) => r.mobile, (a) => a.mobile], type: [(r) => r.type, (a) => a.type], balance: [(r) => r.balance, (a) => a.balance], company: [(r) => r.company, (a) => a.companyName] }
+}
+
 function READ_TABLE() {
   const tables = [...document.querySelectorAll('main table')].filter((t) => t.offsetParent !== null && !t.closest('.ant-table-expanded-row') && t.querySelector('thead th'))
   const t = tables[0]
@@ -406,12 +424,19 @@ async function openTab(s, wh, city, tab, sub = null) {
   if (sub) await clickText(s.page, sub)
 }
 
+/** Opens the warehouse, clicks `tabs` in turn and returns the body of the list request matching `test` that those clicks load. */
+async function openTabApi(s, wh, city, tabs, test) {
+  await openWarehouse(s, wh, city)
+  const { api } = await capturePageApi(s, { api: test }, async () => { for (const t of tabs) await clickText(s.page, t) }, { timeout: 30000 })
+  return api.body
+}
+
 const where = (wh, city) => `[${wh.name}, ${city}]`
 const noData = (what) => new NotApplicable(`no warehouse in any city of the selector has ${what}, so there is nothing to check`)
 
 /** Reads the Stock Summary with every category expanded: {total, categories:[{name, inHouse, inward, outward, total, products}]}; null when it has no rows. */
 async function readStockWithProducts(s, wh, city) {
-  await openWarehouse(s, wh, city)
+  const { api } = await capturePageApi(s, { api: (u) => u.includes(`/get-categories-qty/warehouse/${wh.id}`) }, () => openWarehouse(s, wh, city), { timeout: 45000 })
   const total = parseNum(/Total stock summary\s*₹\s*([\d,.]+)/i.exec(await mainText(s.page))?.[1])
   const t = await readTable(s.page)
   if (!t?.rows.length) return null
@@ -435,7 +460,7 @@ async function readStockWithProducts(s, wh, city) {
     inHouse: parseNum(c.cells[2]), inward: parseNum(c.cells[3]), outward: parseNum(c.cells[4]), total: parseNum(c.cells[5]),
     products: c.products.map((p) => ({ name: p[1], inHouse: parseNum(p[2]), price: parseNum(p[5]), total: parseNum(p[6]) }))
   }))
-  return { total, categories }
+  return { total, categories, api: api.body }
 }
 
 /** Stock Summary of the first warehouse with stock: totals, in-house = inward - outward, and each category's products add up. */
@@ -443,7 +468,9 @@ export async function checkWarehouseStock(s, { city }) {
   const hit = await inSomeWarehouse(s, city, (wh, c) => readStockWithProducts(s, wh, c))
   if (!hit) throw noData('stock rows')
   const { wh, value } = hit.value
-  return judgeStockSummary(value).map((p) => `${where(wh, hit.city)} ${p}`)
+  const problems = [...judgeStockSummary(value), ...judgeRowsAgainstApi(value.categories, value.api?.result ?? [], API_FIELDS.stock, 'Stock summary')]
+  if (!near(value.total, Number(value.api?.totalStock), 0.01)) problems.push(`Stock summary: the header total is ${value.total}, the API gives ${value.api?.totalStock}`)
+  return problems.map((p) => `${where(wh, hit.city)} ${p}`)
 }
 
 const inwardRow = (o) => ({ date: o['Date & time'], type: o.Type, amount: parseNum(o.Amount), orders: parseNum(o['Order count']), qty: parseQuantities(o.Quantity) })
@@ -493,15 +520,15 @@ async function pickFilter(page, option) {
 /** Inward tab: rows well formed, the Type filter narrows, and up to three rows agree with their details pages. */
 export async function checkWarehouseInward(s, { city, sample = 3 }) {
   const hit = await inSomeWarehouse(s, city, async (wh, c) => {
-    await openTab(s, wh, c, 'Inward')
+    const api = await openTabApi(s, wh, c, ['Inward'], (u) => u.includes(`/inward/${wh.id}?`))
     const t = await readTable(s.page)
-    return t?.rows.length ? t : null
+    return t?.rows.length ? { t, api } : null
   })
   if (!hit) throw noData('inward rows')
-  const { wh, value: t } = hit.value
+  const { wh, value: { t, api } } = hit.value
   const tag = where(wh, hit.city)
   const rows = asObjects(t).map(inwardRow)
-  const problems = judgeInwardList(rows)
+  const problems = [...judgeInwardList(rows), ...judgeRowsAgainstApi(rows, api?.inward ?? [], API_FIELDS.inward, 'Inward')]
   for (const type of [...new Set(rows.map((r) => r.type))].filter((x) => ['User', 'Manager'].includes(x))) {
     await openTab(s, wh, hit.city, 'Inward')
     await pickFilter(s.page, type)
@@ -527,9 +554,9 @@ export async function checkWarehouseOutward(s, { city, sample = 2 }) {
   const hit = await inSomeWarehouse(s, city, async (wh, c) => {
     const found = {}
     for (const sub of ['Individual', 'Bulked']) {
-      await openTab(s, wh, c, 'Outward', sub)
+      const api = await openTabApi(s, wh, c, ['Outward', sub], (u) => u.includes(`/outward-list/warehouse_id/${wh.id}`) && u.includes(`filter=${sub.toLowerCase()}`))
       const t = await readTable(s.page)
-      if (t?.rows.length) found[sub] = t
+      if (t?.rows.length) found[sub] = { t, api }
     }
     return Object.keys(found).length ? found : null
   })
@@ -537,8 +564,9 @@ export async function checkWarehouseOutward(s, { city, sample = 2 }) {
   const { wh, value: found } = hit.value
   const tag = where(wh, hit.city)
   const problems = []
-  for (const [sub, t] of Object.entries(found)) {
+  for (const [sub, { t, api }] of Object.entries(found)) {
     const rows = asObjects(t).map(outwardRow)
+    problems.push(...judgeRowsAgainstApi(rows, api?.data ?? [], API_FIELDS.outward, `Outward ${sub}`))
     const term = (rows[0].vendor.match(/[A-Za-z]{3,}/) ?? [])[0]
     if (term) {
       await openTab(s, wh, hit.city, 'Outward', sub)
@@ -564,13 +592,14 @@ const dismantledRow = (o) => ({ name: o.Name, date: o['Date & time'], qty: parse
 /** Dismantled tab: rows well formed, and the products popup of up to three rows lists what was dismantled into. */
 export async function checkWarehouseDismantled(s, { city, sample = 3 }) {
   const hit = await inSomeWarehouse(s, city, async (wh, c) => {
-    await openTab(s, wh, c, 'Dismantled')
+    const api = await openTabApi(s, wh, c, ['Dismantled'], (u) => u.includes(`/dismantle/${wh.id}?`))
     const t = await readTable(s.page)
-    return t?.rows.length ? t : null
+    return t?.rows.length ? { t, api } : null
   })
   if (!hit) throw noData('dismantled rows')
-  const { wh, value: t } = hit.value
+  const { wh, value: { t, api } } = hit.value
   const rows = asObjects(t).map(dismantledRow)
+  const listed = judgeRowsAgainstApi(rows, api?.data ?? [], API_FIELDS.dismantled, 'Dismantled')
   const popups = {}
   for (const row of rows.slice(0, sample)) {
     await openTab(s, wh, hit.city, 'Dismantled')
@@ -582,7 +611,7 @@ export async function checkWarehouseDismantled(s, { city, sample = 3 }) {
     popups[`${row.name} ${row.date}`] = cells.map((c) => ({ name: c[1], qty: parseNum(c[2]), unit: String(c[3]).toLowerCase() }))
     await s.page.keyboard.press('Escape')
   }
-  return judgeDismantled(rows, popups).map((p) => `${where(wh, hit.city)} ${p}`)
+  return [...listed, ...judgeDismantled(rows, popups)].map((p) => `${where(wh, hit.city)} ${p}`)
 }
 
 const vehicleRow = (o) => ({ reg: o['Reg. Number'], ownership: o.Ownership, vendor: o['Vendor Name'], status: o.Status, warehouse: o.Warehouse, executive: o['Assigned Executive'] })
@@ -598,16 +627,17 @@ async function openFleetTab(s, city, tab) {
 /** Fleet: overview counts against the Vehicle list, the Status filter, and up to four vehicles (varied status/ownership) against their detail pages. */
 export async function checkFleet(s, { city, sample = 4 }) {
   const hit = await inSomeCity(s, city, async (c) => {
-    await openFleetTab(s, c, 'Vehicle')
+    const api = await captureLastApi(s, (u) => /\/vehicle\?/.test(u), () => openFleetTab(s, c, 'Vehicle'))
     const all = await readAllPages(s.page)
-    return all.rows.length ? all : null
+    return all.rows.length ? { all, api } : null
   })
   if (!hit) throw noData('vehicles')
   const tag = `[${hit.city}]`
-  const vehicles = asObjects(hit.value).map(vehicleRow)
-  await openFleetTab(s, hit.city, 'Overview')
+  const vehicles = asObjects(hit.value.all).map(vehicleRow)
+  const apiVehicles = (await hit.value.api?.refetch({ params: { page: 1, limit: 1000 } }))?.data ?? []
+  const chart = await captureLastApi(s, (u) => u.includes('/vehicle-overview/chart'), () => openFleetTab(s, hit.city, 'Overview'))
   const overview = parseFleetOverview(await mainText(s.page))
-  const problems = judgeFleet(overview, vehicles)
+  const problems = [...judgeFleet(overview, vehicles), ...judgeRowsAgainstApi(vehicles, apiVehicles, API_FIELDS.vehicle, 'Vehicle list'), ...judgeRowsAgainstApi(overview, chart?.body ?? [], API_FIELDS.overview, 'Fleet overview')]
   // the Status filter narrows the list to what the overview counts
   for (const key of ['operational', 'maintenance', 'retired']) {
     const expected = overview.reduce((a, c) => a + (c[key] || 0), 0)
@@ -646,14 +676,18 @@ export async function checkOutwardClients(s, { city, sample = 3 }) {
     return readTable(s.page)
   }
   const hit = await inSomeCity(s, city, async (c) => {
-    const t = await open(c)
-    return t?.rows.length ? t : null
+    const api = await captureLastApi(s, (u) => u.includes('/outward-client?'), async () => {
+      await withReauth(s, () => s.goto('/master-directory/outward-client'))
+      await s.ensureCity(c)
+    })
+    const t = await readTable(s.page)
+    return t?.rows.length ? { t, api: api?.body } : null
   })
   if (!hit) throw noData('outward clients')
-  const rows = asObjects(hit.value).map(clientRow)
+  const rows = asObjects(hit.value.t).map(clientRow)
   const seen = new Set()
   const picks = rows.filter((r) => (seen.has(r.type) ? false : (seen.add(r.type), true))).concat(rows).filter((r, i, all) => all.indexOf(r) === i).slice(0, sample)
-  const problems = []
+  const problems = judgeRowsAgainstApi(rows, hit.value.api?.result ?? [], API_FIELDS.client, 'Outward clients')
   for (const row of picks) {
     await open(hit.city)
     const tr = s.page.locator('main tbody tr.ant-table-row:visible').filter({ hasText: row.mobile }).first()
