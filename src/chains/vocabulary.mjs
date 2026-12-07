@@ -38,7 +38,8 @@ import { checkServedPincodes } from '../admin/serviceability.mjs'
 import { parseWarehouseAppStock, compareAppStockToAdmin } from './warehouseapp.mjs'
 import { checkB2bListsConsistent, checkB2bDetailMatchesList, checkB2bSearchByMobile } from '../admin/b2b.mjs'
 import { checkEcoMasterLists, checkEcoMasterFilters, checkEcoMasterDetails } from '../admin/ecostore-master.mjs'
-import { checkEcoStoreTabs, checkEcoStoreDetails, checkEcoCancelReasons } from '../admin/ecostore.mjs'
+import { checkEcoStoreTabs, checkEcoStoreDetails, checkEcoCancelReasons, checkPickupCancelReasons } from '../admin/ecostore.mjs'
+import { checkConfiguration } from '../admin/configuration.mjs'
 import { cancelCustomerOrders } from '../admin/ordercancel.mjs'
 import { checkCustomerIssuesHandoff } from '../admin/issues.mjs'
 import { checkPickupExpenses, checkAdminExpenses, checkNgoPayments, checkReferrals, checkWarehouseExpenses } from '../admin/settlements.mjs'
@@ -246,6 +247,10 @@ export const VOCABULARY = {
   'check-ecostore-details': async (ctx, args, { session }) => checkEcoStoreDetails(session, { perTab: args?.perTab ?? 2 }),
   /** Cancel eco store reasons (Admin and User): not empty, no blank, deleted or duplicate reason, table matches the API. Read-only. */
   'check-ecostore-cancel-reasons': async (ctx, args, { session }) => checkEcoCancelReasons(session),
+  /** Master directory > Cancel Pickup orders: Admin and User reasons present, unique, active, and the table = API. Read-only. */
+  'check-pickup-cancel-reasons': async (ctx, args, { session }) => checkPickupCancelReasons(session),
+  /** Master directory > Configuration for the city: charge slabs, app versions, percentages and numbers well formed; table = API page. Read-only. */
+  'check-configuration': async (ctx, args, { session }) => checkConfiguration(session, { city: args.city }),
   /** Eco store master data (Categories, Brands, All products): KPI and counts add up, names present and unique, prices valid numbers, tables match the API. Read-only. */
   'check-ecostore-master': async (ctx, args, { session }) => checkEcoMasterLists(session),
   /** Eco store master data: search and Active/Inactive filters narrow the lists consistently, on the API and on screen. Read-only. */

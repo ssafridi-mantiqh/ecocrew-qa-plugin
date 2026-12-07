@@ -2,9 +2,9 @@
 
 Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocrew chains list` shows the same live.
 
-Each chain has a `kind`. **65 are journeys** (follow one change across screens, apps or modules; run by `ecocrew test <module>`). **13 are audits** (crawl pages; run by `ecocrew audit`): `generic-a11y-basics`, `generic-api-failure-handled`, `generic-dashboard-exports`, `generic-field-validation`, `generic-list-filters`, `generic-navigation`, `generic-refresh-safe`, `generic-search-probes`, `generic-session-expiry`, `list-pages-basics`, `list-pages-basics-subadmin`, `module-pages-smoke`, `rbac-every-module-route`.
+Each chain has a `kind`. **67 are journeys** (follow one change across screens, apps or modules; run by `ecocrew test <module>`). **13 are audits** (crawl pages; run by `ecocrew audit`): `generic-a11y-basics`, `generic-api-failure-handled`, `generic-dashboard-exports`, `generic-field-validation`, `generic-list-filters`, `generic-navigation`, `generic-refresh-safe`, `generic-search-probes`, `generic-session-expiry`, `list-pages-basics`, `list-pages-basics-subadmin`, `module-pages-smoke`, `rbac-every-module-route`.
 
-**Totals: 78 chains.** 62 are read-only and need no phone (`chains run-all`); 4 are read-only and use the phone (`--with-phone`); 12 change data (`--with-changes`), of which 5 also use the phone. 9 chains use the phone in all.
+**Totals: 80 chains.** 64 are read-only and need no phone (`chains run-all`); 4 are read-only and use the phone (`--with-phone`); 12 change data (`--with-changes`), of which 5 also use the phone. 9 chains use the phone in all.
 
 | Chain | What it checks | Modules | Needs |
 |---|---|---|---|
@@ -16,6 +16,7 @@ Each chain has a `kind`. **65 are journeys** (follow one change across screens, 
 | `city-list-matches-selector` | The City list and the header city selector offer the same cities, none blank or repeated | cities, dashboard | read-only, as superAdmin; verbs `read-city-list`, `read-city-selector`, `check-city-list` |
 | `city-dialog-requires-fields` | The Add City dialog asks for its required fields | cities | read-only, as superAdmin |
 | `configuration-dialog-requires-fields` | The Add configuration dialog asks for its required fields | configuration | read-only, as superAdmin |
+| `configuration-entries-well-formed` | Configuration for the city: pickup charge slabs start at 0 and run on without gaps, active app versions are x.y.z, the payout percentage is 0-100, tips, cashback and points are numbers, names unique, and the table shows the API page | configuration | read-only, as superAdmin; verb `check-configuration` |
 | `customer-issues-handoff` | The Customer issues sidebar link opens the Customer Support app signed in (the five CS sub-lists are not covered: they need a CS login) | customer-issues, roles | read-only, as superAdmin, KNOWN ISSUE |
 | `dashboard-scoped-by-city` | Dashboard B2C totals differ between two cities | dashboard, cities, orders | read-only, as superAdmin |
 | `dashboard-hq-sections` | The full dashboard shows the HQ-only sections (Area-wise analysis tab, Monthly New Users, Cashback referral) and the shared figures | dashboard | read-only, as superAdmin; verb `check-dashboard-sections` |
@@ -33,6 +34,7 @@ Each chain has a `kind`. **65 are journeys** (follow one change across screens, 
 | `ecostore-orders-tabs-consistent` | Eco store orders tabs hold only their own status, match the API's rows and total, share no order, and the pager covers the total; skipped when every tab is empty | ecostore | read-only, as superAdmin |
 | `ecostore-order-details-match-list` | The first two orders of each Eco store tab open a details page matching the list row (customer, mobile, product, quantity, executive, status, progress bar, cancellation reason) | ecostore | read-only, as superAdmin |
 | `ecostore-cancel-reasons-valid` | Cancel eco store Admin and User reasons exist, have no blank, deleted or duplicate entry, and the table matches the API | ecostore, cancel-reasons | read-only, as superAdmin |
+| `pickup-cancel-reasons-valid` | Cancel Pickup orders Admin and User reasons exist, have no blank, deleted or duplicate entry, one is active, and the table matches the API | cancel-reasons, orders | read-only, as superAdmin; verb `check-pickup-cancel-reasons` |
 | `ecostore-master-data-well-formed` | Master directory > Eco store: KPI, category and brand counts add up to the products, names present and unique, prices valid (discounted not above price), categories and brands exist, no two active twins, tables match the API; KNOWN: four real product defects | ecostore | read-only, as superAdmin, KNOWN ISSUE |
 | `ecostore-master-filters-and-details` | Eco store search and the Active/Inactive filter narrow the lists (API and screen); a product's edit form (never saved) and a brand's page match the list row and API | ecostore | read-only, as superAdmin |
 | `numeric-fields-reject-invalid` | Numeric fields (coordinates, radius, limits, expense amounts, rate card prices, Eco store product prices) refuse negative, letters, blank, whitespace, huge and out-of-range values; Save never pressed, writes aborted | cities, groups, settlements, rate-card, dashboard, orders | read-only, as superAdmin |

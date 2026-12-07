@@ -1,0 +1,17 @@
+# Master directory > Cancel Pickup orders (/master-directory/cancellation-reason/c-pickeup): the Admin and User reason lists from
+# /cancellation-reason/all are not empty, have no blank, deleted or duplicate reason (case and spacing ignored), at least one active
+# reason each, and each tab's table shows what the API holds. Same rules as Cancel eco store. Read-only.
+id: pickup-cancel-reasons-valid
+kind: journey
+title: Cancel Pickup orders reasons are present, unique and shown
+connects: [cancel-reasons, orders]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-pickup-cancel-reasons
+    save: problems
+  - expect: empty
+    left: problems
+    explain: The Cancel Pickup orders reason list is empty, has a blank, deleted or duplicate reason, has no active reason, or the table differs from the API

@@ -32,7 +32,7 @@ Run: `ecocrew chains run --id <chain>`
    - Chains: `serviceability-served-pincodes`, `serviceability-user-app-matches-map`
 8. **Payment modes, NGOs, configuration** (payment-modes, ngos, configuration, user-app)
    - Rule: Payment modes and NGOs set here are the choices the apps show; Configuration switches such as the B2C pickup charge change app screens.
-   - Chains: `payment-modes-to-user-app`, `payment-mode-off-reaches-user-app`, `ngo-form-requires-fields`, `configuration-dialog-requires-fields`, `ngo-directory-matches-payments`
+   - Chains: `payment-modes-to-user-app`, `payment-mode-off-reaches-user-app`, `ngo-form-requires-fields`, `configuration-dialog-requires-fields`, `configuration-entries-well-formed`, `ngo-directory-matches-payments`
 
 ## B2C order lifecycle (Flowchart B, customer side)
 
@@ -43,8 +43,9 @@ Run: `ecocrew order b2c`
 1. **Customer books a pickup** (user-app, groups)
    - Rule: Needs a served pincode and an open slot; one open order blocks the next on purpose.
    - Covered by: `ecocrew run b2c`
-2. **Admin assigns an executive** (orders, executives)
+2. **Admin assigns an executive** (orders, executives, cancel-reasons)
    - Rule: The order's group and city come from its address pincode.
+   - Chains: `pickup-cancel-reasons-valid`
    - Covered by: `ecocrew run b2c`
 3. **Executive collects, weighs and closes** (pickup-app, rate-card)
    - Rule: Payout mode follows the customer's last mode (Cash, UPI, Donation); the charges sheet shows only when B2C pickup charge is Active.

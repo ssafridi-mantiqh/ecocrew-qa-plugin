@@ -1,0 +1,20 @@
+# Master directory > Configuration for the configured city, every entry from /eco-points/configuration/all. These values drive the apps:
+# the B2C/B2B pickup charge slabs (what the Pickup App charges) start at 0, follow on without gaps (next from = previous to + 1), and only
+# the last is open-ended (to 0), charges 0 or more; active app_version entries (the forced update gate) are x.y.z; the payout charge is a
+# percentage; tip, cashback and referral amounts and point values are numbers, 0 or more; names are unique. The table shows the API page.
+# Read-only.
+id: configuration-entries-well-formed
+kind: journey
+title: Configuration values the apps read are well formed and the table shows them
+connects: [configuration]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-configuration
+    args: { city: "{{city}}" }
+    save: problems
+  - expect: empty
+    left: problems
+    explain: A charge slab has a gap or overlap, an app version is not x.y.z, a percentage or amount is out of range, a name repeats, or the table differs from the API

@@ -160,9 +160,12 @@ export async function checkEcoStoreDetails(session, { perTab = 2 } = {}) {
   return [...new Set(problems)]
 }
 
-/** Reads Master directory > Cancel eco store (Admin and User reasons) from the API and the table, and returns the problems. */
-export async function checkEcoCancelReasons(session) {
-  const first = await session.waitForResponse('/store-cancellation-reason/all', () => session.goto('/master-directory/cancellation-reason/c-eco-store'))
+/**
+ * Reads a Master directory > Cancellation reason page (Admin and User reasons) from the API and the table, and returns the problems.
+ * Cancel eco store uses /store-cancellation-reason/all, Cancel Pickup orders /cancellation-reason/all: same shape, same rules.
+ */
+export async function checkCancelReasons(session, { path, api }) {
+  const first = await session.waitForResponse(api, () => session.goto(path))
   const authorization = (await first.request().allHeaders()).authorization
   const problems = []
   for (const role of ['admin', 'user']) {
@@ -173,9 +176,22 @@ export async function checkEcoCancelReasons(session) {
     const list = (await res.json()).result
     problems.push(...judgeCancelReasons(list, role))
     await session.page.getByRole('tab', { name: role === 'admin' ? 'Admin reasons' : 'User reasons' }).click()
-    await session.page.waitForTimeout(1500)
-    const ui = await session.page.evaluate(() => [...document.querySelectorAll('main .ant-tabs-tabpane-active tbody tr:not(.ant-table-measure-row):not(.ant-table-placeholder)')].map((r) => r.querySelectorAll('td')[1]?.innerText ?? '').filter(Boolean))
+    // the tab loads its rows after the click: wait until it shows as many as the API holds (up to 15 s) instead of a fixed pause,
+    // which read an empty User tab now and then (OBSERVED 2026-12-07)
+    const want = (list ?? []).filter((r) => !r.is_deleted).length
+    let ui = []
+    for (let waited = 0; waited <= 15000; waited += 500) {
+      ui = await session.page.evaluate(() => [...document.querySelectorAll('main .ant-tabs-tabpane-active tbody tr:not(.ant-table-measure-row):not(.ant-table-placeholder)')].map((r) => r.querySelectorAll('td')[1]?.innerText ?? '').filter(Boolean))
+      if (ui.length >= want) break
+      await session.page.waitForTimeout(500)
+    }
     problems.push(...judgeCancelTable(list, ui, role))
   }
   return problems
 }
+
+/** Master directory > Cancel eco store. */
+export const checkEcoCancelReasons = (session) => checkCancelReasons(session, { path: '/master-directory/cancellation-reason/c-eco-store', api: '/store-cancellation-reason/all' })
+
+/** Master directory > Cancel Pickup orders (the route is spelled c-pickeup in web-admin). */
+export const checkPickupCancelReasons = (session) => checkCancelReasons(session, { path: '/master-directory/cancellation-reason/c-pickeup', api: '/cancellation-reason/all' })
