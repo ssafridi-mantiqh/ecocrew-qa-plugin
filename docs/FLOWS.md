@@ -136,6 +136,9 @@ Run: `ecocrew chains run --id <chain>`
 2. **Businesses by status** (businesses)
    - Rule: Active lists approved, Pending pending, Rejected failed businesses of the selected city; a business is in one tab only; its profile is the same business.
    - Chains: `businesses-tabs-and-profile`
+3. **Master time slots** (slots, groups)
+   - Rule: Each slot has a start before its end and shows those times (showFrom/showTo) to the apps; active labels and priorities are unique; date overrides name active slots.
+   - Chains: `slots-master-well-formed`
 
 ## Checks that apply to every module
 

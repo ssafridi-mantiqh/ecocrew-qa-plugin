@@ -87,7 +87,8 @@
       "run": "chains run --id <chain>",
       "steps": [
         { "id": "users", "title": "Users and their details", "modules": ["users"], "rule": "The Users cards equal /user/kpi; the table shows the API page; a user's details page shows the same user and their pickups as /user/pickUp.", "chains": ["users-detail-matches-list"] },
-        { "id": "businesses", "title": "Businesses by status", "modules": ["businesses"], "rule": "Active lists approved, Pending pending, Rejected failed businesses of the selected city; a business is in one tab only; its profile is the same business.", "chains": ["businesses-tabs-and-profile"] }
+        { "id": "businesses", "title": "Businesses by status", "modules": ["businesses"], "rule": "Active lists approved, Pending pending, Rejected failed businesses of the selected city; a business is in one tab only; its profile is the same business.", "chains": ["businesses-tabs-and-profile"] },
+        { "id": "slots", "title": "Master time slots", "modules": ["slots", "groups"], "rule": "Each slot has a start before its end and shows those times (showFrom/showTo) to the apps; active labels and priorities are unique; date overrides name active slots.", "chains": ["slots-master-well-formed"] }
       ]
     },
     {

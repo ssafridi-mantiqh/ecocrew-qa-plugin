@@ -82,7 +82,8 @@ test('chainsForModule returns exactly the chains naming that module', () => {
 test('MODULES has the original sixteen plus one per Web Admin sidebar module (docs/GOAL.md)', () => {
   assert.equal(MODULES.length, 32)
   for (const m of ['rate-card', 'pickup-app', 'settlements', 'admin-users', 'users', 'businesses', 'slots', 'feeds', 'b2b-orders', 'ecostore', 'customer-issues', 'configuration', 'cancel-reasons', 'drives', 'festive-offers', 'faqs', 'rzp-ledger', 'drivers', 'b2b-rate-card']) assert.ok(MODULES.includes(m), m)
-  assert.deepEqual(ADMIN_MODULES, MODULES.filter((m) => !['user-app', 'pickup-app', 'warehouse-app'].includes(m)))
+  // drivers and b2b-rate-card are hidden by web-admin (HIDDEN_MODULE_KEYS), so they do not count until shown
+  assert.deepEqual(ADMIN_MODULES, MODULES.filter((m) => !['user-app', 'pickup-app', 'warehouse-app', 'drivers', 'b2b-rate-card'].includes(m)))
 })
 
 test('B2B and Eco store chains sit under their own modules, not the B2C "orders" module', () => {

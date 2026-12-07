@@ -23,6 +23,7 @@ import { submitEmptyExecutiveForm, fillExecutiveForm, makeExecutiveData, writeTi
 import { captureScopedUrls, probeCrossCity } from './isolation.mjs'
 import { checkUsers } from '../admin/users.mjs'
 import { checkBusinesses } from '../admin/businesses.mjs'
+import { checkSlots } from '../admin/slots.mjs'
 import { readDashboardTotals, checkDashboardSections, dashboardAccessOf } from '../admin/dashboard.mjs'
 import { readPaymentModes, readNgos, readPaymentModeRows, pickModeToToggle, setPaymentMode } from '../admin/payments.mjs'
 import { parsePayoutOptions } from './payout.mjs'
@@ -63,6 +64,8 @@ export const VOCABULARY = {
   },
   /** The sidebar entries the sub-admin's role should produce (args.role, else the configured sub-admin role), read from Admin users > Roles. */
   'read-role': hq(async (ctx, args, { session }) => expectedSidebar(await readRoleModules(session, args.role ?? ctx.config.personas.subAdmin?.role))),
+  /** Master time slots (/time-slot): valid times, display times, unique; the Slots page lists them; Manage By Date overrides name active slots. Read-only. */
+  'check-slots': async (ctx, args, { session }) => checkSlots(session),
   /** Businesses Active/Pending/Rejected (all rows of the city, API and table) and the first active business's profile. Read-only. */
   'check-businesses': async (ctx, args, { session }) => checkBusinesses(session, { city: args.city }),
   /** Users list (cards, first page) and the first two users' details pages against the API the pages load. Read-only. */

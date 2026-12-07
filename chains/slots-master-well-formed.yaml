@@ -1,0 +1,18 @@
+# Slots: the master time slots from the API the Slots page loads (/time-slot). Each starts before it ends and its display times
+# (showFrom/showTo, what the apps print) equal its from/to; closing time is a number of minutes; active labels and priorities are unique and
+# at least one slot is active. The Slots page lists every active slot when this admin's role grants Slots (OBSERVED 2026-12-07: the QA
+# super admin's role does not, so only the API is checked there). Manage By Date overrides must name active slots. Read-only.
+id: slots-master-well-formed
+kind: journey
+title: Master time slots are well formed and the overrides use them
+connects: [slots, groups]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-slots
+    save: problems
+  - expect: empty
+    left: problems
+    explain: A master slot has bad or mismatched times, a duplicate label or priority, none is active, the Slots page misses one, or an override names a slot that is not active

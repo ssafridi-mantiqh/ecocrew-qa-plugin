@@ -11,8 +11,11 @@ export const MODULES = [
   'configuration', 'cancel-reasons', 'drives', 'festive-offers', 'faqs', 'rzp-ledger', 'drivers', 'b2b-rate-card'
 ]
 
-/** The modules that are Web Admin pages (the phone apps are not), for the coverage percentage. */
-export const ADMIN_MODULES = MODULES.filter((m) => !['user-app', 'pickup-app', 'warehouse-app'].includes(m))
+/** Modules web-admin hides from every admin (constant.js HIDDEN_MODULE_KEYS: driver, b2b_rate_card); counted again when shown. */
+export const HIDDEN_MODULES = ['drivers', 'b2b-rate-card']
+
+/** The modules that are Web Admin pages an admin can open (not the phone apps, not hidden ones), for the coverage percentage. */
+export const ADMIN_MODULES = MODULES.filter((m) => !['user-app', 'pickup-app', 'warehouse-app', ...HIDDEN_MODULES].includes(m))
 
 /** journey: follows one change across screens, apps or modules. audit: crawls pages and checks they behave (run once for the whole site by `ecocrew audit`). */
 export const KINDS = ['journey', 'audit']
