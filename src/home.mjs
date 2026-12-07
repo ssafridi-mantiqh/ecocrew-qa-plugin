@@ -1,17 +1,14 @@
 /** Where the tool keeps its state: config, .env, runs, browser sessions and feedback bundles. */
-import { existsSync, mkdirSync, writeFileSync, chmodSync } from 'node:fs'
+import { mkdirSync, writeFileSync, chmodSync } from 'node:fs'
 import { homedir as osHomedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 /**
- * ECOCREW_QA_HOME wins; else the current folder when it already holds a config (developing in the repo);
- * else ~/.ecocrew-qa. ECOCREW_QA_CONFIG may still point at one config file.
+ * ECOCREW_QA_HOME wins; else ~/.ecocrew-qa. A config in the current folder is ignored, so running from a checkout
+ * never silently swaps the tester's state (developers set ECOCREW_QA_HOME=$PWD). ECOCREW_QA_CONFIG may still point at one config file.
  */
 export function resolveHome({ env = process.env, cwd = process.cwd(), homedir = osHomedir() } = {}) {
-  let root
-  if (env.ECOCREW_QA_HOME) root = env.ECOCREW_QA_HOME
-  else if (existsSync(join(cwd, 'ecocrew.qa.config.json'))) root = cwd
-  else root = join(homedir, '.ecocrew-qa')
+  const root = env.ECOCREW_QA_HOME || join(homedir, '.ecocrew-qa')
   return {
     root,
     configPath: () => env.ECOCREW_QA_CONFIG || join(root, 'ecocrew.qa.config.json'),

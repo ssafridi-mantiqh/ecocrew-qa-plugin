@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { runInterview, saveConfig } from '../src/interview.mjs'
+import { runInterview, saveConfig, parseSetupArgs, SETUP_FLAGS } from '../src/interview.mjs'
 import { loadConfig } from '../src/config.mjs'
 
 const existing = () => {
@@ -129,4 +129,35 @@ test('web interview asks for a URL, an environment name, the super admin email, 
 
 test('web interview rejects a malformed extra login', async () => {
   await assert.rejects(() => runWebInterview({ ask: scripted(['', '', 'a@x.in', 'oops', '']).ask, existing: null }), /name=email/)
+})
+
+test('parseSetupArgs builds the web config from flags without asking anything', () => {
+  const { config, warnings } = parseSetupArgs(['init', '--profile', 'web', '--url', 'https://admin.sandbox.example.in/', '--env', 'sandbox', '--email', 'qa@example.com', '--login', 'subAdmin=sub@example.com', '--city', 'Kadapa'], loadConfig(undefined, {}))
+  assert.equal(config.env.adminUrl, 'https://admin.sandbox.example.in')
+  assert.equal(config.env.apiBase, '')
+  assert.deepEqual(config.environments.sandbox, { adminUrl: 'https://admin.sandbox.example.in' })
+  assert.equal(config.personas.superAdmin.email, 'qa@example.com')
+  assert.equal(config.personas.subAdmin.email, 'sub@example.com')
+  assert.equal(config.city.name, 'Kadapa')
+  assert.deepEqual(warnings, [])
+})
+
+test('parseSetupArgs keeps existing values for flags not given', () => {
+  const { config } = parseSetupArgs(['init', '--city', 'Tirupati'], existing())
+  assert.equal(config.personas.superAdmin.email, 'superadmin@example.com')
+  assert.equal(config.city.name, 'Tirupati')
+})
+
+test('parseSetupArgs warns when the URL looks like production, whatever --env calls it', () => {
+  const { warnings } = parseSetupArgs(['init', '--url', 'https://ecocrew-admin.example.in', '--env', 'sit'], loadConfig(undefined, {}))
+  assert.equal(warnings.length, 1)
+  assert.match(warnings[0], /looks like production/)
+})
+
+test('parseSetupArgs rejects a --login that is not name=email', () => {
+  assert.throws(() => parseSetupArgs(['init', '--url', 'https://a.sandbox.in', '--login', 'nobody'], loadConfig(undefined, {})), /name=email/)
+})
+
+test('SETUP_FLAGS lists the flags setup understands', () => {
+  assert.deepEqual(SETUP_FLAGS, ['--url', '--env', '--email', '--login', '--city'])
 })
