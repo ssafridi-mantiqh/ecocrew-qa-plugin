@@ -1,0 +1,18 @@
+# Feeds: the categories page against /feed-category (all categories): the two cards equal total and totalpost, category post counts add up
+# to totalpost, and the table shows the API page. Then each category's posts page against /feeds/:id (all posts): as many posts as the
+# category count says, each of that category, with text and an image. Impacts is not checked here: OBSERVED 2026-12-07 the QA super
+# admin's role does not grant it. Read-only; NotApplicable with no categories.
+id: feeds-categories-and-posts
+kind: journey
+title: Feed categories, their counts and their posts agree with the API
+connects: [feeds]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-feeds
+    save: problems
+  - expect: empty
+    left: problems
+    explain: A Feeds card or table differs from the API, the category counts do not add up, or a category's posts differ from its count or lack text, image or category

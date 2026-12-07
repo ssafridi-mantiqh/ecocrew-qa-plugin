@@ -2,9 +2,9 @@
 
 Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocrew chains list` shows the same live.
 
-Each chain has a `kind`. **63 are journeys** (follow one change across screens, apps or modules; run by `ecocrew test <module>`). **13 are audits** (crawl pages; run by `ecocrew audit`): `generic-a11y-basics`, `generic-api-failure-handled`, `generic-dashboard-exports`, `generic-field-validation`, `generic-list-filters`, `generic-navigation`, `generic-refresh-safe`, `generic-search-probes`, `generic-session-expiry`, `list-pages-basics`, `list-pages-basics-subadmin`, `module-pages-smoke`, `rbac-every-module-route`.
+Each chain has a `kind`. **64 are journeys** (follow one change across screens, apps or modules; run by `ecocrew test <module>`). **13 are audits** (crawl pages; run by `ecocrew audit`): `generic-a11y-basics`, `generic-api-failure-handled`, `generic-dashboard-exports`, `generic-field-validation`, `generic-list-filters`, `generic-navigation`, `generic-refresh-safe`, `generic-search-probes`, `generic-session-expiry`, `list-pages-basics`, `list-pages-basics-subadmin`, `module-pages-smoke`, `rbac-every-module-route`.
 
-**Totals: 76 chains.** 60 are read-only and need no phone (`chains run-all`); 4 are read-only and use the phone (`--with-phone`); 12 change data (`--with-changes`), of which 5 also use the phone. 9 chains use the phone in all.
+**Totals: 77 chains.** 61 are read-only and need no phone (`chains run-all`); 4 are read-only and use the phone (`--with-phone`); 12 change data (`--with-changes`), of which 5 also use the phone. 9 chains use the phone in all.
 
 | Chain | What it checks | Modules | Needs |
 |---|---|---|---|
@@ -23,6 +23,7 @@ Each chain has a `kind`. **63 are journeys** (follow one change across screens, 
 | `users-detail-matches-list` | Users cards equal /user/kpi, the table shows the API page (name, email, Blocked), and two users' details pages show the same user and the pickups /user/pickUp returns | users | read-only, as superAdmin; verb `check-users` |
 | `businesses-tabs-and-profile` | Active, Pending and Rejected businesses hold only their API status (approved, pending, failed), none in two tabs or deleted, tables show the API pages, and an active business's profile is the same business | businesses | read-only, as superAdmin; verb `check-businesses` |
 | `slots-master-well-formed` | Master time slots start before they end, show the same times to the apps (showFrom/showTo), have unique active labels and priorities; the Slots page lists them; Manage By Date overrides name active slots | slots, groups | read-only, as superAdmin; verb `check-slots` |
+| `feeds-categories-and-posts` | Feeds cards equal the API totals, category post counts add up to all posts, the table shows the API, and every category's posts API holds its count of posts, each of that category with text and an image | feeds | read-only, as superAdmin; verb `check-feeds` |
 | `executive-comment-dialog-requires-fields` | The Add executive comment dialog asks for its required fields | executives | read-only, as superAdmin |
 | `executive-form-requires-fields` | The add-executive form asks for every required field | executives | read-only, as superAdmin |
 | `franchise-cannot-read-other-cities` | A franchise sub-admin cannot read another city's data by sending its warehouse ids | roles, orders, groups, warehouses, cities | read-only, as superAdmin + subAdmin, KNOWN ISSUE |

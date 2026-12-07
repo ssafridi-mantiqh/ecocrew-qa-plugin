@@ -139,6 +139,9 @@ Run: `ecocrew chains run --id <chain>`
 3. **Master time slots** (slots, groups)
    - Rule: Each slot has a start before its end and shows those times (showFrom/showTo) to the apps; active labels and priorities are unique; date overrides name active slots.
    - Chains: `slots-master-well-formed`
+4. **Eco feeds** (feeds)
+   - Rule: The cards equal the API totals; category post counts add up to all posts; each category holds as many posts as it says, all its own, each with text and an image.
+   - Chains: `feeds-categories-and-posts`
 
 ## Checks that apply to every module
 

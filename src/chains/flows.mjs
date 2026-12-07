@@ -13,6 +13,7 @@ export const WEB_FLOWS = Object.freeze({
   warehouses: { module: 'warehouses', about: 'Warehouses, stock, inward and outward' },
   settlements: { module: 'settlements', about: 'Expenses, NGO payments, referrals' },
   roles: { module: 'roles', about: 'Roles, sidebars and permissions' },
+  feeds: { module: 'feeds', about: 'Eco feeds: categories and their posts' },
   slots: { module: 'slots', about: 'Master time slots and the overrides that use them' },
   businesses: { module: 'businesses', about: 'Businesses: Active, Pending, Rejected and the profile' },
   users: { module: 'users', about: 'Users: cards, list and user details (pickups)' },
