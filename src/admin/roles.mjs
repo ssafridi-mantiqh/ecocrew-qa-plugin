@@ -1,5 +1,6 @@
 /** Admin users > Roles (edit dialog tree), the signed-in admin's sidebar, and direct-URL access checks. */
 import { NotApplicable } from '../not-applicable.mjs'
+import { capturePageApi, readTableRows } from './pageapi.mjs'
 
 /**
  * Rows are {name, checked, disabled} read from the role dialog's module tree. The rows after "Warehouse" are the
@@ -249,24 +250,11 @@ export function judgeAdminTable(apiPage, uiRows) {
 /** Opens Admin users > Admins, reads every admin and role from the API (one large page each) and the table, and returns the problems. Read-only. */
 export async function checkAdminUsers(s) {
   await s.goto('/admin-users')
-  const first = await s.waitForResponse('/admin-auth/admins?', () => s.page.getByText('Admins', { exact: true }).first().click())
-  const authorization = (await first.request().allHeaders()).authorization
-  const get = async (path) => {
-    const u = new URL(first.url())
-    u.pathname = u.pathname.replace(/admin-auth\/admins$/, path)
-    u.searchParams.set('page', '1')
-    u.searchParams.set('limit', '1000')
-    const res = await s.context.request.get(u.toString(), { headers: { authorization } })
-    if (!res.ok()) throw new Error(`${path} answered ${res.status()}`)
-    return res.json()
-  }
-  const admins = (await get('admin-auth/admins')).result ?? []
-  const roles = (await get('admin-roles')).data ?? []
+  const { admins: page } = await capturePageApi(s, { admins: (u) => u.includes('/admin-auth/admins?') }, () => s.page.getByText('Admins', { exact: true }).first().click())
+  const admins = (await page.refetch({ params: { page: 1, limit: 1000 } })).result ?? []
+  const roles = (await page.refetch({ replace: ['admin-auth/admins', 'admin-roles'], params: { page: 1, limit: 1000 } })).data ?? []
   if (!admins.length) throw new NotApplicable('There are no admins on Admin users > Admins')
-  // this page has no <main>; both tabs' tables are in the page, so only the visible rows count
-  await s.page.waitForSelector('tbody tr td >> visible=true', { timeout: 30000 })
-  await s.page.waitForTimeout(1000)
-  const uiRows = await s.page.evaluate(() => [...document.querySelectorAll('tbody tr:not(.ant-table-measure-row):not(.ant-table-placeholder)')]
-    .filter((r) => r.offsetParent).map((r) => [...r.querySelectorAll('td')].map((td) => td.innerText.replace(/\s+/g, ' ').trim())).filter((c) => c.length >= 6))
-  return [...judgeAdminUsers({ admins, roles }), ...judgeAdminTable((await first.json()).result ?? [], uiRows)]
+  // both tabs' tables are in the page (and it has no <main>): only the visible rows count
+  const uiRows = await readTableRows(s, { minCells: 6 })
+  return [...judgeAdminUsers({ admins, roles }), ...judgeAdminTable(page.body.result ?? [], uiRows)]
 }

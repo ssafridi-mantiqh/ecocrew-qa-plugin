@@ -21,6 +21,7 @@ import { makeManagerData, firstWarehouseArea, findManager, warehouseManagers, ju
 import { fillManagerForm } from '../admin/bootstrap.mjs'
 import { submitEmptyExecutiveForm, fillExecutiveForm, makeExecutiveData, writeTinyPng, findExecutive, blockExecutive, judgeExecutiveRow } from '../admin/executive.mjs'
 import { captureScopedUrls, probeCrossCity } from './isolation.mjs'
+import { checkUsers } from '../admin/users.mjs'
 import { readDashboardTotals, checkDashboardSections, dashboardAccessOf } from '../admin/dashboard.mjs'
 import { readPaymentModes, readNgos, readPaymentModeRows, pickModeToToggle, setPaymentMode } from '../admin/payments.mjs'
 import { parsePayoutOptions } from './payout.mjs'
@@ -61,6 +62,8 @@ export const VOCABULARY = {
   },
   /** The sidebar entries the sub-admin's role should produce (args.role, else the configured sub-admin role), read from Admin users > Roles. */
   'read-role': hq(async (ctx, args, { session }) => expectedSidebar(await readRoleModules(session, args.role ?? ctx.config.personas.subAdmin?.role))),
+  /** Users list (cards, first page) and the first two users' details pages against the API the pages load. Read-only. */
+  'check-users': async (ctx, args, { session }) => checkUsers(session, { details: args.details ?? 2 }),
   /** Admin users > Admins against Roles and against its own table: no admin holds a deleted role, emails present and unique, table = API page. Read-only. */
   'check-admin-users': async (ctx, args, { session }) => checkAdminUsers(session),
   /** The labels in the signed-in persona's sidebar, read on the dashboard. */

@@ -124,6 +124,16 @@ Run: `ecocrew chains run --id <chain>`
    - Rule: NGO totals add up; referral totals match their rows.
    - Chains: `settlements-ngo-payments-add-up`, `settlements-referrals-well-formed`
 
+## Customers, businesses and app content
+
+`customers-content`. The admin's view of the people and content the apps show: users and their pickups, businesses, slots, feeds and impacts. Each list is checked against the API the page loads.
+
+Run: `ecocrew chains run --id <chain>`
+
+1. **Users and their details** (users)
+   - Rule: The Users cards equal /user/kpi; the table shows the API page; a user's details page shows the same user and their pickups as /user/pickUp.
+   - Chains: `users-detail-matches-list`
+
 ## Checks that apply to every module
 
 `cross-cutting`. Smoke, lists, filters, forms, navigation, resilience, accessibility, exports.

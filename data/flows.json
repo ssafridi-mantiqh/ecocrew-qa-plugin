@@ -81,6 +81,15 @@
       ]
     },
     {
+      "id": "customers-content",
+      "title": "Customers, businesses and app content",
+      "summary": "The admin's view of the people and content the apps show: users and their pickups, businesses, slots, feeds and impacts. Each list is checked against the API the page loads.",
+      "run": "chains run --id <chain>",
+      "steps": [
+        { "id": "users", "title": "Users and their details", "modules": ["users"], "rule": "The Users cards equal /user/kpi; the table shows the API page; a user's details page shows the same user and their pickups as /user/pickUp.", "chains": ["users-detail-matches-list"] }
+      ]
+    },
+    {
       "id": "cross-cutting",
       "title": "Checks that apply to every module",
       "summary": "Smoke, lists, filters, forms, navigation, resilience, accessibility, exports.",
