@@ -37,7 +37,7 @@ import { checkEcoStoreTabs, checkEcoStoreDetails, checkEcoCancelReasons } from '
 import { cancelCustomerOrders } from '../admin/ordercancel.mjs'
 import { checkCustomerIssuesHandoff } from '../admin/issues.mjs'
 import { checkPickupExpenses, checkAdminExpenses, checkNgoPayments, checkReferrals, checkWarehouseExpenses } from '../admin/settlements.mjs'
-import { readRoleModules, readSidebar, probeUrl, expectedSidebar, setRoleModule } from '../admin/roles.mjs'
+import { readRoleModules, readSidebar, probeUrl, expectedSidebar, setRoleModule, checkAdminUsers } from '../admin/roles.mjs'
 import { makeCommentData, addComment, editComment, deleteComment, findComment, judgeRecord, makeRoleData, addRole, editRoleModules, readRoleChecked, roleListed, deleteRole } from '../admin/crud.mjs'
 import { checkWarehouseStock, checkWarehouseInward, checkWarehouseOutward, checkWarehouseDismantled, checkFleet, checkOutwardClients } from '../admin/warehouse-ops.mjs'
 
@@ -61,6 +61,8 @@ export const VOCABULARY = {
   },
   /** The sidebar entries the sub-admin's role should produce (args.role, else the configured sub-admin role), read from Admin users > Roles. */
   'read-role': hq(async (ctx, args, { session }) => expectedSidebar(await readRoleModules(session, args.role ?? ctx.config.personas.subAdmin?.role))),
+  /** Admin users > Admins against Roles and against its own table: no admin holds a deleted role, emails present and unique, table = API page. Read-only. */
+  'check-admin-users': async (ctx, args, { session }) => checkAdminUsers(session),
   /** The labels in the signed-in persona's sidebar, read on the dashboard. */
   'read-sidebar': async (ctx, args, { session }) => {
     if (args.fresh) {

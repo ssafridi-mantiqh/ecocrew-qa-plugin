@@ -12,9 +12,9 @@ Run: `ecocrew chains run --id <chain>`
 1. **HQ creates the city** (cities)
    - Rule: A city needs a name and valid coordinates; search radius and similar numbers must be positive.
    - Chains: `city-dialog-requires-fields`, `city-coordinates-reject-blank`, `numeric-fields-known-defects`, `city-list-matches-selector`
-2. **Roles and the franchise admin** (roles)
+2. **Roles and the franchise admin** (roles, admin-users)
    - Rule: A role's accessible modules decide the sidebar and routes; a franchise admin sees only their own city and warehouse.
-   - Chains: `role-crud-persists`, `role-edit-takes-effect`, `role-to-visible-modules`, `rbac-every-module-route`, `franchise-cannot-read-other-cities`, `dashboard-scoped-by-city`, `dashboard-hq-sections`, `dashboard-matches-role-access`, `customer-issues-handoff`, `two-admins-edit-same-record`
+   - Chains: `role-crud-persists`, `role-edit-takes-effect`, `role-to-visible-modules`, `rbac-every-module-route`, `franchise-cannot-read-other-cities`, `dashboard-scoped-by-city`, `dashboard-hq-sections`, `dashboard-matches-role-access`, `admin-users-match-roles`, `customer-issues-handoff`, `two-admins-edit-same-record`
 3. **Warehouse and its manager** (warehouses, managers)
    - Rule: Each city has at least one active warehouse with a manager who logs in to the Warehouse App.
    - Chains: `warehouse-form-requires-fields`, `manager-form-requires-fields`, `manager-appears-in-warehouse-and-blocks`

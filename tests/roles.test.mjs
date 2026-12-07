@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseTreeRows, readRoleModules, parseSidebarItems, classifyPage, readSidebar, probeUrl } from '../src/admin/roles.mjs'
+import { parseTreeRows, readRoleModules, parseSidebarItems, classifyPage, readSidebar, probeUrl, judgeAdminUsers, judgeAdminTable } from '../src/admin/roles.mjs'
 import { loadChains } from '../src/chains/load.mjs'
 import { VOCABULARY } from '../src/chains/vocabulary.mjs'
 import { fileURLToPath } from 'node:url'
@@ -238,4 +238,34 @@ test('opening a role types its name into the Roles search box when there is one,
   const out = await readRoleModules(s, 'Rayachoti-admin')
   assert.deepEqual(out.granted, ['Dashboard'])
   assert.ok(log.indexOf('search:Rayachoti-admin') < log.indexOf('edit'), 'the search must happen before the row is looked up')
+})
+
+const roleRows = [{ a_id: 'r1', a_role: 'pickup-admin' }, { a_id: 'r2', a_role: 'business-admin' }]
+// assignedRoles[].id is an assignment id, not the role's a_id: the role is linked by name
+const admin = (over) => ({ id: 'a1', name: 'Asha', email: 'asha@example.com', isBlocked: false, assignedRoles: [{ id: 'x1', adminType: 'pickup-admin' }], ...over })
+
+test('judgeAdminUsers: a clean list passes; a role that no longer exists, a missing email, a repeated email and no role are problems', () => {
+  assert.deepEqual(judgeAdminUsers({ admins: [admin(), admin({ id: 'a2', name: 'Ravi', email: 'ravi@example.com', assignedRoles: [{ id: 'x2', adminType: 'pickup-admin' }, { id: 'x3', adminType: 'business-admin' }] })], roles: roleRows }), [])
+  assert.deepEqual(judgeAdminUsers({
+    admins: [admin({ assignedRoles: [{ id: 'r1', adminType: 'old-role' }] }), admin({ id: 'a2', name: 'Ravi', email: '' }), admin({ id: 'a3', name: 'Asha 2', email: 'ASHA@example.com' }), admin({ id: 'a4', name: 'Nobody', email: 'n@example.com', assignedRoles: [] })],
+    roles: roleRows
+  }), [
+    'Admin "Asha" holds role "old-role", which is not on the Roles tab (deleted or renamed)',
+    'Admin "Ravi" has no valid email',
+    'Admin "Asha 2" has the same email as another admin',
+    'Admin "Nobody" has no role'
+  ])
+})
+
+test('judgeAdminTable: the Admins table shows the API page: name, role names and Block for active / Unblock for blocked', () => {
+  const api = [admin(), admin({ id: 'a2', name: 'Ravi', email: 'ravi@example.com', isBlocked: true, assignedRoles: [{ id: 'x2', adminType: 'pickup-admin' }, { id: 'x3', adminType: 'business-admin' }] })]
+  const ui = [['1', 'Asha', 'asha@example.com', 'pickup-admin', '-', 'Block'], ['2', 'Ravi', 'ravi@example.com', 'pickup-admin, business-admin', '-', 'Unblock']]
+  assert.deepEqual(judgeAdminTable(api, ui), [])
+  const bad = [['1', 'Asha', 'asha@example.com', 'business-admin', '-', 'Unblock']]
+  assert.deepEqual(judgeAdminTable(api, bad), [
+    'The Admins table shows 1 rows but the API page has 2',
+    'Admin "Asha": the table shows role(s) "business-admin" but the API has "pickup-admin"',
+    'Admin "Asha": the table offers Unblock (blocked) but the API says active',
+    'Admin "Ravi" is in the API page but not in the table'
+  ])
 })
