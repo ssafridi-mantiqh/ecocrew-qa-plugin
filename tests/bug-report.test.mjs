@@ -115,3 +115,29 @@ test('bug add: input that ends early exits 1 with a message, not a stack trace',
   assert.match(r.stderr, /nothing saved/)
   assert.doesNotMatch(r.stderr, /\n\s+at /)
 })
+
+test('bugs.csv: no ": expect ..." tail in Title or Expected; identical findings fold into a count and the first three ids', async () => {
+  const { summarizeActual } = await import('../src/bug-report.mjs')
+  const ids = ['461452aa', 'e4f4e6d9', '1a2b3c4d', '9f8e7d6c']
+  const found = ids.map((id) => `Business ${id} is on Active businesses with status "pending" (the tab asks for approved)`).concat('Business 5e5e5e5e is deleted but listed on Active businesses').join(', ')
+  const s = state({ steps: [{ id: 'biz:2', title: 'Business tabs hold only their status: expect empty', status: 'fail', detail: `Tabs hold their status. found: ${found}`, evidence: [] }], network: null })
+  const [row] = buildBugRows({ state: s })
+  assert.equal(row.Title, 'Business tabs hold only their status')
+  assert.equal(row.Expected, 'Business tabs hold only their status passes.')
+  assert.equal(row.Actual, 'Tabs hold their status. Found:\n- 4x Business <id> is on Active businesses with status "pending" (the tab asks for approved) (first: 461452aa, e4f4e6d9, 1a2b3c4d)\n- Business 5e5e5e5e is deleted but listed on Active businesses')
+  assert.equal(summarizeActual('Totals are identical'), 'Totals are identical')
+})
+
+test('offerBugs without a terminal (save: yes) writes bugs.csv and never asks; save: no only says how to save later', async () => {
+  const { offerBugs } = await import('../src/bug-report.mjs')
+  const { mkdtempSync, existsSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const dir = mkdtempSync(`${tmpdir()}/offer-`)
+  const confirm = async () => { throw new Error('must not ask') }
+  const logs = []
+  assert.equal(await offerBugs({ state: state(), runDir: dir, confirm, save: 'no', log: (l) => logs.push(l) }), 0)
+  assert.equal(existsSync(`${dir}/bugs.csv`), false)
+  assert.match(logs.at(-1), /ecocrew bug --from run-1/)
+  assert.equal(await offerBugs({ state: state(), runDir: dir, confirm, save: 'yes', log: () => {} }), 2)
+  assert.equal(existsSync(`${dir}/bugs.csv`), true)
+})

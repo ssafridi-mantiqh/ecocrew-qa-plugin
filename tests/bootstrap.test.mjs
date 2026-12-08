@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { planBootstrap, upsertEnv, makeBootstrapData, fillManagerForm, fillAdminForm } from '../src/admin/bootstrap.mjs'
+import { planBootstrap, upsertEnv, parseOnly, loginStatus, makeBootstrapData, fillManagerForm, fillAdminForm } from '../src/admin/bootstrap.mjs'
 
 test('planBootstrap lists only the logins that are missing, executive and manager before the franchise admin', () => {
   assert.deepEqual(planBootstrap({ executive: false, manager: false, subAdmin: false }).map((p) => p.kind), ['executive', 'manager', 'subAdmin'])
@@ -8,10 +8,24 @@ test('planBootstrap lists only the logins that are missing, executive and manage
   assert.deepEqual(planBootstrap({ executive: true, manager: true, subAdmin: true }), [])
 })
 
-test('upsertEnv keeps one line per key, the newest value wins, other lines survive, nothing is returned but text', () => {
-  const before = '# note\nA=1\nECOCREW_MANAGER_PASSWORD=old\nB=2\nECOCREW_MANAGER_PASSWORD=older\n'
-  const after = upsertEnv(before, { ECOCREW_MANAGER_PASSWORD: 'new', QA_MANAGER_MOBILE: '900' })
-  assert.equal(after, '# note\nA=1\nB=2\nECOCREW_MANAGER_PASSWORD=new\nQA_MANAGER_MOBILE=900\n')
+test('upsertEnv never overwrites a set value, fills an empty KEY= in place, appends new keys and keeps every other line', () => {
+  const before = '# note\nA=1\nECOCREW_MANAGER_PASSWORD=old\nECOCREW_MANAGER_MOBILE=\nB=2\n'
+  const after = upsertEnv(before, { ECOCREW_MANAGER_PASSWORD: 'new', ECOCREW_MANAGER_MOBILE: '900', ECOCREW_SUBADMIN_EMAIL: 'qa@example.com' })
+  assert.equal(after, '# note\nA=1\nECOCREW_MANAGER_PASSWORD=old\nECOCREW_MANAGER_MOBILE=900\nB=2\nECOCREW_SUBADMIN_EMAIL=qa@example.com\n')
+  assert.equal(upsertEnv('', { X: '1' }), 'X=1\n')
+})
+
+test('planBootstrap --only limits the plan to the kinds named; parseOnly accepts subadmin and refuses unknown names', () => {
+  const none = { executive: false, manager: false, subAdmin: false }
+  assert.deepEqual(planBootstrap(none, parseOnly('subadmin,manager')).map((p) => p.kind), ['manager', 'subAdmin'])
+  assert.deepEqual(planBootstrap({ ...none, manager: true }, ['manager']), [])
+  assert.equal(parseOnly(null), null)
+  assert.throws(() => parseOnly('customer'), /executive, manager or subadmin/)
+})
+
+test('loginStatus: id and password is ready, one of them is partial (left alone), neither is missing', () => {
+  const config = { executive: { mobile: '9000000001' }, manager: { mobile: '' }, personas: { subAdmin: null } }
+  assert.deepEqual(loginStatus(config, { ECOCREW_EXECUTIVE_PASSWORD: 'p', ECOCREW_MANAGER_PASSWORD: 'q' }), { executive: 'ready', manager: 'partial', subAdmin: 'missing' })
 })
 
 test('makeBootstrapData gives recognisable QA data and a password with upper, lower and digits', () => {
@@ -68,5 +82,5 @@ test('runBootstrap creates each planned login with its own mobile and returns th
   assert.notEqual(seen[0][1], seen[1][1])
   assert.deepEqual(seen[1].slice(2), ['Whitefield'])
   assert.deepEqual(seen[2].slice(2), ['Pune-sub-admin', 'Bengaluru'])
-  for (const k of ['QA_EXECUTIVE_MOBILE', 'ECOCREW_EXECUTIVE_PASSWORD', 'QA_MANAGER_MOBILE', 'ECOCREW_MANAGER_PASSWORD', 'QA_SUBADMIN_EMAIL', 'ECOCREW_SUBADMIN_PASSWORD']) assert.ok(r.env[k], k)
+  for (const k of ['ECOCREW_EXECUTIVE_MOBILE', 'ECOCREW_EXECUTIVE_PASSWORD', 'ECOCREW_MANAGER_MOBILE', 'ECOCREW_MANAGER_PASSWORD', 'ECOCREW_SUBADMIN_EMAIL', 'ECOCREW_SUBADMIN_ROLE', 'ECOCREW_SUBADMIN_PASSWORD']) assert.ok(r.env[k], k)
 })

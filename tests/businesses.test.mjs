@@ -39,3 +39,8 @@ test('judgeBusinessProfile: /business/user/:id and the profile page show the lis
     'Business aaaaaaaa: the profile page does not show the business name'
   ])
 })
+
+test('judgeBusinessTabs: "reviewed" belongs on Active (web-admin shows it as Active), but not on Pending', () => {
+  assert.deepEqual(judgeBusinessTabs([{ ...BUSINESS_TABS[0], rows: [b({ status: 'reviewed' })] }]), [])
+  assert.deepEqual(judgeBusinessTabs([{ ...BUSINESS_TABS[1], rows: [b({ status: 'reviewed' })] }]), ['Business aaaaaaaa is on Pending businesses with status "reviewed" (the tab asks for pending)'])
+})

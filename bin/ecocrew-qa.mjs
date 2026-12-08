@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { existsSync } from 'node:fs'
 import { collectNetwork } from '../src/netrecorder.mjs'
-import { loadConfig, chooseProfile, personaNames, validateConfig } from '../src/config.mjs'
+import { loadConfig, chooseProfile, personaNames, validateConfig, missingTarget } from '../src/config.mjs'
 import { resolveHome } from '../src/home.mjs'
 import { loadEnvInto } from '../src/envfile.mjs'
 import { sessionFilePath } from '../src/admin/session.mjs'
@@ -42,21 +42,21 @@ import { withEdgeCases } from '../src/edgecases.mjs'
 import { runEdgeCaseCommand, latestRunId } from '../src/edgecases-cli.mjs'
 import { makeConfirm } from '../src/confirm.mjs'
 import { createGates, parseGateArgs } from '../src/human-gate.mjs'
-import { planBootstrap, upsertEnv, runBootstrap } from '../src/admin/bootstrap.mjs'
+import { planBootstrap, upsertEnv, runBootstrap, loginStatus, parseOnly } from '../src/admin/bootstrap.mjs'
 
 const USAGE = [
   'Usage: ecocrew <command>',
-  '  setup [--profile web]                 save your admin URL and logins (no passwords)',
+  '  setup [--url <adminUrl>] [--env <name>] [--email <superAdmin>] [--login name=email] [--city <c>] [--profile web]   save your admin URL and logins (no passwords)',
   '  check [--profile web]                 is this machine ready? (Node, admin URL, passwords; phone without --profile web)',
   '  list                                  what you can test',
-  '  test <module|all> [--with-phone] [--with-changes] [--yes]   check one module on the web admin; read-only unless --with-changes',
+  '  test <module|all> [--with-phone] [--with-changes] [--yes] [--save-bugs|--no-save-bugs]   check one module on the web admin; read-only unless --with-changes',
   '  order b2c|b2b [--yes] [--resume <runId>] [--cancel-on-stop]   place and finish a real sandbox order (needs the phone, changes data)',
   '  audit [--with-phone]                  whole-site page checks: titles, refresh, forms, filters, search, access (read-only)',
   '  report                                show the latest report',
   '  bug [--from <runId>] [--existing <csv>] [--include-known] | bug add   save the bugs from a run / add one you found by hand',
   '  needs [--module <m>|--tag <t>|--id <chain>]   what each check still requires',
   '  preflight | discover | diagnose --order <id>|--phone <mobile> [--all-cities] | screen | feedback <runId> | scrub-runs',
-  '  bootstrap [--warehouse <name>] [--admin-role <role>] [--no-admin] [--yes]   create the QA logins a new environment lacks',
+  '  bootstrap [--only executive,manager,subadmin] [--warehouse <name>] [--admin-role <role>] [--no-admin] [--yes]   create the QA logins a new environment lacks',
   '  edgecase add|list|suggest [--from <runId>] [--accept 1,3]   your own extra checks for the order flows',
   '  chains list|map|run ...               lower-level control by module, tag or chain id',
   'The old names still work: ecocrew-qa init | doctor | run <flow> | run (menu).'
@@ -64,7 +64,7 @@ const USAGE = [
 
 /** One line per command, shown by `<command> --help`. */
 const ABOUT = {
-  setup: 'Ask for the admin URL and logins and save your config (no passwords).',
+  setup: 'Save the admin URL and logins to your config (no passwords). With flags (or no terminal) it asks nothing: --url <adminUrl> the Web Admin to test; --env <name> also save that URL under a name for --env later; --email <email> the Super Admin login; --login name=email another admin login (e.g. subAdmin=qa@x.in); --city <name> the city to test in; --profile web ask only the Web Admin questions. The same values can live in ~/.ecocrew-qa/.env instead (ECOCREW_ADMIN_URL, ECOCREW_SUPERADMIN_EMAIL, ECOCREW_CITY, ...; see .env.example).',
   check: 'Check Node, the admin URL, your passwords and (without --profile web) the phone.',
   list: 'Print what you can test, with a plain description of each.',
   test: 'Check one module on the web admin (groups, roles, rate-card, executives, ...) or `all`. Read-only unless --with-changes.',
@@ -76,7 +76,7 @@ const ABOUT = {
   run: 'Run a flow: b2c / b2b place a real sandbox order; groups, roles, ... run read-only web checks; all runs every read-only chain. `run --list` shows the choices.',
   chains: 'Lower-level control: list, map, run by module, tag or chain id, run-all.',
   bug: 'Save the bugs from a run as a CSV, or add one you found by hand with `bug add`.',
-  bootstrap: 'Create the QA executive, manager and franchise admin a new environment lacks.',
+  bootstrap: 'Create the QA executive, manager and franchise admin a new environment lacks (--only executive,manager,subadmin for a subset). Logins already in your .env are kept; new ones are added to ~/.ecocrew-qa/.env and your config.',
   needs: 'Say what each chain still requires (login, phone, config). Changes nothing.',
   preflight: 'Read-only check for the wrong city, an open order or a missing slot limit.',
   feedback: 'Bundle a run (redacted) to send back.',
@@ -89,6 +89,12 @@ const RUNS = home.runsDir()
 
 function loadEnvFile() {
   for (const f of [home.envPath(), '.env']) if (existsSync(f)) { loadEnvInto(f); return }
+}
+
+/** End-of-run bugs file: --save-bugs / --no-save-bugs decide; without a terminal (an agent) save without asking so the run never waits on stdin. */
+function bugSaveMode(argv) {
+  if (argv.includes('--no-save-bugs')) return 'no'
+  return argv.includes('--save-bugs') || !process.stdin.isTTY ? 'yes' : 'ask'
 }
 
 /** The plain verbs, translated to the original ones the handlers below know. The old names keep working. */
@@ -124,6 +130,8 @@ async function main(rawArgv) {
     return 0
   }
   if (cmd === 'run' && argv.includes('--list')) { console.log(formatFlowMenu()); return 0 }
+  const needsTarget = (cmd === 'run' && argv[1] && !argv[1].startsWith('-')) || (cmd === 'chains' && ['run', 'run-all'].includes(argv[1])) || ['preflight', 'discover', 'diagnose', 'bootstrap'].includes(cmd)
+  if (needsTarget && missingTarget(config)) { console.error(`Cannot start: ${missingTarget(config)}`); return 2 }
   if (['init', 'doctor', 'run', 'chains'].includes(cmd)) {
     console.log(`State: ${home.root}`)
   }
@@ -193,7 +201,7 @@ async function main(rawArgv) {
       if (resumeFrom === undefined && resumeId) return 0
       await executeSteps(flowSteps, ctx, { resumeFrom })
       const code = finishRun({ state, runDir, config, rt, secrets })
-      await offerBugs({ state, runDir, confirm, secrets })
+      await offerBugs({ state, runDir, confirm, secrets, save: bugSaveMode(argv) })
       return code
     } finally {
       rl.close()
@@ -275,7 +283,7 @@ async function main(rawArgv) {
       state.chainsRun = [...chains.map((c) => c.id), ...skipped.map((x) => x.id)]
       await runChains(ctx, chains, VOCABULARY)
       const code = finishRun({ state, runDir, config, rt, secrets })
-      await offerBugs({ state, runDir, confirm: ctx.confirm, secrets })
+      await offerBugs({ state, runDir, confirm: ctx.confirm, secrets, save: bugSaveMode(argv) })
       return code
     } finally {
       rl.close()
@@ -328,14 +336,16 @@ async function main(rawArgv) {
   if (cmd === 'bootstrap') {
     // creates the QA executive, warehouse manager and franchise admin that this environment lacks, from the Super Admin
     const flag = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : null)
-    const have = {
-      executive: Boolean(process.env.ECOCREW_EXECUTIVE_PASSWORD && config.executive?.mobile),
-      manager: Boolean(process.env.ECOCREW_MANAGER_PASSWORD && config.manager?.mobile),
-      // --no-admin: skip the franchise admin (the UI cannot give it a warehouse, so it sees nothing)
-      subAdmin: argv.includes('--no-admin') || Boolean(process.env.ECOCREW_SUBADMIN_PASSWORD && config.personas?.subAdmin?.email)
-    }
-    const plan = planBootstrap(have)
-    if (!plan.length) { console.log('Nothing to create: an executive, a manager and a franchise admin are already configured.'); return 0 }
+    let only
+    try { only = parseOnly(flag('--only')) } catch (err) { console.error(err.message); return 2 }
+    const status = loginStatus(config, process.env)
+    const envVars = { executive: 'ECOCREW_EXECUTIVE_MOBILE / ECOCREW_EXECUTIVE_PASSWORD', manager: 'ECOCREW_MANAGER_MOBILE / ECOCREW_MANAGER_PASSWORD', subAdmin: 'ECOCREW_SUBADMIN_EMAIL / ECOCREW_SUBADMIN_PASSWORD' }
+    for (const [kind, st] of Object.entries(status)) if (st === 'partial' && (!only || only.includes(kind))) console.log(`Skipping ${kind}: only half of ${envVars[kind]} is set. Fill in the other one, or remove both to let bootstrap create a new ${kind}.`)
+    const have = Object.fromEntries(Object.entries(status).map(([k, st]) => [k, st !== 'missing']))
+    // --no-admin: skip the franchise admin (the UI cannot give it a warehouse, so it sees nothing)
+    if (argv.includes('--no-admin')) have.subAdmin = true
+    const plan = planBootstrap(have, only)
+    if (!plan.length) { console.log('Nothing to create: the logins asked for are already in your .env or config.'); return 0 }
     if (!config.city?.name) { console.error('Set the city first (--city <name> or city.name in your config): the new logins are created in that city.'); return 2 }
     const warehouse = flag('--warehouse')
     const adminRole = flag('--admin-role')
@@ -352,12 +362,13 @@ async function main(rawArgv) {
       const s = rt.sessions.superAdmin
       await s.ensureCity(config.city.name)
       const r = await runBootstrap(s, plan, { city: config.city.name, warehouse, adminRole, runId: `bootstrap-${Date.now().toString(36)}` })
-      const envFile = existsSync(home.envPath()) ? home.envPath() : '.env'
+      const envFile = home.envPath()
+      mkdirSync(dirname(envFile), { recursive: true })
       writeFileSync(envFile, upsertEnv(existsSync(envFile) ? readFileSync(envFile, 'utf8') : '', r.env), { mode: 0o600 })
       const next = { ...config, personas: { ...config.personas }, executive: { ...config.executive }, manager: { ...config.manager } }
-      if (r.env.QA_EXECUTIVE_MOBILE) next.executive.mobile = r.env.QA_EXECUTIVE_MOBILE
-      if (r.env.QA_MANAGER_MOBILE) next.manager.mobile = r.env.QA_MANAGER_MOBILE
-      if (r.env.QA_SUBADMIN_EMAIL) next.personas.subAdmin = { email: r.env.QA_SUBADMIN_EMAIL, role: adminRole }
+      if (r.env.ECOCREW_EXECUTIVE_MOBILE) next.executive.mobile = r.env.ECOCREW_EXECUTIVE_MOBILE
+      if (r.env.ECOCREW_MANAGER_MOBILE) next.manager.mobile = r.env.ECOCREW_MANAGER_MOBILE
+      if (r.env.ECOCREW_SUBADMIN_EMAIL) next.personas.subAdmin = { email: r.env.ECOCREW_SUBADMIN_EMAIL, role: adminRole }
       saveConfig(CONFIG_PATH, next)
       console.log(`Created: ${r.created.join(', ')}. Logins saved to ${envFile} and ${CONFIG_PATH} (passwords are not shown).`)
       return 0
