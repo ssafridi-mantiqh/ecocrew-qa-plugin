@@ -129,6 +129,7 @@ export function parseSetupArgs(argv, existing) {
   const city = flagValue(argv, '--city')
   if (city) c.city.name = city
   // the env name is only a label: a production host saved as "sit" is still production
+  if (!c.env.adminUrl) return { config: c, warnings: ['No admin URL saved yet: pass --url <adminUrl>, or put ECOCREW_ADMIN_URL in ~/.ecocrew-qa/.env. Nothing runs until one is set.'] }
   const warnings = isProductionLike(c.env.adminUrl) ? [`${c.env.adminUrl} looks like production${envName ? ` (saved as "${envName}")` : ''}: runs that change data will refuse it unless you add --allow-production-writes.`] : []
   return { config: c, warnings }
 }

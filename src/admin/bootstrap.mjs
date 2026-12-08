@@ -5,17 +5,47 @@
  */
 import { makeExecutiveData, fillExecutiveForm, writeTinyPng } from './executive.mjs'
 
-/** What to create, in order, for the logins that do not exist yet. have = { executive, manager, subAdmin } booleans. */
-export function planBootstrap(have) {
-  return ['executive', 'manager', 'subAdmin'].filter((k) => !have[k]).map((kind) => ({ kind }))
+const KINDS = { executive: 'executive', manager: 'manager', subadmin: 'subAdmin', subAdmin: 'subAdmin' }
+
+/** --only executive,manager,subadmin as kinds; throws on an unknown name. */
+export function parseOnly(value) {
+  if (!value) return null
+  return value.split(',').map((x) => x.trim()).filter(Boolean).map((x) => {
+    if (!KINDS[x]) throw new Error(`--only takes executive, manager or subadmin (got "${x}")`)
+    return KINDS[x]
+  })
 }
 
-/** .env text with these keys set once each (the newest value wins), every other line kept as it was. */
+/**
+ * Each login's state from config (which already holds the .env identifiers) and env: ready = id and password, partial = one of them
+ * (bootstrap leaves it alone: making a new account would pair a fresh password with someone else's id), missing = neither.
+ */
+export function loginStatus(config, env = process.env) {
+  const state = (id, pw) => (id && pw ? 'ready' : id || pw ? 'partial' : 'missing')
+  return {
+    executive: state(config.executive?.mobile, env.ECOCREW_EXECUTIVE_PASSWORD),
+    manager: state(config.manager?.mobile, env.ECOCREW_MANAGER_PASSWORD),
+    subAdmin: state(config.personas?.subAdmin?.email, env.ECOCREW_SUBADMIN_PASSWORD)
+  }
+}
+
+/** What to create, in order: the logins that are missing, limited to `only` when given. have = { executive, manager, subAdmin } booleans. */
+export function planBootstrap(have, only = null) {
+  return ['executive', 'manager', 'subAdmin'].filter((k) => !have[k] && (!only || only.includes(k))).map((kind) => ({ kind }))
+}
+
+/** .env text with these keys added. A key that already has a value is never overwritten; an empty `KEY=` line is filled in place. */
 export function upsertEnv(text, entries) {
-  const keys = new Set(Object.keys(entries))
-  const kept = text.split('\n').filter((l) => !(l.includes('=') && !l.startsWith('#') && keys.has(l.split('=', 1)[0])))
-  while (kept.length && kept[kept.length - 1] === '') kept.pop()
-  return `${[...kept, ...Object.entries(entries).map(([k, v]) => `${k}=${v}`)].join('\n')}\n`
+  const lines = text.split('\n')
+  const todo = { ...entries }
+  for (let i = 0; i < lines.length; i++) {
+    const m = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/.exec(lines[i])
+    if (!m || !(m[1] in todo)) continue
+    if (m[2].trim() === '') lines[i] = `${m[1]}=${todo[m[1]]}`
+    delete todo[m[1]]
+  }
+  while (lines.length && lines[lines.length - 1] === '') lines.pop()
+  return `${[...lines, ...Object.entries(todo).map(([k, v]) => `${k}=${v}`)].join('\n')}\n`
 }
 
 /** Throwaway identity shared by the three accounts of one bootstrap: QA names, a 90000xxxxx mobile and a random password. */
@@ -89,13 +119,13 @@ export async function runBootstrap(s, plan, { city, warehouse, adminRole, runId,
     data.pincode = '560066'
     if (kind === 'executive') {
       await (deps.fillExecutive ?? fillExecutiveForm)(s, data, { save: true, idFile: png })
-      Object.assign(env, { QA_EXECUTIVE_MOBILE: data.mobile, ECOCREW_EXECUTIVE_PASSWORD: data.password })
+      Object.assign(env, { ECOCREW_EXECUTIVE_MOBILE: data.mobile, ECOCREW_EXECUTIVE_PASSWORD: data.password })
     } else if (kind === 'manager') {
       await (deps.fillManager ?? fillManagerForm)(s, data, { warehouse, png })
-      Object.assign(env, { QA_MANAGER_MOBILE: data.mobile, ECOCREW_MANAGER_PASSWORD: data.password })
+      Object.assign(env, { ECOCREW_MANAGER_MOBILE: data.mobile, ECOCREW_MANAGER_PASSWORD: data.password })
     } else {
       await (deps.fillAdmin ?? fillAdminForm)(s, data, { role: adminRole, city, png })
-      Object.assign(env, { QA_SUBADMIN_EMAIL: data.adminEmail, QA_SUBADMIN_ROLE: adminRole, ECOCREW_SUBADMIN_PASSWORD: data.password })
+      Object.assign(env, { ECOCREW_SUBADMIN_EMAIL: data.adminEmail, ECOCREW_SUBADMIN_ROLE: adminRole, ECOCREW_SUBADMIN_PASSWORD: data.password })
     }
     created.push(kind)
   }

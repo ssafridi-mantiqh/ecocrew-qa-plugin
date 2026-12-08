@@ -19,7 +19,35 @@ function clean(text, secrets) {
   return secrets.filter((s) => s && s.length >= 4).reduce((t, s) => t.split(s).join('[redacted]'), redact(String(text ?? '')))
 }
 
-const norm = (t) => String(t).toLowerCase().replace(/\s+/g, ' ').trim()
+/** A chain step title without its ": expect empty" tail: the sheet reader needs the claim, not the operator. */
+export const stripExpect = (t) => String(t ?? '').replace(/:\s*expect\s+[\w-]+/g, '').trim()
+
+const norm = (t) => stripExpect(t).toLowerCase().replace(/\s+/g, ' ').trim()
+
+const ID = /\b(?=[0-9a-f]*\d)[0-9a-f]{6,}\b|\b\d{4,}\b/
+
+/**
+ * The Actual column: "<explain>. found: a, b, c" with findings of the same shape (same sentence, another id) folded into one line
+ * with the count and the first three ids, so 18 copies of one sentence read as one.
+ */
+export function summarizeActual(detail) {
+  const text = stripExpect(detail)
+  const m = /^(.*?\.)\s*found: (.*)$/s.exec(text)
+  if (!m) return text
+  // shortcut: findings are split at ", " before a capital; one that itself holds ", Capital" splits in two (harmless: it only shows twice)
+  const groups = new Map()
+  for (const item of m[2].split(/, (?=[A-Z])/)) {
+    const shape = item.replace(new RegExp(ID.source, 'g'), '<id>')
+    if (!groups.has(shape)) groups.set(shape, [])
+    groups.get(shape).push(item)
+  }
+  const lines = [...groups].map(([shape, items]) => {
+    if (items.length <= 3) return items.join('; ')
+    const ids = items.slice(0, 3).map((i) => ID.exec(i)?.[0]).filter(Boolean)
+    return `${items.length}x ${shape} (first: ${ids.join(', ')})`
+  })
+  return `${m[1]} Found:\n- ${lines.join('\n- ')}`
+}
 
 /** Rows (objects keyed by BUG_COLUMNS) for failed steps and error-level network findings. `existing` is a parsed sheet export. */
 export function buildBugRows({ state, existing = [], includeKnown = false, secrets = [] }) {
@@ -39,10 +67,10 @@ export function buildBugRows({ state, existing = [], includeKnown = false, secre
       const actual = parts?.[2] ?? detail
       return {
         Priority: suggestPriority(detail),
-        Title: clean(s.title, secrets),
+        Title: stripExpect(clean(s.title, secrets)),
         'Module / App': `Order flow (${edge[1]})`,
         'Steps to reproduce': `1) Open ${url}. 2) Run: ecocrew order ${edge[1]} with edge case "${edge[2]}" in ecocrew.edgecases.yaml.`,
-        Expected: clean(expected || `${s.title} passes.`, secrets),
+        Expected: stripExpect(clean(expected || `${s.title} passes.`, secrets)),
         Actual: actual,
         'Evidence (chain / where)': [`edge case ${edge[2]}`, `run ${state.runId}`, ...(s.evidence ?? []).map((e) => clean(e, secrets))].join('; '),
         known: s.status === 'known'
@@ -50,11 +78,11 @@ export function buildBugRows({ state, existing = [], includeKnown = false, secre
     }
     return {
       Priority: suggestPriority(detail),
-      Title: clean(s.title, secrets),
+      Title: stripExpect(clean(s.title, secrets)),
       'Module / App': area,
       'Steps to reproduce': `1) Open ${url}. 2) Run: ecocrew chains run --id ${chainId} (step ${s.id}).`,
-      Expected: `${clean(s.title, secrets)} passes.`,
-      Actual: detail,
+      Expected: `${stripExpect(clean(s.title, secrets))} passes.`,
+      Actual: summarizeActual(detail),
       'Evidence (chain / where)': [`chain ${chainId}`, `run ${state.runId}`, ...(s.evidence ?? []).map((e) => clean(e, secrets))].join('; '),
       known: s.status === 'known'
     }
@@ -122,13 +150,18 @@ export function appendBugRows(file, rows) {
   appendFileSync(file, had ? text.slice(text.indexOf('\n') + 1) : text)
 }
 
-/** End of a run: shows the bugs found and, only after a yes, writes runs/<runId>/bugs.csv. Nothing is sent anywhere. */
-export async function offerBugs({ state, runDir, confirm, secrets = [], log = console.log }) {
+/**
+ * End of a run: shows the bugs found and writes runs/<runId>/bugs.csv. save: 'ask' (a terminal: only after a yes), 'yes' (no question:
+ * --save-bugs, or no terminal so an agent never waits on stdin) or 'no' (--no-save-bugs). Nothing is sent anywhere.
+ */
+export async function offerBugs({ state, runDir, confirm, secrets = [], log = console.log, save = 'ask' }) {
   const rows = buildBugRows({ state, secrets })
   if (!rows.length) return 0
   log(`\n${rows.length} possible bug(s) found in this run:`)
   for (const r of rows) log(`  ${r.ID} ${r.Priority}  ${r.Title}`)
-  if (!(await confirm('Save them to a bugs file you can add to your bug sheet?'))) { log('Not saved. Run "ecocrew bug" later to save them.'); return 0 }
+  const later = `Not saved. Run "ecocrew bug --from ${state.runId}" to save bugs.csv.`
+  if (save === 'no') { log(later); return 0 }
+  if (save === 'ask' && !(await confirm('Save them to a bugs file you can add to your bug sheet?'))) { log(later); return 0 }
   const out = join(runDir, 'bugs.csv')
   writeFileSync(out, toCsv(rows))
   log(`Saved to ${out}. Add the rows to your bug sheet (same columns). Nothing was sent anywhere.`)

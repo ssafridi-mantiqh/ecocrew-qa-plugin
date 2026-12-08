@@ -1,5 +1,5 @@
 import { listDevices, missingApps } from './adb.mjs'
-import { validateConfig } from './config.mjs'
+import { validateConfig, missingTarget } from './config.mjs'
 
 const MAESTRO_VERSION = '2.13.0'
 const ok = (id, message) => ({ id, ok: true, message, fix: null })
@@ -12,9 +12,14 @@ export async function doctor({ exec, config, env = process.env, profile = 'full'
   const major = Number(process.versions.node.split('.')[0])
   checks.push(major >= 24 ? ok('node', `Node ${process.versions.node}`) : bad('node', `Node ${process.versions.node} is too old`, 'Install Node 24 or newer'))
 
+  const target = missingTarget(config)
+  checks.push(target ? bad('target', target.split('. ')[0], target.split('. ').slice(1).join('. ')) : ok('target', `${config.env.adminUrl} as ${config.personas.superAdmin.email}`))
+
   if (profile === 'web') {
     const url = config.env?.adminUrl
-    try {
+    if (!url) {
+      checks.push(bad('admin-url', 'Skipped: no admin URL to reach'))
+    } else try {
       const res = await fetchFn(url, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(15000) })
       checks.push(res.ok || res.status < 500 ? ok('admin-url', `${url} answers (HTTP ${res.status})`) : bad('admin-url', `${url} answered HTTP ${res.status}`, 'Check the deployment, or pass another --url'))
     } catch (err) {

@@ -1,7 +1,7 @@
 {
   "name": "ecocrew-qa",
   "displayName": "Ecocrew QA",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Test any deployed Ecocrew Web Admin URL module by module (smoke, roles, lists, forms, resilience, connected-module chains), and run the B2C order flow across the phone apps.",
   "suggestedPrompts": [
     "Check my setup for testing the Web Admin",

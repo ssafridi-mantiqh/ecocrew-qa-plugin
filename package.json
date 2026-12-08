@@ -1,6 +1,6 @@
 {
   "name": "ecocrew-qa-plugin",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Interactive E2E QA runner for the Ecocrew ecosystem (web admin + user, pickup and warehouse apps)",
   "type": "module",
   "private": true,

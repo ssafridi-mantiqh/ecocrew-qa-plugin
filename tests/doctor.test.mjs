@@ -28,7 +28,7 @@ const HEALTHY = {
 }
 
 const config = () => {
-  const c = loadConfig(undefined, {})
+  const c = loadConfig(undefined, { ECOCREW_ADMIN_URL: 'https://x.sandbox.in', ECOCREW_SUPERADMIN_EMAIL: 'a@x.in' })
   c.personas.subAdmin = null
   return c
 }
@@ -86,7 +86,7 @@ test('doctor flags Do Not Disturb off', async () => {
 
 test('doctor passes with a fully healthy fake, checks in the documented order', async () => {
   const checks = await doctor({ exec: fakeExec(HEALTHY), config: config(), env: ENV })
-  assert.deepEqual(checks.map((c) => c.id), ['node', 'adb', 'device', 'apps', 'maestro', 'secrets', 'notifications'])
+  assert.deepEqual(checks.map((c) => c.id), ['node', 'target', 'adb', 'device', 'apps', 'maestro', 'secrets', 'notifications'])
   for (const c of checks) assert.equal(c.ok, true, `${c.id}: ${c.message}`)
 })
 
@@ -95,4 +95,19 @@ test('web profile: a saved session counts as the login when no password is set',
   const run = (hasSession) => doctor({ exec: fakeExec({}), config: config(), env: {}, profile: 'web', fetchFn, hasSession })
   assert.equal(byId(await run(() => false), 'secrets').ok, false)
   assert.equal(byId(await run(() => true), 'secrets').ok, true)
+})
+
+test('doctor fails the target check, and fetches nothing, when no admin URL or Super Admin email is set', async () => {
+  const fetched = []
+  const fetchFn = async (u) => { fetched.push(u); return { ok: true, status: 200 } }
+  const noUrl = config(); noUrl.env.adminUrl = ''
+  const checks = await doctor({ exec: fakeExec({}), config: noUrl, env: ENV, profile: 'web', fetchFn })
+  assert.equal(byId(checks, 'target').ok, false)
+  assert.match(byId(checks, 'target').fix, /ECOCREW_ADMIN_URL/)
+  assert.equal(byId(checks, 'admin-url').ok, false)
+  assert.deepEqual(fetched, [])
+  const noEmail = config(); noEmail.personas.superAdmin.email = ''
+  const t = byId(await doctor({ exec: fakeExec({}), config: noEmail, env: ENV, profile: 'web', fetchFn }), 'target')
+  assert.equal(t.ok, false)
+  assert.match(t.fix, /ECOCREW_SUPERADMIN_EMAIL/)
 })

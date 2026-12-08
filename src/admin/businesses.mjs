@@ -2,9 +2,13 @@
 import { NotApplicable } from '../not-applicable.mjs'
 import { capturePageApi, readTableRows } from './pageapi.mjs'
 
-/** Each tab and the status it asks /business/user for (web-admin cmpB2B: Block moves a business to failed, Unblock to approved). */
+/**
+ * Each tab and the status it asks /business/user for (web-admin cmpB2B: Block moves a business to failed, Unblock to approved).
+ * `also`: other statuses the tab may hold. The API returns "reviewed" rows on Active, and web-admin shows them as Active
+ * (cmpB2B/components/pending/InfoMarker.tsx treats approved and reviewed alike), so they are not misfiled.
+ */
 export const BUSINESS_TABS = [
-  { path: 'list-active', label: 'Active businesses', status: 'approved' },
+  { path: 'list-active', label: 'Active businesses', status: 'approved', also: ['reviewed'] },
   { path: 'list-pending', label: 'Pending businesses', status: 'pending' },
   { path: 'list-rejected', label: 'Rejected businesses', status: 'failed' }
 ]
@@ -19,7 +23,7 @@ export function judgeBusinessTabs(tabs) {
   const seen = new Map()
   for (const t of tabs) {
     for (const r of t.rows) {
-      if (r.status !== t.status) problems.push(`Business ${idOf(r)} is on ${t.label} with status "${r.status}" (the tab asks for ${t.status})`)
+      if (r.status !== t.status && !t.also?.includes(r.status)) problems.push(`Business ${idOf(r)} is on ${t.label} with status "${r.status}" (the tab asks for ${t.status})`)
       if (r.isDeleted) problems.push(`Business ${idOf(r)} is deleted but listed on ${t.label}`)
     }
   }

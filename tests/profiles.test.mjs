@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { loadConfig, validateConfig, passwordVarFor, personaNames, chooseProfile } from '../src/config.mjs'
 import { doctor } from '../src/doctor.mjs'
 
-const config = () => { const c = loadConfig(undefined, {}); c.personas.subAdmin = null; return c }
+const config = () => { const c = loadConfig(undefined, { ECOCREW_ADMIN_URL: 'https://x.sandbox.in', ECOCREW_SUPERADMIN_EMAIL: 'a@x.in' }); c.personas.subAdmin = null; return c }
 
 test('web profile needs only the Super Admin password; full also needs mobile secrets', () => {
   const env = { ECOCREW_SUPERADMIN_PASSWORD: 'x' }
@@ -36,7 +36,7 @@ test('doctor in web profile skips adb, phone, apps, maestro and notifications an
   const fetched = []
   const fetchFn = async (u) => { fetched.push(u); return { ok: true, status: 200 } }
   const checks = await doctor({ exec, config: config(), env: { ECOCREW_SUPERADMIN_PASSWORD: 'x' }, profile: 'web', fetchFn })
-  assert.deepEqual(checks.map((c) => c.id), ['node', 'admin-url', 'secrets'])
+  assert.deepEqual(checks.map((c) => c.id), ['node', 'target', 'admin-url', 'secrets'])
   assert.ok(checks.every((c) => c.ok), JSON.stringify(checks))
   assert.equal(fetched.length, 1)
 })
