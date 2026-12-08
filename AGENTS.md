@@ -11,7 +11,7 @@ A Node 24 (ESM, no build step) command-line tool plus a skill that tests the Eco
 - `node bin/ecocrew-qa.mjs chains list | map | run --id <chain> | run-all [--with-phone] [--with-changes]` runs chains. `needs --id <chain>` says what a chain still requires.
 - `node bin/ecocrew-qa.mjs run b2c [--resume <runId>] [--cancel-on-stop]` places and completes a real order. It changes data.
 - `node bin/ecocrew-qa.mjs run b2b [--resume <runId>] [--cancel-on-stop]` registers and approves a business, places, assigns and collects a business pickup. It changes data.
-- `bootstrap --city <c> --warehouse <w> [--no-admin]` creates the QA executive and manager from the Super Admin.
+- `bootstrap --city <c> [--only executive,manager,subadmin] [--warehouse <w>] [--admin-role <r>] [--no-admin]` creates the missing QA logins from the Super Admin and adds `ECOCREW_*_MOBILE` / `_EMAIL` / `_ROLE` / `_PASSWORD` to `~/.ecocrew-qa/.env` without overwriting set values (`src/admin/bootstrap.mjs`). A login with only half its variables set is skipped.
 
 ## Where things live
 
@@ -36,6 +36,7 @@ A Node 24 (ESM, no build step) command-line tool plus a skill that tests the Eco
 
 ## Safety and secrets
 
+- There is no default admin URL: `--url`, the config or `ECOCREW_ADMIN_URL` must name one, or target commands exit 2 (`missingTarget` in `src/config.mjs`). Non-secret identifiers (`ECOCREW_ADMIN_URL`, `_API_BASE`, `_CITY`, `_SUPERADMIN_EMAIL`, `_SUBADMIN_EMAIL`, `_SUBADMIN_ROLE`, `_CUSTOMER_MOBILE`, `_EXECUTIVE_MOBILE`, `_MANAGER_MOBILE`) are read from env over the config file (`ENV_FIELDS`).
 - Passwords and the customer OTP come from environment variables (`ECOCREW_<PERSONA>_PASSWORD`, `ECOCREW_CUSTOMER_OTP`) or the git-ignored `.env`. Never write one into a file, a test, a commit, a log or a chat message, and never echo it. Run output is scrubbed (`src/redact-files.mjs`); keep it that way when you add logging.
 - `.env`, `ecocrew.qa.config.json`, `sessions/` and `runs/` are git-ignored and personal. Do not commit them or paste their contents into issues or PRs.
 - A host whose name has no sandbox/staging/test word is treated as production: data changes need `--allow-production-writes` and the person's say-so for that host.

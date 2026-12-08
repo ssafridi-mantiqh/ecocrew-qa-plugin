@@ -30,20 +30,42 @@ npm install
 ```
 Open that folder in your agent and tell it: *"Read `skills/ecocrew-qa/SKILL.md` and follow it. Help me test the Web Admin at `<sandbox URL>`."* Without an agent, run the commands yourself, writing `node bin/ecocrew-qa.mjs` wherever the steps below say `ecocrew-qa`.
 
-## 2. Set your password
-Create the file `~/.ecocrew-qa/.env` (make the folder if it's missing) containing:
+## 2. Your admin URL and logins
+Create the file `~/.ecocrew-qa/.env` (make the folder if it's missing) containing at least:
 ```
+ECOCREW_ADMIN_URL=<your sandbox or staging Web Admin URL>
+ECOCREW_SUPERADMIN_EMAIL=<your Super Admin email>
 ECOCREW_SUPERADMIN_PASSWORD=<your password>
 ```
-The other variable names are in `.env.example`: `ECOCREW_SUBADMIN_PASSWORD`, `ECOCREW_CUSTOMER_OTP`, `ECOCREW_EXECUTIVE_PASSWORD`, `ECOCREW_MANAGER_PASSWORD`, `MAESTRO_BIN`. You only need the ones for the logins you have.
+There is **no default URL**. Nothing runs until `ECOCREW_ADMIN_URL` is set here, saved with `ecocrew setup --url <url>`, or given as `--url <url>`. A value in `.env` wins over the saved config, and `--url` / `--env` / `--city` win over both.
+
+Other names are in `.env.example`. You only need the ones for the logins you have:
+
+| Login | Variables |
+|---|---|
+| City | `ECOCREW_CITY` |
+| Sub-admin (role checks) | `ECOCREW_SUBADMIN_EMAIL`, `ECOCREW_SUBADMIN_ROLE`, `ECOCREW_SUBADMIN_PASSWORD` |
+| User App customer (phone) | `ECOCREW_CUSTOMER_MOBILE`, `ECOCREW_CUSTOMER_OTP` |
+| Pickup executive (phone) | `ECOCREW_EXECUTIVE_MOBILE`, `ECOCREW_EXECUTIVE_PASSWORD` |
+| Warehouse manager (phone) | `ECOCREW_MANAGER_MOBILE`, `ECOCREW_MANAGER_PASSWORD` |
+| Maestro, if not on your PATH | `MAESTRO_BIN` |
+
+Don't have a sub-admin, executive or manager login? On a sandbox or staging URL the plugin can create them for you from the Super Admin. See step 3.
 
 **Never paste a password into a chat, a bug report or a commit.**
 
-## 3. Configure and check
+## 3. Check, and fill in missing logins
 ```bash
-ecocrew setup --profile web    # asks for the admin URL and your login
-ecocrew check --profile web    # fix every ✗ before going on
+ecocrew check --profile web             # fix every ✗ before going on; "target" needs the URL and Super Admin email
+ecocrew needs --module roles            # what a module still needs (a login, a mobile, a password)
 ```
+If you'd rather save the URL and email in the config than in `.env`: `ecocrew setup --profile web --url <url> --email <super admin email> [--city <city>]`.
+
+When `needs` names a login you don't have, either put your own in `.env` (table above), or let the plugin create it:
+```bash
+ecocrew bootstrap --city <city> --only subadmin,executive,manager [--warehouse <name>] [--admin-role <role>]
+```
+It creates `QA-` accounts, asks before it creates anything, and adds them to `~/.ecocrew-qa/.env` without changing a value you already set. It refuses production URLs. Executives and managers can't be deleted afterwards, only blocked, so create only the ones you need. The User App customer can't be created: set `ECOCREW_CUSTOMER_MOBILE` and `ECOCREW_CUSTOMER_OTP` yourself.
 
 ## 4. First run
 ```bash
@@ -61,7 +83,7 @@ Read the report in `~/.ecocrew-qa/runs/<runId>/`. A check that doesn't apply to 
 - Don't use `--yes` or `--allow-production-writes` unless the owner has told you to.
 
 ## 6. Log bugs
-- A run ends by listing possible bugs and asking whether to save them. Say yes to get `runs/<runId>/bugs.csv`.
+- A run ends by listing possible bugs. On a terminal it asks whether to save them: say yes to get `runs/<runId>/bugs.csv`. Run from an agent, it saves the file without asking. `--save-bugs` / `--no-save-bugs` decide either way, and `ecocrew bug --from <runId>` writes it later.
 - For a bug you found by hand, run `ecocrew bug add`.
 - Nothing is sent anywhere. You add the rows to your tab of the bug sheet. Priorities are suggestions, so check them.
 - Before you file a bug, look at the matching admin setting. Slots, the pickup charge and `app_version` often explain an app difference.

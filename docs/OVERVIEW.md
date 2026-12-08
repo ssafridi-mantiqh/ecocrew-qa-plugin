@@ -20,7 +20,7 @@ The plugin runs those checks for you:
 
 ## How to use it
 1. **Install:** `/plugin marketplace add ssafridi-mantiqh/ecocrew-qa-plugin`, then `/plugin install ecocrew-qa@ecocrew-qa`.
-2. **Set up once:** put the Super Admin password in a `.env` file as `ECOCREW_SUPERADMIN_PASSWORD=...` (the file is never committed), then run `ecocrew setup --profile web` and `ecocrew check --profile web`. Fix any line marked with a cross.
+2. **Set up once:** in `~/.ecocrew-qa/.env` (never committed) put `ECOCREW_ADMIN_URL`, `ECOCREW_SUPERADMIN_EMAIL` and `ECOCREW_SUPERADMIN_PASSWORD`. There is no default URL. Then run `ecocrew check --profile web` and fix any line marked with a cross. Other logins go in the same file (names in `.env.example`), or `ecocrew bootstrap --only subadmin,executive,manager` creates them on a sandbox.
 3. **Run:**
    - one area: `ecocrew chains run --module warehouses`
    - one check: `ecocrew chains run --id stock-summary-adds-up`
