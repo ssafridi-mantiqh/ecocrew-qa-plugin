@@ -1,0 +1,18 @@
+# Users > User list against the API the page loads: the five cards equal /user/kpi (and active users do not exceed all users), the
+# table shows the /user page (name, mobile, email, Blocked). Then the first two users' View details pages: the profile and /user/:id
+# match the list row, and the Pickups table shows what /user/pickUp/:id returns (rows and values). Findings name user ids, not people.
+# Read-only; NotApplicable on an empty list.
+id: users-detail-matches-list
+kind: journey
+title: Users cards, list and user details agree with the API
+connects: [users]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-users
+    save: problems
+  - expect: empty
+    left: problems
+    explain: A Users card differs from /user/kpi, the table differs from the API page, or a user's details page differs from the list or its pickups API

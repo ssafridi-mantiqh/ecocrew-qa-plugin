@@ -5,8 +5,17 @@ import { parse } from 'yaml'
 
 export const MODULES = [
   'rate-card', 'roles', 'cities', 'warehouses', 'groups', 'executives', 'managers', 'payment-modes',
-  'ngos', 'orders', 'stock', 'dashboard', 'settlements', 'user-app', 'pickup-app', 'warehouse-app'
+  'ngos', 'orders', 'stock', 'dashboard', 'settlements', 'user-app', 'pickup-app', 'warehouse-app',
+  // one per Web Admin sidebar module the first sixteen did not name (docs/GOAL.md); `orders` means B2C pickup orders
+  'admin-users', 'users', 'businesses', 'slots', 'feeds', 'b2b-orders', 'ecostore', 'customer-issues',
+  'configuration', 'cancel-reasons', 'drives', 'festive-offers', 'faqs', 'rzp-ledger', 'drivers', 'b2b-rate-card'
 ]
+
+/** Modules web-admin hides from every admin (constant.js HIDDEN_MODULE_KEYS: driver, b2b_rate_card); counted again when shown. */
+export const HIDDEN_MODULES = ['drivers', 'b2b-rate-card']
+
+/** The modules that are Web Admin pages an admin can open (not the phone apps, not hidden ones), for the coverage percentage. */
+export const ADMIN_MODULES = MODULES.filter((m) => !['user-app', 'pickup-app', 'warehouse-app', ...HIDDEN_MODULES].includes(m))
 
 /** journey: follows one change across screens, apps or modules. audit: crawls pages and checks they behave (run once for the whole site by `ecocrew audit`). */
 export const KINDS = ['journey', 'audit']

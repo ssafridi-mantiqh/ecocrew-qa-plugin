@@ -4,7 +4,7 @@
 id: ecostore-master-filters-and-details
 kind: journey
 title: Eco store search, filters and detail views agree with the lists
-connects: [orders]
+connects: [ecostore]
 tags: [ecostore]
 needs:
   personas: [superAdmin]

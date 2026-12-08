@@ -1,0 +1,18 @@
+# Master directory > Razorpay ledgers. Every account holder (one per city) from /rzp-acc-ledger, and each one's transactions from
+# /rzp-acc-ledger/view-breakdown/<id> (all of them): the balance is credits less debits (VERIFIED 2026-12-07 on all 7 accounts) and equals
+# the list's balance, the entry count equals the API total, and entries are debit or credit with an amount above 0. The list table shows
+# names, cities and balances (₹, Indian grouping); the first account's page shows its current balance and transactions. Read-only.
+id: rzp-ledger-balances-add-up
+kind: journey
+title: Razorpay ledger balances are credits less debits and the pages show them
+connects: [rzp-ledger, settlements]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-rzp-ledgers
+    save: problems
+  - expect: empty
+    left: problems
+    explain: A ledger balance is not its credits less debits or differs from the list, an entry is malformed, or the list or ledger page differs from the API

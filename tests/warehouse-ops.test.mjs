@@ -1,8 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { judgeRowsAgainstApi } from '../src/admin/pageapi.mjs'
 import {
   parseNum, parseQuantities, parseListDate, parseFleetOverview, parseVehicleDetail, parseClientDetail, parsePending, vehicleStatusKey,
-  judgeStockSummary, judgeInwardList, judgeInwardRow, judgeOutwardRow, judgeDismantled, judgeFleet, judgeStatusFilter, judgeVehicleDetail, judgeClient
+  judgeStockSummary, judgeInwardList, judgeInwardRow, judgeOutwardRow, judgeDismantled, judgeFleet, judgeStatusFilter, judgeVehicleDetail, judgeClient, API_FIELDS
 } from '../src/admin/warehouse-ops.mjs'
 
 test('parseNum reads Indian grouping, signs and units', () => {
@@ -182,4 +183,18 @@ test('judgeClient checks identity, both balances and the ledger sum', () => {
   assert.deepEqual(judgeClient(row, detail, [{ type: 'Refund', amount: 1 }]), [])
   assert.deepEqual(judgeClient(row, detail, ledger.slice(0, 1), { complete: false }), [])
   assert.match(judgeClient(row, detail, ledger.slice(0, 2)).join(), /advances minus consumption/)
+})
+
+test('judgeRowsAgainstApi compares rows in order: numbers within 0.01, text loosely, IST dates, mobiles never printed', () => {
+  const api = [{ inward_id: 'i1', date: '2026-11-06T06:09:00.000Z', kg_quantity: 16, piece_quantity: 15, order_count: '2', amount: 120.5, type: 'user' }]
+  const row = { date: '06-11-2026, 11:39 AM', type: 'User', amount: 120.5, orders: 2, qty: { kg: 16, piece: 15 } }
+  assert.deepEqual(judgeRowsAgainstApi([row], api, API_FIELDS.inward, 'Inward'), [])
+  assert.match(judgeRowsAgainstApi([{ ...row, amount: 100 }], api, API_FIELDS.inward, 'Inward')[0], /row 1 shows amount "100", the API gives "120.5"/)
+  assert.match(judgeRowsAgainstApi([{ ...row, date: '06-11-2026, 06:09 AM' }], api, API_FIELDS.inward, 'Inward')[0], /date/)
+  assert.match(judgeRowsAgainstApi([row, row], api, API_FIELDS.inward, 'Inward')[0], /shows 2 row\(s\), the API answer the page loaded has 1/)
+  const client = { name: 'A', mobile: '9000000001', type: 'individual', balance: 70103, company: '-' }
+  const p = judgeRowsAgainstApi([client], [{ name: 'A', mobile: '9000000002', type: 'individual', balance: '70103.00', companyName: null }], API_FIELDS.client, 'Clients')
+  assert.equal(p.length, 1)
+  assert.ok(!p[0].includes('900000000'))
+  assert.deepEqual(judgeRowsAgainstApi([{ reg: 'KA01', ownership: 'Owned', status: 'In Maintenance', warehouse: 'Begur' }], [{ registrationNumber: 'KA01', ownership: 'owned', status: 'maintenance', warehouse: { area_name: 'Begur' } }], API_FIELDS.vehicle, 'Vehicles'), [])
 })

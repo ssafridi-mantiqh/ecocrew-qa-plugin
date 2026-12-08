@@ -17,13 +17,12 @@ test('ECOCREW_QA_HOME overrides everything', () => {
   assert.equal(h.feedbackDir(), '/x/home/feedback-bundles')
 })
 
-test('a local config in cwd keeps the old layout (development fallback)', () => {
+test('a config in the current folder does not change the home (only ECOCREW_QA_HOME does)', () => {
   const cwd = tmp()
   writeFileSync(join(cwd, 'ecocrew.qa.config.json'), '{}')
   const h = resolveHome({ env: {}, cwd, homedir: '/u' })
-  assert.equal(h.root, cwd)
-  assert.equal(h.runsDir(), join(cwd, 'runs'))
-  assert.equal(h.sessionsDir(), join(cwd, 'sessions'))
+  assert.equal(h.root, '/u/.ecocrew-qa')
+  assert.equal(resolveHome({ env: { ECOCREW_QA_HOME: cwd }, cwd, homedir: '/u' }).runsDir(), join(cwd, 'runs'))
 })
 
 test('default home is ~/.ecocrew-qa', () => {

@@ -4,7 +4,7 @@
 id: ecostore-orders-tabs-consistent
 kind: journey
 title: Eco store orders tabs agree with their statuses and the API
-connects: [orders]
+connects: [ecostore]
 tags: [ecostore]
 needs:
   personas: [superAdmin]

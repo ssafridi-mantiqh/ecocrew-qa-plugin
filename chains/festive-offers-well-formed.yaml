@@ -1,0 +1,18 @@
+# Master directory > Festive offers, every offer from /offers. Every offer's status must fit its dates (running not after its end,
+# expired not before it). Active offers (the User App shows them) must start before they end, give a cashback above 0 and not above
+# their order value, and not overlap another active offer at the same priority. The table's first page shows the API page: title,
+# From/To in India time, order value, cashback, ON/OFF. Read-only; NotApplicable with no offers.
+id: festive-offers-well-formed
+kind: journey
+title: Festive offers' status, dates and values hold and the table shows them
+connects: [festive-offers]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-festive-offers
+    save: problems
+  - expect: empty
+    left: problems
+    explain: An offer's status does not fit its dates, an active offer has bad values or overlaps another at its priority, or the table differs from the API

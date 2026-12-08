@@ -4,7 +4,7 @@
 id: configuration-dialog-requires-fields
 kind: journey
 title: The Add configuration dialog asks for its required fields
-connects: [dashboard]
+connects: [configuration]
 needs:
   personas: [superAdmin]
   mutates: false

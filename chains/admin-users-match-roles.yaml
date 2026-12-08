@@ -1,0 +1,17 @@
+# Admin users > Admins against Admin users > Roles, both read from the API (one large page each): an admin must not hold a role that was
+# deleted or renamed, every admin has a name, a valid email used by no one else, and at least one role. The Admins table's first page
+# must show the same admins, the same role names, and Block for an active admin / Unblock for a blocked one. Read-only.
+id: admin-users-match-roles
+kind: journey
+title: Admins hold only existing roles and the Admins table matches the API
+connects: [admin-users, roles]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-admin-users
+    save: problems
+  - expect: empty
+    left: problems
+    explain: An admin holds a role that is not on the Roles tab, lacks a name, email or role, shares an email, or the Admins table differs from the API

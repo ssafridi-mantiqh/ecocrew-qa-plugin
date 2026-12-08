@@ -55,3 +55,7 @@ test('a module selects only its journeys; the page-crawl audits are never part o
   assert.match(formatModuleMap(all), /^audit \(whole site.*\): crawl-everything$/m)
   assert.match(formatChainList(all), /crawl-everything: Crawl\n  audit; modules: roles, rate-card/)
 })
+
+test('formatModuleMap ends with how many Web Admin modules the shipped journeys cover', () => {
+  assert.match(formatModuleMap(chains), /Journeys cover \d+ of \d+ Web Admin modules \(\d+%\)\. Not yet: /)
+})

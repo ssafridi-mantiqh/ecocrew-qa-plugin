@@ -53,6 +53,7 @@ flowchart LR
 | Eco store | Ops | admin only | `ecostore` |
 | Stock, Inward, Outward, Fleet | Warehouse | Warehouse App | `warehouse-stock` |
 | Settlements | Finance | orders, executives, NGOs | `settlements` |
+| Users, Businesses, Slots, Feeds, Impacts, Drives, Festive offers, FAQs | Ops, Customer support | User App | `customers-content` |
 | Every page | all | | `cross-cutting` |
 
 Not covered yet: Warehouse App flows beyond stock (outward, dismantle, fleet, expenses, finance), the B2B warehouse unload and settlement legs.

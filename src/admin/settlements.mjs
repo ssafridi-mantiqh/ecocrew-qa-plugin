@@ -4,6 +4,7 @@
  * listed rows, that date filters narrow the rows without breaking the totals, and that every amount is a valid number. Read-only.
  */
 import { NotApplicable } from '../not-applicable.mjs'
+import { capturePageApi, readTableRows } from './pageapi.mjs'
 
 const APPROX = 0.01
 
@@ -333,4 +334,113 @@ export async function checkWarehouseExpenses(session) {
     amounts: [...document.querySelectorAll('main tbody td')].map((td) => td.innerText.trim()).filter((t) => t.includes('₹'))
   }))
   return judgeWarehouseExpenses({ href, text, amounts })
+}
+
+// ---- Pickup expense list row, details API and details page ----
+
+const EXPENSE_STATUS = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' }
+// pickupExpenseCategory in web-admin src/utils/constant.js (the list's Type column)
+const EXPENSE_TYPE = { food: 'Food', travelling: 'Travelling', 'vehicle-expense': 'Vehicle expense', repair: 'Repair', others: 'Others' }
+const inr = (n, digits) => parseFloat(n).toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+// shortcut: the page formats dates in the browser's zone; testers run in India, so IST. Pass the zone if that changes.
+const ddmmyyyy = (iso) => (iso ? new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata' }) : '-')
+// HTML collapses runs of whitespace, so "a  b" from the API shows as "a b"
+const html = (s) => String(s).replace(/\s+/g, " ").trim()
+
+/** The list's cells for one /pickup-expense row, the way columns.js in cmpPickupExpenses renders them (Sl no. and Actions left out). */
+export function expenseListCells(row) {
+  return [row.title || '-', ddmmyyyy(row.expense_date), row.executive_name || '-', row.executive_phone || '-',
+    `₹ ${row.amount ? inr(row.amount, 0) : '0'}`, EXPENSE_TYPE[row.category] ?? 'N/A', EXPENSE_STATUS[row.ex_status] ?? 'Approved']
+}
+
+/** Problems between the visible list rows (cell texts) and the first rows of the API answer the page loaded. Mobiles are compared, never printed. */
+export function judgeExpenseTable(cells, rows, label = 'Pickup expenses') {
+  const names = ['Title', 'Date', 'Pickup executive Name', 'Pickup executive no.', 'Amount', 'Type', 'Status']
+  const problems = []
+  cells.forEach((c, i) => {
+    const want = rows[i] ? expenseListCells(rows[i]) : null
+    if (!want) return problems.push(`${label}: table row ${i + 1} is not in the API answer`)
+    want.forEach((w, k) => {
+      if (c[k + 1] === html(w)) return
+      problems.push(k === 3 ? `${label}: row ${i + 1} (expense ${rows[i].ex_id}) shows a different executive mobile than the API` : `${label}: row ${i + 1} (expense ${rows[i].ex_id}) shows ${names[k]} "${c[k + 1]}", the API gives "${w}"`)
+    })
+  })
+  return problems
+}
+
+/** The "Label :- value" pairs of an expense details page; a label with no value takes the next line (the Status tag). */
+export function parseExpenseDetail(text) {
+  const lines = String(text ?? '').split('\n').map((l) => l.trim()).filter(Boolean)
+  const out = {}
+  lines.forEach((l, i) => {
+    const m = l.match(/^(.+?)\s*:-\s*(.*)$/)
+    if (m) out[m[1].trim()] = m[2].trim() || (lines[i + 1] ?? '')
+  })
+  return out
+}
+
+/**
+ * Problems for one pickup expense: the list row and /pickup-expense/:id agree, the details page shows that answer (MoreDetails.jsx in
+ * cmpPickupExpenses) and offers only the buttons its status allows (pending: Reject, Approve; rejected: Approve; approved: none).
+ * Mobile and email are compared, never printed.
+ */
+export function judgeExpenseDetail(row, detail, shown, buttons = []) {
+  const id = row.ex_id
+  const label = `Pickup expense ${id}`
+  const problems = []
+  const pairs = [['expenses_id', 'ex_id'], ['expenses_title', 'title'], ['expenses_status', 'ex_status'], ['expenses_category', 'category'],
+    ['executive_id', 'executive_id'], ['executive_name', 'executive_name'], ['executive_phone', 'executive_phone']]
+  for (const [d, r] of pairs) {
+    if (String(detail?.[d] ?? '') === String(row[r] ?? '')) continue
+    problems.push(/phone/.test(d) ? `${label}: the details API gives a different executive mobile than the list` : `${label}: the list gives ${r} "${row[r]}", the details API "${detail?.[d]}"`)
+  }
+  if (!close(parseAmount(detail?.expenses_amount), parseAmount(row.amount))) problems.push(`${label}: the list amount is ${row.amount}, the details API ${detail?.expenses_amount}`)
+  const want = {
+    'Expense title': detail?.expenses_title || '-',
+    Description: detail?.expenses_description || '-',
+    Status: EXPENSE_STATUS[detail?.expenses_status] ?? 'Pending',
+    Amount: `₹ ${detail?.expenses_amount ? inr(detail.expenses_amount, 2) : '0'}`,
+    Name: detail?.executive_name || '-',
+    'Mobile number': detail?.executive_phone || '-',
+    Email: detail?.executive_email || '-',
+    Pincode: detail?.executive_pincode || '-',
+    State: detail?.executive_state || '-'
+  }
+  for (const [k, w] of Object.entries(want)) {
+    if (shown[k] === html(w)) continue
+    problems.push(/Mobile|Email/.test(k) ? `${label}: the details page shows a different ${k} than its API` : `${label}: the details page shows ${k} "${shown[k] ?? '(missing)'}", its API gives "${w}"`)
+  }
+  const allowed = { pending: ['Approve', 'Reject'], rejected: ['Approve'] }[detail?.expenses_status] ?? []
+  const got = [...new Set(buttons)].sort()
+  if (got.join() !== allowed.join()) problems.push(`${label}: status ${detail?.expenses_status} offers ${got.join(', ') || 'no'} buttons, expected ${allowed.join(', ') || 'none'}`)
+  return problems
+}
+
+/**
+ * Pickup expenses list and details: the visible rows equal the page's API answer, and up to `perStatus` expenses of each status open a
+ * details page that matches the list row and its own API. Looks in the configured city first, then the others. Read-only: never presses
+ * Approve or Reject. NotApplicable when no city has an expense.
+ */
+export async function checkPickupExpenseDetails(session, { city = null, perStatus = 2 } = {}) {
+  const options = await session.cityOptions()
+  const order = [city, ...options.filter((c) => c !== city)].filter((c) => c && options.includes(c))
+  for (const name of order) {
+    const read = await readCityPickupExpenses(session, name)
+    const rows = read?.body?.data ?? []
+    if (!rows.length) continue
+    const problems = judgeExpenseTable(await readTableRows(session, { minCells: 8 }), rows, `Pickup expenses (${name})`)
+    const picks = Object.keys(EXPENSE_STATUS).flatMap((st) => rows.filter((r) => r.ex_status === st).slice(0, perStatus))
+    for (const row of picks) {
+      const path = `/pickup-expenses/view-expenses/${row.ex_id}`
+      const { detail } = await capturePageApi(session, { detail: (u) => new URL(u).pathname.endsWith(`/pickup-expense/${row.ex_id}`) }, () => session.goto(path))
+      await session.page.waitForFunction(() => /Pincode :-/.test(document.body.innerText) && !document.querySelector('.ant-skeleton'), null, { timeout: 30000 })
+      const { text, buttons } = await session.page.evaluate(() => ({
+        text: document.body.innerText,
+        buttons: [...document.querySelectorAll('button')].filter((b) => b.offsetParent).map((b) => b.innerText.trim()).filter((t) => /^(Approve|Reject)$/.test(t))
+      }))
+      problems.push(...judgeExpenseDetail(row, detail.body, parseExpenseDetail(text), buttons))
+    }
+    return problems
+  }
+  throw new NotApplicable(`No pickup expenses exist in any city (${options.join(', ')}), so there is no details page to open`)
 }

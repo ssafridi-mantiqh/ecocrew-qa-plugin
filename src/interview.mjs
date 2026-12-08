@@ -1,6 +1,7 @@
 /** One-question-at-a-time setup. `ask(question, default)` is injected so tests (and any UI) can script it. */
 import { writeFileSync } from 'node:fs'
 import { withDefaults } from './config.mjs'
+import { isProductionLike } from './safety.mjs'
 
 const orList = (choices) => choices.join(', ').replace(/, ([^,]*)$/, ' or $1')
 
@@ -100,4 +101,34 @@ export async function runWebInterview({ ask, existing }) {
   }
   c.city.name = await keep('City to test in (blank = the Super Admin works across all cities)', c.city.name)
   return c
+}
+
+/** The flags `ecocrew setup` takes instead of questions (agents and scripts have no terminal to answer on). */
+export const SETUP_FLAGS = ['--url', '--env', '--email', '--login', '--city']
+
+const flagValue = (argv, flag) => (argv.includes(flag) ? String(argv[argv.indexOf(flag) + 1] ?? '').trim() : '')
+
+/**
+ * Setup in one shot from flags, over the existing config: --url, --env <name for this URL>, --email (Super Admin),
+ * --login name=email, --city. Asks nothing; flags not given keep the existing (or default) values. Warnings say what to double-check.
+ */
+export function parseSetupArgs(argv, existing) {
+  const c = withDefaults(existing)
+  const url = flagValue(argv, '--url').replace(/\/+$/, '')
+  if (url) { c.env.adminUrl = url; c.env.apiBase = '' }
+  const envName = flagValue(argv, '--env')
+  if (envName) c.environments = { ...(c.environments ?? {}), [envName]: { adminUrl: c.env.adminUrl } }
+  const email = flagValue(argv, '--email')
+  if (email) c.personas.superAdmin.email = email
+  const login = flagValue(argv, '--login')
+  if (login) {
+    const [name, mail] = login.split('=').map((x) => x.trim())
+    if (!name || !mail) throw new Error('--login must look like name=email')
+    c.personas[name] = { ...(c.personas[name] ?? {}), email: mail }
+  }
+  const city = flagValue(argv, '--city')
+  if (city) c.city.name = city
+  // the env name is only a label: a production host saved as "sit" is still production
+  const warnings = isProductionLike(c.env.adminUrl) ? [`${c.env.adminUrl} looks like production${envName ? ` (saved as "${envName}")` : ''}: runs that change data will refuse it unless you add --allow-production-writes.`] : []
+  return { config: c, warnings }
 }

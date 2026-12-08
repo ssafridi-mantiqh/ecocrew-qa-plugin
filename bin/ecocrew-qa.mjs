@@ -15,13 +15,12 @@ import { checkRequirements } from '../src/needs.mjs'
 import { buildInventory } from '../src/registry/inventory.mjs'
 import { readSidebar, readSidebarGroups } from '../src/admin/roles.mjs'
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { buildBugRows, toCsv, parseCsv, offerBugs, addManualBug } from '../src/bug-report.mjs'
 import { realExec } from '../src/adb.mjs'
 import { doctor } from '../src/doctor.mjs'
 import { openRuntime } from '../src/runtime.mjs'
 import { runPreflight } from '../src/preflight.mjs'
-import { runInterview, runWebInterview, saveConfig } from '../src/interview.mjs'
+import { runInterview, runWebInterview, saveConfig, parseSetupArgs, SETUP_FLAGS } from '../src/interview.mjs'
 import { createInterface } from 'node:readline/promises'
 import { join, dirname } from 'node:path'
 import { createRunState, loadState } from '../src/state.mjs'
@@ -115,7 +114,8 @@ async function main(rawArgv) {
   loadEnvFile()
   let config = loadConfig(existsSync(CONFIG_PATH) ? CONFIG_PATH : undefined)
   const hasSession = (persona) => existsSync(sessionFilePath(home.sessionsDir(), config.env.adminUrl, persona))
-  try { config = applyOverrides(config, argv) } catch (err) { console.error(err.message); return 2 }
+  // setup's --url/--env/--city are what to save, not overrides for this run (an unsaved --env name would throw here)
+  if (cmd !== 'init') try { config = applyOverrides(config, argv) } catch (err) { console.error(err.message); return 2 }
   const allowProduction = argv.includes('--allow-production-writes')
   // help never starts a prompt or a browser: print and leave (agents in a non-interactive shell would hang otherwise)
   if (argv.includes('--help') || argv.includes('-h') || cmd === 'help') {
@@ -125,15 +125,24 @@ async function main(rawArgv) {
   }
   if (cmd === 'run' && argv.includes('--list')) { console.log(formatFlowMenu()); return 0 }
   if (['init', 'doctor', 'run', 'chains'].includes(cmd)) {
-    const shadows = home.root !== join(homedir(), '.ecocrew-qa') && !process.env.ECOCREW_QA_HOME
-    console.log(`State: ${home.root}${shadows ? ' (a config in this folder overrides ~/.ecocrew-qa)' : ''}`)
+    console.log(`State: ${home.root}`)
   }
   if (cmd === 'init') {
+    const existingConfig = existsSync(CONFIG_PATH) ? config : null
+    // flags, or no terminal to answer on (an agent's shell): save in one shot, never open a prompt
+    if (SETUP_FLAGS.some((f) => argv.includes(f)) || !process.stdin.isTTY) {
+      let saved
+      try { saved = parseSetupArgs(argv, existingConfig) } catch (err) { console.error(err.message); return 2 }
+      mkdirSync(dirname(CONFIG_PATH), { recursive: true })
+      saveConfig(CONFIG_PATH, saved.config)
+      for (const w of saved.warnings) console.log(`Warning: ${w}`)
+      console.log(`Saved ${CONFIG_PATH} (admin ${saved.config.env.adminUrl}). Passwords are never saved here: put them in your .env (see .env.example).`)
+      return 0
+    }
     const yes = argv.includes('--yes')
     const rl = createInterface({ input: process.stdin, output: process.stdout })
     const ask = (question, def) => rl.question(`${question}${def !== '' ? ` [${def}]` : ''}: `)
     try {
-      const existingConfig = existsSync(CONFIG_PATH) ? config : null
       const answered = argv.includes('--profile') && argv[argv.indexOf('--profile') + 1] === 'web' ? await runWebInterview({ ask, existing: existingConfig }) : await runInterview({ ask, existing: existingConfig, yes })
       mkdirSync(dirname(CONFIG_PATH), { recursive: true })
       saveConfig(CONFIG_PATH, answered)

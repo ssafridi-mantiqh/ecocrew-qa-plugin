@@ -1,0 +1,19 @@
+# Pickup expenses (Settlements) list and details: the visible list rows equal the API answer the page loaded (columns.js formats), and up to
+# two expenses of each status open /pickup-expenses/view-expenses/:id, whose API matches the list row and whose page shows that API with only
+# the buttons the status allows. Configured city first, else the first city with expenses; NotApplicable when none has any.
+# Read-only: never presses Approve or Reject. Warehouse expense details are not reached: their list is unreachable (bug B05).
+id: settlements-expense-details-match
+kind: journey
+title: Pickup expense list rows, details API and details page agree
+connects: [settlements]
+tags: [settlements]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-pickup-expense-details
+    save: problems
+  - expect: empty
+    left: problems
+    explain: A pickup expense's list row, its details API and its details page disagree

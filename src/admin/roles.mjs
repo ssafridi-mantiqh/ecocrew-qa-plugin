@@ -1,4 +1,6 @@
 /** Admin users > Roles (edit dialog tree), the signed-in admin's sidebar, and direct-URL access checks. */
+import { NotApplicable } from '../not-applicable.mjs'
+import { capturePageApi, readTableRows } from './pageapi.mjs'
 
 /**
  * Rows are {name, checked, disabled} read from the role dialog's module tree. The rows after "Warehouse" are the
@@ -200,4 +202,59 @@ export async function probeUrl(s, path) {
   }
   await s.page.waitForTimeout(1500)
   return classifyPage({ url: s.page.url(), text: await s.page.evaluate(PAGE_TEXT) })
+}
+
+// an admin's assignedRoles[].id is not the role's a_id: the link is the name (adminType = a_role), OBSERVED 2026-12-07
+const roleNameOf = (r) => String(r?.adminType ?? '').trim()
+const sameEmail = (e) => String(e ?? '').trim().toLowerCase()
+
+/**
+ * Admin users > Admins against Admin users > Roles (both from the API): every role an admin holds still exists,
+ * every admin has a name, an email and a role, and no email is used twice.
+ */
+export function judgeAdminUsers({ admins, roles }) {
+  const names = new Set(roles.map((r) => String(r.a_role).trim()))
+  const problems = []
+  const seen = new Set()
+  for (const a of admins) {
+    const who = `Admin "${a.name || a.id}"`
+    for (const r of a.assignedRoles ?? []) if (!names.has(roleNameOf(r))) problems.push(`${who} holds role "${roleNameOf(r)}", which is not on the Roles tab (deleted or renamed)`)
+    if (!/^\S+@\S+\.\S+$/.test(String(a.email ?? '').trim())) problems.push(`${who} has no valid email`)
+    else if (seen.has(sameEmail(a.email))) problems.push(`${who} has the same email as another admin`)
+    seen.add(sameEmail(a.email))
+    if (!(a.assignedRoles ?? []).length) problems.push(`${who} has no role`)
+  }
+  return problems
+}
+
+/** The Admins table's rows ([Sl, Name, Email, Admin role, City, Action]) against the API page it came from. */
+export function judgeAdminTable(apiPage, uiRows) {
+  const problems = uiRows.length === apiPage.length ? [] : [`The Admins table shows ${uiRows.length} rows but the API page has ${apiPage.length}`]
+  const rowFor = new Map(uiRows.map((r) => [sameEmail(r[2]), r]))
+  for (const a of apiPage) {
+    const row = rowFor.get(sameEmail(a.email))
+    const who = `Admin "${a.name || a.id}"`
+    if (!row) { problems.push(`${who} is in the API page but not in the table`); continue }
+    const norm = (list) => list.map((x) => String(x).trim()).filter(Boolean).sort().join(', ')
+    const want = norm((a.assignedRoles ?? []).map(roleNameOf))
+    const shown = norm(row[3].split(','))
+    if (shown !== want) problems.push(`${who}: the table shows role(s) "${shown}" but the API has "${want}"`)
+    // the action offered is the opposite of the state: Block for an active admin, Unblock for a blocked one
+    const action = row[5].trim()
+    if (action === 'Unblock' && !a.isBlocked) problems.push(`${who}: the table offers Unblock (blocked) but the API says active`)
+    if (action === 'Block' && a.isBlocked) problems.push(`${who}: the table offers Block (active) but the API says blocked`)
+  }
+  return problems
+}
+
+/** Opens Admin users > Admins, reads every admin and role from the API (one large page each) and the table, and returns the problems. Read-only. */
+export async function checkAdminUsers(s) {
+  await s.goto('/admin-users')
+  const { admins: page } = await capturePageApi(s, { admins: (u) => u.includes('/admin-auth/admins?') }, () => s.page.getByText('Admins', { exact: true }).first().click())
+  const admins = (await page.refetch({ params: { page: 1, limit: 1000 } })).result ?? []
+  const roles = (await page.refetch({ replace: ['admin-auth/admins', 'admin-roles'], params: { page: 1, limit: 1000 } })).data ?? []
+  if (!admins.length) throw new NotApplicable('There are no admins on Admin users > Admins')
+  // both tabs' tables are in the page (and it has no <main>): only the visible rows count
+  const uiRows = await readTableRows(s, { minCells: 6 })
+  return [...judgeAdminUsers({ admins, roles }), ...judgeAdminTable(page.body.result ?? [], uiRows)]
 }

@@ -1,0 +1,18 @@
+# NGOs, NGO payments, Payment modes, Cities, Rate card categories, Pickup executives, Warehouses and Warehouse managers: the first page of each table shows exactly the API answer the page loaded
+# (names, contacts, amounts, counts, ON/OFF). Their readers feed the User and Pickup App journeys, so a table that drifts from its API would
+# make those journeys compare the apps with the wrong thing. City-scoped lists use the configured city. Read-only.
+id: master-lists-match-api
+kind: journey
+title: Master directory lists and NGO payments show the API answer they loaded
+connects: [ngos, payment-modes, cities, rate-card, settlements, executives, warehouses, managers]
+tags: [ngos, payment-modes, cities, rate-card, executives, warehouses, managers]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-lists-against-api
+    save: problems
+  - expect: empty
+    left: problems
+    explain: A Master directory list shows something other than the API answer it loaded

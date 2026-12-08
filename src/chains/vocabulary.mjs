@@ -21,7 +21,13 @@ import { makeManagerData, firstWarehouseArea, findManager, warehouseManagers, ju
 import { fillManagerForm } from '../admin/bootstrap.mjs'
 import { submitEmptyExecutiveForm, fillExecutiveForm, makeExecutiveData, writeTinyPng, findExecutive, blockExecutive, judgeExecutiveRow } from '../admin/executive.mjs'
 import { captureScopedUrls, probeCrossCity } from './isolation.mjs'
-import { readDashboardTotals } from '../admin/dashboard.mjs'
+import { checkUsers } from '../admin/users.mjs'
+import { checkBusinesses } from '../admin/businesses.mjs'
+import { checkSlots } from '../admin/slots.mjs'
+import { checkFeeds } from '../admin/feeds.mjs'
+import { checkB2cOrders } from '../admin/b2c-orders.mjs'
+import { checkDrives, checkFestiveOffers, checkFaqs, checkRzpLedgers, checkListsAgainstApi } from '../admin/master-lists.mjs'
+import { readDashboardTotals, checkDashboardSections, dashboardAccessOf } from '../admin/dashboard.mjs'
 import { readPaymentModes, readNgos, readPaymentModeRows, pickModeToToggle, setPaymentMode } from '../admin/payments.mjs'
 import { parsePayoutOptions } from './payout.mjs'
 import { readDonationNgos } from './donation.mjs'
@@ -33,11 +39,12 @@ import { checkServedPincodes } from '../admin/serviceability.mjs'
 import { parseWarehouseAppStock, compareAppStockToAdmin } from './warehouseapp.mjs'
 import { checkB2bListsConsistent, checkB2bDetailMatchesList, checkB2bSearchByMobile } from '../admin/b2b.mjs'
 import { checkEcoMasterLists, checkEcoMasterFilters, checkEcoMasterDetails } from '../admin/ecostore-master.mjs'
-import { checkEcoStoreTabs, checkEcoStoreDetails, checkEcoCancelReasons } from '../admin/ecostore.mjs'
+import { checkEcoStoreTabs, checkEcoStoreDetails, checkEcoCancelReasons, checkPickupCancelReasons } from '../admin/ecostore.mjs'
+import { checkConfiguration } from '../admin/configuration.mjs'
 import { cancelCustomerOrders } from '../admin/ordercancel.mjs'
 import { checkCustomerIssuesHandoff } from '../admin/issues.mjs'
-import { checkPickupExpenses, checkAdminExpenses, checkNgoPayments, checkReferrals, checkWarehouseExpenses } from '../admin/settlements.mjs'
-import { readRoleModules, readSidebar, probeUrl, expectedSidebar, setRoleModule } from '../admin/roles.mjs'
+import { checkPickupExpenses, checkPickupExpenseDetails, checkAdminExpenses, checkNgoPayments, checkReferrals, checkWarehouseExpenses } from '../admin/settlements.mjs'
+import { readRoleModules, readSidebar, probeUrl, expectedSidebar, setRoleModule, checkAdminUsers } from '../admin/roles.mjs'
 import { makeCommentData, addComment, editComment, deleteComment, findComment, judgeRecord, makeRoleData, addRole, editRoleModules, readRoleChecked, roleListed, deleteRole } from '../admin/crud.mjs'
 import { checkWarehouseStock, checkWarehouseInward, checkWarehouseOutward, checkWarehouseDismantled, checkFleet, checkOutwardClients } from '../admin/warehouse-ops.mjs'
 
@@ -61,6 +68,28 @@ export const VOCABULARY = {
   },
   /** The sidebar entries the sub-admin's role should produce (args.role, else the configured sub-admin role), read from Admin users > Roles. */
   'read-role': hq(async (ctx, args, { session }) => expectedSidebar(await readRoleModules(session, args.role ?? ctx.config.personas.subAdmin?.role))),
+  /** Drives of every city: dates, group, not deleted; the table and one drive's page in the first city with drives. Read-only. */
+  'check-drives': async (ctx, args, { session }) => checkDrives(session, { city: args.city }),
+  /** FAQs and FAQ categories: text, categories, no repeats, the form's category list; both tables = API. Read-only. */
+  'check-faqs': async (ctx, args, { session }) => checkFaqs(session),
+  /** NGOs, NGO payments, Payment modes, Cities, Rate card categories, executives, warehouses, managers: each table's first page = the API answer it loaded. Read-only. */
+  'check-lists-against-api': async (ctx, args, { session }) => checkListsAgainstApi(session, { city: ctx.config.city?.name ?? null }),
+  /** Razorpay ledgers: every holder's balance = credits less debits and = the list; the list table and one ledger page = API. Read-only. */
+  'check-rzp-ledgers': async (ctx, args, { session }) => checkRzpLedgers(session),
+  /** Festive offers: status fits the dates; active offers have sane values and do not overlap at one priority; table = API. Read-only. */
+  'check-festive-offers': async (ctx, args, { session }) => checkFestiveOffers(session),
+  /** B2C pickup lists (every slot and order of the city) against /order, the first page against the table, one Ongoing order's OCC page. Read-only. */
+  'check-b2c-orders': async (ctx, args, { session }) => checkB2cOrders(session, { city: args.city }),
+  /** Feeds: cards = API totals, category counts add up, table = API, each category's posts API holds its count of posts. Read-only. */
+  'check-feeds': async (ctx, args, { session }) => checkFeeds(session),
+  /** Master time slots (/time-slot): valid times, display times, unique; the Slots page lists them; Manage By Date overrides name active slots. Read-only. */
+  'check-slots': async (ctx, args, { session }) => checkSlots(session),
+  /** Businesses Active/Pending/Rejected (all rows of the city, API and table) and the first active business's profile. Read-only. */
+  'check-businesses': async (ctx, args, { session }) => checkBusinesses(session, { city: args.city }),
+  /** Users list (cards, first page) and the first two users' details pages against the API the pages load. Read-only. */
+  'check-users': async (ctx, args, { session }) => checkUsers(session, { details: args.details ?? 2 }),
+  /** Admin users > Admins against Roles and against its own table: no admin holds a deleted role, emails present and unique, table = API page. Read-only. */
+  'check-admin-users': async (ctx, args, { session }) => checkAdminUsers(session),
   /** The labels in the signed-in persona's sidebar, read on the dashboard. */
   'read-sidebar': async (ctx, args, { session }) => {
     if (args.fresh) {
@@ -177,6 +206,21 @@ export const VOCABULARY = {
   /** The B2C dashboard totals for args.city (a city name). */
   'read-dashboard-totals': async (ctx, args, { session }) => readDashboardTotals(session, { city: args.city }),
   /**
+   * The dashboard as this persona shows exactly the sections its access allows: args.access ('all' | 'franchise'), or
+   * args.fromRole reads it from the configured sub-admin's role (Dashboard > All / Franchise) as the super admin.
+   * Returns the problems. NotApplicable when the role has no dashboard at all.
+   */
+  'check-dashboard-sections': async (ctx, args, { session }) => {
+    let access = args.access
+    if (args.fromRole) {
+      const role = ctx.config.personas.subAdmin?.role
+      if (!role) throw new NotApplicable('No sub-admin role is configured (personas.subAdmin.role)')
+      access = dashboardAccessOf((await readRoleModules(ctx.sessions.superAdmin, role)).granted)
+    }
+    if (access === 'none') throw new NotApplicable('The role grants no dashboard, so there are no sections to compare')
+    return checkDashboardSections(session, { access, city: args.city || undefined })
+  },
+  /**
    * Franchise isolation: the endpoints (args.endpoints, seen while args.pages load) where the sub-admin can read another city's
    * data (args.otherCity) by sending that city's warehouse ids. Read-only GETs. Should be none.
    */
@@ -203,6 +247,8 @@ export const VOCABULARY = {
   'check-navigation': async (ctx, args, { session }) => checkNavigation(session, args.paths.slice(0, args.limit ?? 30), JSON.parse(readFileSync(fileURLToPath(new URL('../../data/routes.json', import.meta.url)), 'utf8')).routes, { pairs: args.pairs ?? 4 }),
   /** Settlements: totals equal the listed rows, date filters narrow rows consistently, amounts are valid numbers. Read-only; returns the problems. */
   'check-pickup-expenses': hq(async (ctx, args, { session }) => checkPickupExpenses(session, { city: ctx.config.city?.name ?? null })),
+  /** Pickup expenses: list rows = the page's API; a few expenses per status open details that match the row and their own API. Read-only. */
+  'check-pickup-expense-details': hq(async (ctx, args, { session }) => checkPickupExpenseDetails(session, { city: ctx.config.city?.name ?? null })),
   'check-admin-expenses': hq(async (ctx, args, { session }) => checkAdminExpenses(session)),
   'check-ngo-payments': hq(async (ctx, args, { session }) => checkNgoPayments(session)),
   'check-referrals': hq(async (ctx, args, { session }) => checkReferrals(session)),
@@ -214,6 +260,10 @@ export const VOCABULARY = {
   'check-ecostore-details': async (ctx, args, { session }) => checkEcoStoreDetails(session, { perTab: args?.perTab ?? 2 }),
   /** Cancel eco store reasons (Admin and User): not empty, no blank, deleted or duplicate reason, table matches the API. Read-only. */
   'check-ecostore-cancel-reasons': async (ctx, args, { session }) => checkEcoCancelReasons(session),
+  /** Master directory > Cancel Pickup orders: Admin and User reasons present, unique, active, and the table = API. Read-only. */
+  'check-pickup-cancel-reasons': async (ctx, args, { session }) => checkPickupCancelReasons(session),
+  /** Master directory > Configuration for the city: charge slabs, app versions, percentages and numbers well formed; table = API page. Read-only. */
+  'check-configuration': async (ctx, args, { session }) => checkConfiguration(session, { city: args.city }),
   /** Eco store master data (Categories, Brands, All products): KPI and counts add up, names present and unique, prices valid numbers, tables match the API. Read-only. */
   'check-ecostore-master': async (ctx, args, { session }) => checkEcoMasterLists(session),
   /** Eco store master data: search and Active/Inactive filters narrow the lists consistently, on the API and on screen. Read-only. */

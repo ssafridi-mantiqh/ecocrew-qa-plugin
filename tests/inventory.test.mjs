@@ -50,3 +50,8 @@ test('external portals (such as Customer issues) are not in-app routes and are n
   assert.deepEqual(inv.personas.superAdmin.external, ['Customer issues'])
   assert.match(renderInventory(inv), /external portals.*Customer issues/i)
 })
+
+test('coverage.md says how many Web Admin modules the journeys on this run cover; audits and phone apps do not count', () => {
+  const md = buildCoverage({ chains: [{ id: 'j', kind: 'journey', connects: ['roles', 'user-app'] }, { id: 'a', kind: 'audit', connects: ['stock'] }], results: [], modules: ['roles', 'stock', 'cities', 'user-app'] })
+  assert.match(md, /Journeys on this run cover 1 of 3 Web Admin modules \(33%\)/)
+})

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { VOCABULARY } from '../src/chains/vocabulary.mjs'
-import { loadChains, validateChain, chainsForModule, MODULES } from '../src/chains/load.mjs'
+import { loadChains, validateChain, chainsForModule, MODULES, ADMIN_MODULES } from '../src/chains/load.mjs'
 
 const VOCAB = ['read-ratecard', 'read-item-picker']
 const good = () => ({
@@ -79,9 +79,18 @@ test('chainsForModule returns exactly the chains naming that module', () => {
   assert.deepEqual(chainsForModule([a, b], 'roles').map((c) => c.id), ['other'])
 })
 
-test('MODULES lists the sixteen module names from the design', () => {
-  assert.equal(MODULES.length, 16)
-  assert.ok(MODULES.includes('rate-card') && MODULES.includes('pickup-app') && MODULES.includes('settlements'))
+test('MODULES has the original sixteen plus one per Web Admin sidebar module (docs/GOAL.md)', () => {
+  assert.equal(MODULES.length, 32)
+  for (const m of ['rate-card', 'pickup-app', 'settlements', 'admin-users', 'users', 'businesses', 'slots', 'feeds', 'b2b-orders', 'ecostore', 'customer-issues', 'configuration', 'cancel-reasons', 'drives', 'festive-offers', 'faqs', 'rzp-ledger', 'drivers', 'b2b-rate-card']) assert.ok(MODULES.includes(m), m)
+  // drivers and b2b-rate-card are hidden by web-admin (HIDDEN_MODULE_KEYS), so they do not count until shown
+  assert.deepEqual(ADMIN_MODULES, MODULES.filter((m) => !['user-app', 'pickup-app', 'warehouse-app', 'drivers', 'b2b-rate-card'].includes(m)))
+})
+
+test('B2B and Eco store chains sit under their own modules, not the B2C "orders" module', () => {
+  const all = loadChains(fileURLToPath(new URL('../chains/', import.meta.url)), VOCABULARY)
+  for (const c of all.filter((c) => (c.tags ?? []).includes('b2b'))) assert.deepEqual(c.connects, ['b2b-orders'], c.id)
+  for (const c of all.filter((c) => c.kind === 'journey' && (c.tags ?? []).includes('ecostore'))) assert.ok(c.connects.includes('ecostore') && !c.connects.includes('orders'), c.id)
+  assert.ok(all.find((c) => c.id === 'configuration-dialog-requires-fields').connects.includes('configuration'))
 })
 
 test('a chain may carry a known reason; it must be a non-empty text', () => {

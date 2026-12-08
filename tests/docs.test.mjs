@@ -50,3 +50,10 @@ test('plugin.json uses only the supported Antigravity fields', () => {
   assert.equal(m.name, 'ecocrew-qa')
   assert.ok(m.suggestedPrompts.length >= 2)
 })
+
+test('docs/GOAL.md names all 14 Web Admin sidebar areas and AGENTS.md links it', () => {
+  const goal = readFileSync(new URL('../docs/GOAL.md', import.meta.url), 'utf8')
+  const areas = ['Dashboard', 'Admin users', 'Users', 'Businesses', 'Slots', 'Feeds', 'Impacts', 'Pickup orders', 'B2B pickups', 'Eco store orders', 'Customer issues', 'Warehouse', 'Master directory', 'Settlements']
+  for (const a of areas) assert.ok(goal.includes(a), `GOAL.md does not name "${a}"`)
+  assert.ok(readFileSync(new URL('../AGENTS.md', import.meta.url), 'utf8').includes('docs/GOAL.md'))
+})

@@ -1,5 +1,6 @@
 /** Argument parsing and text output for `ecocrew chains ...`. */
-import { MODULES, chainsForModule, journeysOf, auditsOf } from './load.mjs'
+import { MODULES, ADMIN_MODULES, chainsForModule, journeysOf, auditsOf } from './load.mjs'
+import { moduleCoverage } from '../coverage.mjs'
 
 const USAGE = 'Usage: ecocrew chains list [--module <m>] | map | run [--module <m>] [--tag <suite>] [--id <chain>] [--yes] [--resume <runId>] | run-all [--with-phone] [--with-changes] [--yes]'
 
@@ -34,11 +35,13 @@ export function selectChains(chains, { module = null, id = null, tag = null } = 
   return chains
 }
 
+const coverageLine = (c) => `Journeys cover ${c.covered} of ${c.total} Web Admin modules (${c.percent}%). Not yet: ${c.missing.join(', ') || 'none'}`
+
 export function formatModuleMap(chains) {
   return MODULES.map((m) => {
     const ids = journeysOf(chainsForModule(chains, m)).map((c) => c.id)
     return `${m}: ${ids.length ? ids.join(', ') : '(no journeys yet)'}`
-  }).concat(`audit (whole site, run by "ecocrew audit"): ${auditsOf(chains).map((c) => c.id).join(', ')}`).join('\n')
+  }).concat(`audit (whole site, run by "ecocrew audit"): ${auditsOf(chains).map((c) => c.id).join(', ')}`, coverageLine(moduleCoverage(chains, ADMIN_MODULES))).join('\n')
 }
 
 export function formatChainList(chains) {
