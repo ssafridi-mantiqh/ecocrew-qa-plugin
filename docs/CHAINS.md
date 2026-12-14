@@ -4,7 +4,7 @@ Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocr
 
 Each chain has a `kind`. **77 are journeys** (follow one change across screens, apps or modules; run by `ecocrew test <module>`). **13 are audits** (crawl pages; run by `ecocrew audit`): `generic-a11y-basics`, `generic-api-failure-handled`, `generic-dashboard-exports`, `generic-field-validation`, `generic-list-filters`, `generic-navigation`, `generic-refresh-safe`, `generic-search-probes`, `generic-session-expiry`, `list-pages-basics`, `list-pages-basics-subadmin`, `module-pages-smoke`, `rbac-every-module-route`.
 
-**Totals: 86 chains.** 70 are read-only and need no phone (`chains run-all`); 4 are read-only and use the phone (`--with-phone`); 12 change data (`--with-changes`), of which 5 also use the phone. 9 chains use the phone in all.
+**Totals: 90 chains.** 71 are read-only and need no phone (`chains run-all`); 4 are read-only and use the phone (`--with-phone`); 15 change data (`--with-changes`), of which 5 also use the phone. 9 chains use the phone in all.
 
 | Chain | What it checks | Modules | Needs |
 |---|---|---|---|

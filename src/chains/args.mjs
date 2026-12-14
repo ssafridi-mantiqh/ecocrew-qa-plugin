@@ -11,12 +11,14 @@ const RESOLVERS = {
     if (!mine?.readable) throw new Error(`The ${ctx.persona} sidebar was not read, so the visible pages are unknown`)
     return pathsForLabels(mine.labels, ctx.routes ?? {})
   },
-  city: (ctx) => ctx.config.city?.name ?? '',
+  // the configured city, else the one the admin header showed at run start (state.headerCity)
+  city: (ctx) => ctx.config.city?.name || ctx.state?.headerCity || '',
   async comparisonCity(ctx) {
     const set = ctx.config.city?.comparisonName
     if (set) return set
     const options = ctx.cityOptions ? await ctx.cityOptions() : []
-    const pick = options.find((c) => c && c !== ctx.config.city?.name)
+    const mine = ctx.config.city?.name || ctx.state?.headerCity
+    const pick = options.find((c) => c && c !== mine)
     if (!pick) throw input('input:comparisonCity', 'This check compares two cities and only one is available', 'set city.comparisonName in your config to another city and run again')
     ;(ctx.autoPicked ??= {}).comparisonCity = pick
     return pick

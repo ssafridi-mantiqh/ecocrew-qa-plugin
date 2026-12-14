@@ -12,6 +12,8 @@ const DATE = /^\d{1,2}[-/]\d{1,2}[-/]\d{2,4}$|^\d{4}-\d{2}-\d{2}/
 const PRIVATE = /mobile|phone|email|executive no/i
 // these headers hold averages, ratios or ratings: a Total row cannot be their sum
 const NOT_SUMMED = /average|avg|%|margin|rating/i
+// these headers count things: exact whole numbers that are never rounded, so their Total must add up exactly
+const COUNTED = /orders?\b|count|users?\b|customers?\b|pickups?\b|\bno\.|number of/i
 // shortcut: endpoints the dashboard asks for every city at once (web-admin eps.js sends no city or warehouse for them); update when eps.js scopes them
 export const GLOBAL_ENDPOINTS = ['/analysis/new-user-analysis', '/analysis/survey', '/analysis/user-survey-record', '/analysis/offers-analysis', '/analysis/cashback-analysis']
 
@@ -69,11 +71,21 @@ export function numbersIn(body, out = []) {
 /** formatNumber rounds counts to whole numbers and money to 2 decimals; a missing value (null) is shown as 0. */
 export const shows = (screen, api) => (api === null ? screen === 0 : Math.abs(screen - api) <= 0.011 || (Number.isInteger(screen) && Math.round(api) === screen))
 
-/** "/analysis/collection-analysis type=user": one name per widget request, so a refetch (city switch) replaces the older answer. */
-export function requestKey(url) {
+// the parameters a city switch changes; every other parameter (year, status, ...) tells two widgets on one endpoint apart
+// shortcut: a cache-busting parameter would keep an old city's answer too; add its name here if the dashboard starts sending one
+const SCOPE_PARAMS = new Set(['city', 'cityId', 'warehouseIds', 'warehouseId'])
+
+/** "/analysis/collection-analysis user": the endpoint and its kind (type or orderType). */
+export function baseKey(url) {
   const u = new URL(url)
   const kind = u.searchParams.get('type') ?? u.searchParams.get('orderType')
   return `${u.pathname.replace(/\/[0-9a-f-]{36}$/i, '')}${kind ? ` ${kind}` : ''}`
+}
+
+/** One name per widget request ("/analysis/x user year=2026"), the same for every city, so a refetch after a city switch replaces the older answer. */
+export function requestKey(url) {
+  const extra = [...new URL(url).searchParams].filter(([k]) => !SCOPE_PARAMS.has(k) && k !== 'type' && k !== 'orderType').map(([k, v]) => `${k}=${v}`).sort()
+  return [baseKey(url), ...extra].join(' ')
 }
 
 /** The last answer per widget request, in the order they were first asked. */
@@ -112,13 +124,15 @@ export function compareTable(title, table, rows) {
   for (const col of screenColumns(table)) {
     const filled = col.values.map((v, i) => [v, i]).filter(([v]) => v !== null)
     cells += filled.length
-    const hits = (k) => filled.filter(([v, i]) => k in flat[i] && shows(v, flat[i][k])).length
+    // a row without the field: formatNumber shows a missing value as 0, like null
+    const hits = (k) => filled.filter(([v, i]) => shows(v, flat[i][k] ?? null)).length
     const best = keys.map((k) => [k, hits(k)]).sort((a, b) => b[1] - a[1])[0] ?? [null, 0]
     if (best[1] === filled.length) { matched += filled.length; continue }
     if (filled.every(([v]) => v === 0)) { problems.push(`${title}: "${col.name}" shows 0 in every row, and no field of the API answer gives those values (the widget reads a field the API does not send)`); continue }
-    if (filled.length >= 2 && best[1] * 2 >= filled.length && best[1] > 0) {
+    // a real majority of at least two rows: one chance match (analytics answers are full of 0 and 1) is not enough
+    if (best[1] >= 2 && best[1] * 2 > filled.length) {
       matched += best[1]
-      for (const [v, i] of filled) if (!shows(v, flat[i][best[0]])) problems.push(PRIVATE.test(col.header) ? `${title}: row ${i + 1} "${col.name}" differs from the API` : `${title}: row ${i + 1} "${col.name}" shows ${v}, the API field ${best[0]} gives ${flat[i][best[0]]}`)
+      for (const [v, i] of filled) if (!shows(v, flat[i][best[0]] ?? null)) problems.push(PRIVATE.test(col.header) ? `${title}: row ${i + 1} "${col.name}" differs from the API` : `${title}: row ${i + 1} "${col.name}" shows ${v}, the API field ${best[0]} gives ${flat[i][best[0]] ?? 'nothing'}`)
       continue
     }
     notes.push(`${title}: "${col.name}" is computed on the screen (no API field equals it), not compared`)
@@ -137,11 +151,16 @@ export function judgeTotalRow(title, table) {
     const values = table.rows.map((r) => cellNumber(r[j]))
     if (values.some((v) => v === null)) return
     const sum = values.reduce((a, b) => a + b, 0)
+    // money is shown to 2 decimals; other whole numbers that are not counts (kg) are rounded per cell (formatNumber), so their
+    // sum drifts by less than 0.5 a row
+    const rounded = !COUNTED.test(h) && [total, ...values].every(Number.isInteger)
+    const off = Math.abs(total - sum)
+    const wrong = rounded ? off >= 0.5 * table.rows.length : off > 0.011 * table.rows.length
     if (NOT_SUMMED.test(h)) {
-      if (table.rows.length > 1 && Math.abs(total - sum) <= 0.011 * table.rows.length) notes.push(`${title}: the Total row adds up the "${h}" of every row (${total}), which is not an average (HYPOTHESIS: web-admin sums this column with sumField)`)
+      if (table.rows.length > 1 && !wrong) notes.push(`${title}: the Total row adds up the "${h}" of every row (${total}), which is not an average (HYPOTHESIS: web-admin sums this column with sumField)`)
       return
     }
-    if (Math.abs(total - sum) > 0.011 * table.rows.length) problems.push(`${title}: Total "${h}" is ${total}, its rows add up to ${Math.round(sum * 100) / 100}`)
+    if (wrong) problems.push(`${title}: Total "${h}" is ${total}, its rows add up to ${Math.round(sum * 100) / 100}`)
   })
   return { problems, notes }
 }
@@ -152,6 +171,7 @@ export function judgeTotalRow(title, table) {
  */
 export function judgeWidget({ title, table }, answers) {
   if (!table.rows.length) return { problems: [], notes: [], source: null }
+  if (!screenColumns(table).length) return { problems: [], notes: [`${title}: the table shows no numbers, so it was not compared with the API`], source: null }
   const tries = []
   for (const a of answers) for (const t of apiTables(a.body)) if (t.rows.length === table.rows.length) tries.push({ source: `${requestKey(a.url)}${t.path ? ` .${t.path}` : ''}`, ...compareTable(title, table, t.rows) })
   const total = judgeTotalRow(title, table)
@@ -207,7 +227,7 @@ const sum = (rows, key) => rows.reduce((a, r) => a + (Number(r?.[key]) || 0), 0)
  */
 export function crossWidgetNotes(answers, monthName) {
   const notes = []
-  const find = (key) => answers.find((a) => requestKey(a.url) === key)?.body
+  const find = (key) => answers.find((a) => baseKey(a.url) === key)?.body
   const month = String(monthName).toLowerCase()
   const kpis = find('/analysis/KPIs')
   if (kpis && typeof kpis === 'object') {
@@ -266,7 +286,10 @@ export async function checkDashboardWidgets(s, { city, quietMs = 5000, timeoutMs
   const onResponse = (r) => {
     if (r.request().method() !== 'GET' || !WIDGET_API(r.url())) return
     lastAt = Date.now()
-    pending.push(r.json().then((body) => responses.push({ url: r.url(), body }), () => {}))
+    // reserve the slot on arrival: a slow body from before a city switch must not land after the newer answer
+    const slot = { url: r.url(), body: undefined }
+    responses.push(slot)
+    pending.push(r.json().then((body) => { slot.body = body }, () => {}))
   }
   s.page.on('response', onResponse)
   try {
@@ -281,7 +304,8 @@ export async function checkDashboardWidgets(s, { city, quietMs = 5000, timeoutMs
     }
     await Promise.all(pending)
     if (!responses.length) throw new Error('The dashboard made no widget API requests (it may not have loaded)')
-    const answers = lastPerRequest(responses)
+    // newest answer per request first, then drop unreadable bodies, so an older city's answer never stands in for one
+    const answers = lastPerRequest(responses).filter((r) => r.body !== undefined)
     const problems = [...judgeWidgetScope(answers.map((a) => a.url), read.cityId)]
     const notes = []
     const widgets = []

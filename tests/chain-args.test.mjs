@@ -10,6 +10,15 @@ test('{{city}} is the configured city and plain values pass through untouched', 
   assert.deepEqual(await resolveArgs({ city: '{{city}}', n: 2, list: ['a'], x: 'Evening Slot' }, ctx()), { city: 'Home', n: 2, list: ['a'], x: 'Evening Slot' })
 })
 
+test('{{city}} falls back to the header city of the run, which never becomes the configured city', async () => {
+  const c = ctx({ state: { headerCity: 'Shown' }, cityOptions: async () => ['Shown', 'Other'] })
+  c.config.city = {}
+  assert.equal((await resolveArgs({ city: '{{city}}' }, c)).city, 'Shown')
+  assert.equal((await resolveArgs({ c: '{{comparisonCity}}' }, c)).c, 'Other', 'the comparison city is another city than the header one')
+  assert.equal(c.config.city.name, undefined, 'no login is switched to it before each step')
+  assert.equal((await resolveArgs({ city: '{{city}}' }, ctx({ state: { headerCity: 'Shown' } }))).city, 'Home', 'a configured city wins')
+})
+
 test('{{comparisonCity}}: configured name wins; otherwise the first other city in the live selector', async () => {
   const c = ctx(); c.config.city.comparisonName = 'Elsewhere'
   assert.equal((await resolveArgs({ c: '{{comparisonCity}}' }, c)).c, 'Elsewhere')

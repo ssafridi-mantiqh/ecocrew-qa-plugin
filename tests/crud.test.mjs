@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { makeCommentData, parseCommentRows, judgeRecord, makeRoleData, MASTER_RECORDS, masterRecordNames, judgeMasterList, deleteMasterRecords } from '../src/admin/crud.mjs'
+import { makeCommentData, parseCommentRows, judgeRecord, makeRoleData, MASTER_RECORDS, masterRecordNames, judgeMasterList, deleteMasterRecords, masterListRoom } from '../src/admin/crud.mjs'
 
 test('the throwaway comment and role are named after the run so a leftover can be found and cleanup is deterministic', () => {
   const c = makeCommentData('run-20261203-abc123')
@@ -57,4 +57,10 @@ test('judgeMasterList wants the present names listed and the absent ones gone, c
 
 test('deleteMasterRecords refuses any name that is not a QA- record, before opening a page', async () => {
   await assert.rejects(deleteMasterRecords(null, 'pickup-cancel-reason', ['QA-1-x', 'Change of plans']), /Refusing to delete "Change of plans"/)
+})
+
+test('masterListRoom refuses an add when the record could land on a second table page', () => {
+  assert.equal(masterListRoom(8, false), null)
+  assert.match(masterListRoom(10, false), /fills a table page \(10 rows\)/)
+  assert.match(masterListRoom(3, true), /more pages/)
 })

@@ -66,7 +66,7 @@ export function parseFlowArgs(argv) {
  */
 export function chainsForFlow(chains, flow, opts = {}) {
   const names = splitFlows(flow)
-  if (names.length < 2) return chainsForOneFlow(chains, flow, opts)
+  if (names.length < 2) return chainsForOneFlow(chains, names[0] ?? flow, opts) // "dashboard," or " dashboard " is one flow
   const unknown = names.filter((n) => !isOneWebFlow(n))
   if (unknown.length) throw new Error(`Unknown flow "${unknown.join(', ')}". Flows: ${FLOW_NAMES.join(', ')}`)
   const picked = new Map()

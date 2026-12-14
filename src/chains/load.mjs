@@ -59,6 +59,8 @@ export function validateChain(chain, vocabulary) {
   if (!Array.isArray(chain?.connects) || chain.connects.length === 0) errors.push('connects must list at least one module')
   for (const m of chain?.connects ?? []) if (!MODULES.includes(m)) errors.push(`connects: unknown module "${m}" (known: ${MODULES.join(', ')})`)
   if (!chain?.needs || !Array.isArray(chain.needs.personas)) errors.push('needs.personas must be a list')
+  // only the personas listed here are signed in for a run, so a step's admin: must be one of them
+  else for (const p of new Set([...(chain.steps ?? []), ...(chain.cleanup ?? [])].map((st) => st?.admin).filter(Boolean))) if (!chain.needs.personas.includes(p)) errors.push(`a step runs as admin: ${p}, which needs.personas does not list (that login would not be opened)`)
   if (chain?.tags !== undefined && !(Array.isArray(chain.tags) && chain.tags.every((t) => typeof t === 'string'))) errors.push('tags must be a list of words (for example: franchise, rbac)')
   if (!Array.isArray(chain?.steps)) errors.push('steps must be a list')
   else chain.steps.forEach((s, i) => errors.push(...validateStep(s, i + 1, verbs, 'steps')))

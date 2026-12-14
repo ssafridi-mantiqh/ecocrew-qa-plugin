@@ -83,3 +83,10 @@ test('several modules in one run: their chains merged once, unknown names refuse
   assert.throws(() => chainsForFlow(chains, 'dashboard,nope'), /Unknown flow "nope"/)
   assert.equal(parseFlowArgs(['run', 'dashboard,orders']).flow, 'dashboard,orders')
 })
+
+test('a flow name with a stray comma or spaces is the same flow', () => {
+  const ids = (f) => chainsForFlow(chains, f).map((c) => c.id).sort()
+  assert.ok(isWebFlow('dashboard,') && isWebFlow(' dashboard '))
+  assert.deepEqual(ids('dashboard,'), ids('dashboard'))
+  assert.deepEqual(ids(' dashboard '), ids('dashboard'))
+})

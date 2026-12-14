@@ -5,7 +5,7 @@ import { loadConfig, chooseProfile, personaNames, validateConfig, missingTarget 
 import { resolveHome } from '../src/home.mjs'
 import { loadEnvInto } from '../src/envfile.mjs'
 import { sessionFilePath } from '../src/admin/session.mjs'
-import { resolveApiBase } from '../src/apiguard.mjs'
+import { resolveApiBase, waitForApiBase } from '../src/apiguard.mjs'
 import { partitionByPersonas } from '../src/chains/personas.mjs'
 import { parseTerm, searchCity, summarizeFindings } from '../src/admin/diagnose.mjs'
 import { dumpScreen, describeScreen } from '../src/adb_ui.mjs'
@@ -264,14 +264,15 @@ async function main(rawArgv) {
     const rl = createInterface({ input: process.stdin, output: process.stdout })
     try {
       const ctx = { checkpoint: () => writeProgress({ state, runDir, secrets }), config, state, sessions: rt.sessions, maestro: rt.maestro, exec: rt.exec, env: process.env, secrets, runDir, gates: createGates(parseGateArgs(argv)), confirm: makeConfirm({ rl, yes: args.yes }), log: console.log }
-      // detection needs a few API calls: wait until the landing page has made them (at most 8 s), not a fixed 4 s
-      for (let waited = 0; !config.env.apiBase && waited < 8000 && !Object.values(rt.sessions).some((x) => x.detectedApiBase()); waited += 500) await Object.values(rt.sessions)[0].page.waitForTimeout(500)
-      // no city configured: use the one the admin header shows now (live state), so {{city}} is never an empty name
+      // detection needs a few API calls: wait until its answer has settled (at most 8 s), not a fixed 4 s
+      if (!config.env.apiBase) await waitForApiBase(() => Object.values(rt.sessions).map((x) => x.detectedApiBase()).find(Boolean) ?? null, (ms) => Object.values(rt.sessions)[0].page.waitForTimeout(ms))
+      // no city configured: {{city}} uses the one the admin header shows now (live state), so it is never an empty name. Only
+      // {{city}}: config.city.name stays empty, so no login is switched to that city before each step (a franchise admin may not have it).
       if (!config.city?.name) {
         const shown = await Object.values(rt.sessions)[0].currentCity().catch(() => null)
         if (shown) {
-          config.city = { ...config.city, name: shown }
-          ;(state.notes ??= []).push(`city.name is not set, so this run used the city the admin header showed: ${shown}. Set city.name (or ECOCREW_CITY) to choose another.`)
+          state.headerCity = shown
+          ;(state.notes ??= []).push(`city.name is not set, so this run's checks that name a city used the one the admin header showed: ${shown}. Set city.name (or ECOCREW_CITY) to choose another.`)
           console.log(`City: ${shown} (from the admin header; city.name is not set)`)
         }
       }

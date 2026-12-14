@@ -103,7 +103,8 @@ export const VOCABULARY = {
         await session.ensureLoggedIn()
       }
     }
-    await (args.fresh ? session.goto('/dashboard') : session.ensureShell())
+    // always reload: an earlier step (or a cleanup) may have changed this persona's role since the page was drawn
+    await session.goto('/dashboard')
     return readSidebar(session)
   },
   /** The paths (args.paths) that still load when typed directly as this persona: should be none for modules the role lacks. */
@@ -459,7 +460,7 @@ export const VOCABULARY = {
     const routes = JSON.parse(readFileSync(fileURLToPath(new URL('../../data/routes.json', import.meta.url)), 'utf8')).routes
     return rbacRouteSweep({
       routes,
-      readUniverse: async () => { await sup.ensureShell(); return readSidebar(sup) },
+      readUniverse: async () => { await sup.goto('/dashboard'); return readSidebar(sup) },
       readAllowed: async () => expectedSidebar(await readRoleModules(sup, args.role ?? ctx.config.personas.subAdmin?.role)),
       probe: (path) => probeUrl(sub, path),
       log: (m) => ctx.log?.(m)

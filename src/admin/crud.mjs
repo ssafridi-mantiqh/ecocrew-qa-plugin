@@ -8,6 +8,7 @@
  * upload, which is a human gate; Time slots and City can be deleted but a new one would change what customers and the apps offer.
  */
 import { qaName } from '../chains/mutate.mjs'
+import { NotApplicable } from '../not-applicable.mjs'
 
 /** A recognisable throwaway executive comment. The colour is a fixed non-default value: the colour input starts black and refuses to save while untouched. */
 export function makeCommentData(runId) {
@@ -315,11 +316,25 @@ export function judgeMasterList(title, names, { present = [], absent = [] }) {
 // the record's name is the second cell (Sl no., Reason / Label, ...)
 const MASTER_NAMES = () => [...document.querySelectorAll('main tbody tr.ant-table-row')].map((r) => r.querySelectorAll(':scope > td')[1]?.innerText.trim() ?? '')
 
-// shortcut: reads the first table page only (these lists hold under 10 rows); add paging if one grows past 10
-async function openMaster(s, spec) {
+const PAGE_ROWS = 10
+const HAS_NEXT_PAGE = () => Boolean(document.querySelector('main .ant-pagination-next:not(.ant-pagination-disabled)'))
+
+/** Whether the add may go ahead: a list that already fills a table page could put the new record on page 2, out of sight. Pure. */
+export function masterListRoom(rowCount, hasNextPage) {
+  return hasNextPage || rowCount >= PAGE_ROWS ? `the list already fills a table page (${rowCount} rows${hasNextPage ? ', more pages' : ''}), so a new record could land out of sight on page 2` : null
+}
+
+// shortcut: reads the first table page only; a list with a second page is refused (add) or fails (find, delete, cleanup), so a
+// record on page 2 is never reported as gone. Add paging here if these lists grow past 10 rows.
+async function openMaster(s, spec, { forAdd = false } = {}) {
   await s.goto(spec.path)
   await s.page.waitForSelector(ROW, { timeout: 30000 })
   await s.page.waitForTimeout(1500)
+  const more = await s.page.evaluate(HAS_NEXT_PAGE)
+  if (forAdd) {
+    const full = masterListRoom((await masterNames(s)).length, more)
+    if (full) throw new NotApplicable(`${spec.title}: ${full}`)
+  } else if (more) throw new Error(`${spec.title}: the list has a second page, which this check does not read; look for the QA- record there by hand`)
 }
 
 const masterNames = (s) => s.page.evaluate(MASTER_NAMES)
@@ -352,7 +367,7 @@ export async function listMasterNames(s, kind) {
 /** Adds the record through the Add dialog; returns the names listed afterwards. CHANGES DATA: delete it afterwards. */
 export async function addMasterRecord(s, kind, name, { waitMs = 15000 } = {}) {
   const spec = MASTER_RECORDS[kind]
-  await openMaster(s, spec)
+  await openMaster(s, spec, { forAdd: true })
   await s.page.locator('main button:has-text("Add")').first().click()
   await s.page.waitForTimeout(1200)
   const dialog = s.page.getByRole('dialog').last()

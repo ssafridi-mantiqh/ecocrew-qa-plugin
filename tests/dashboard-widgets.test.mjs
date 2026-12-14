@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cellNumber, cellParts, flattenRow, compareTable, judgeTotalRow, judgeWidget, judgeFigures, judgeWidgetScope, lastPerRequest, crossWidgetNotes } from '../src/admin/dashboard-widgets.mjs'
+import { cellNumber, cellParts, flattenRow, compareTable, judgeTotalRow, judgeWidget, judgeFigures, judgeWidgetScope, lastPerRequest, requestKey, crossWidgetNotes } from '../src/admin/dashboard-widgets.mjs'
 
 const API = 'https://api.example.test'
 const table = (head, rows, foot = []) => ({ head, rows, foot })
@@ -99,4 +99,33 @@ test('crossWidgetNotes flags the same month counted differently across widgets, 
   assert.ok(notes.some((n) => /installs and customers are both 500/.test(n)))
   assert.ok(notes.some((n) => /B2C orders in May differ between widgets: Monthly order details 10, Slot analysis 9/.test(n)))
   assert.ok(notes.every((n) => n.startsWith('HYPOTHESIS')))
+})
+
+test('review fixes: a row without the field counts as 0; one chance match is not a majority', () => {
+  assert.deepEqual(compareTable('W', table(['Count'], [['3'], ['5'], ['0']]), [{ c: 3 }, { c: 5 }, {}]).problems, [], 'formatNumber shows a missing field as 0')
+  const chance = compareTable('W', table(['X'], [['0'], ['7']]), [{ y: 0 }, { y: 3 }])
+  assert.deepEqual(chance.problems, [])
+  assert.match(chance.notes[0], /computed on the screen/)
+})
+
+test('review fixes: a table with no numbers is noted, not failed', () => {
+  const r = judgeWidget({ title: 'Executives', table: table(['Name', 'Area'], [['A', 'North'], ['B', 'South']]) }, [{ url: `${API}/analysis/x`, body: [{ n: 1 }] }])
+  assert.deepEqual(r.problems, [])
+  assert.match(r.notes[0], /shows no numbers/)
+})
+
+test('review fixes: whole-number columns may drift by rounding in the Total row', () => {
+  assert.deepEqual(judgeTotalRow('W', table(['Month', 'Weight'], [['a', '1'], ['b', '1'], ['c', '1']], ['Total', '4'])).problems, [])
+  assert.equal(judgeTotalRow('W', table(['Month', 'Weight'], [['a', '1'], ['b', '1']], ['Total', '9'])).problems.length, 1)
+  assert.equal(judgeTotalRow('W', table(['Month', 'Orders'], [['a', '1'], ['b', '1'], ['c', '1']], ['Total', '4'])).problems.length, 1, 'counts are never rounded')
+})
+
+test('review fixes: two widgets on one endpoint with other parameters keep both answers; a city switch still replaces', () => {
+  const r = lastPerRequest([
+    { url: `${API}/analysis/m?year=2025&city=1`, body: 'a' },
+    { url: `${API}/analysis/m?year=2026&city=1`, body: 'b' },
+    { url: `${API}/analysis/m?year=2026&city=2`, body: 'c' }
+  ])
+  assert.deepEqual(r.map((a) => a.body), ['a', 'c'])
+  assert.equal(requestKey(`${API}/analysis/x?type=user&city=1&year=2026`), '/analysis/x user year=2026')
 })

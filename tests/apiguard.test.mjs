@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { resolveApiBase } from '../src/apiguard.mjs'
+import { resolveApiBase, waitForApiBase } from '../src/apiguard.mjs'
 
 const sess = (base) => ({ superAdmin: { detectedApiBase: () => base } })
 const cfg = (apiBase) => ({ env: { adminUrl: 'https://x.sandbox.in', apiBase } })
@@ -29,4 +29,16 @@ test('a configured base that differs from the detected one is a warning, and the
   const r = resolveApiBase({ config: cfg('https://a/sandbox'), sessions: sess('https://a'), changesData: false })
   assert.match(r.warning, /mismatch/i)
   assert.throws(() => resolveApiBase({ config: cfg('https://a/sandbox'), sessions: sess('https://api.ecocrew.in'), changesData: true }), /production/i)
+})
+
+test('waitForApiBase waits until the detection stops changing, not for the first answer', async () => {
+  const answers = [null, 'https://api.x', 'https://api.x/sandbox', 'https://api.x/sandbox', 'https://api.x/sandbox', 'https://api.x/sandbox', 'https://api.x/sandbox']
+  let i = 0
+  const slept = []
+  const got = await waitForApiBase(() => answers[Math.min(i++, answers.length - 1)], async (ms) => slept.push(ms), { settleMs: 1000, stepMs: 500 })
+  assert.equal(got, 'https://api.x/sandbox')
+  assert.ok(slept.length <= 6)
+  let calls = 0
+  assert.equal(await waitForApiBase(() => null, async () => calls++, { maxMs: 2000, stepMs: 500 }), null)
+  assert.equal(calls, 4, 'gives up after maxMs when nothing is detected')
 })
