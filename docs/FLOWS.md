@@ -52,7 +52,7 @@ Run: `ecocrew order b2c`
    - Covered by: `ecocrew run b2c`
 4. **Admin shows the closed order with the right amounts** (orders, dashboard)
    - Rule: Admin received amount, material value and the User App total must agree.
-   - Chains: `dashboard-scoped-by-city`, `b2c-lists-consistent`
+   - Chains: `dashboard-scoped-by-city`, `dashboard-widgets-match-api`, `b2c-lists-consistent`
    - Covered by: `ecocrew run b2c`
 
 ## B2B pickups

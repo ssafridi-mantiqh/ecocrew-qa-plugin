@@ -28,6 +28,7 @@ import { checkFeeds } from '../admin/feeds.mjs'
 import { checkB2cOrders } from '../admin/b2c-orders.mjs'
 import { checkDrives, checkFestiveOffers, checkFaqs, checkRzpLedgers, checkListsAgainstApi } from '../admin/master-lists.mjs'
 import { readDashboardTotals, checkDashboardSections, dashboardAccessOf } from '../admin/dashboard.mjs'
+import { checkDashboardWidgets } from '../admin/dashboard-widgets.mjs'
 import { readPaymentModes, readNgos, readPaymentModeRows, pickModeToToggle, setPaymentMode } from '../admin/payments.mjs'
 import { parsePayoutOptions } from './payout.mjs'
 import { readDonationNgos } from './donation.mjs'
@@ -294,6 +295,13 @@ export const VOCABULARY = {
     for (const t of st.trail) ctx.log?.(`  applied ${t}`)
     for (const k of st.skipped) ctx.log?.(`  skipped ${k}`)
     return problems
+  },
+  /** Every dashboard widget for args.city against the API answers the page loaded (cells, Total rows, pills, KPI cards, city scoping). Returns the problems; differences that may be intended go to the report notes. Read-only. */
+  'check-dashboard-widgets': async (ctx, args, { session }) => {
+    const r = await checkDashboardWidgets(session, { city: args.city })
+    for (const w of r.widgets) ctx.log?.(`  ${w.title}: ${w.rows} row(s) from ${w.source ?? 'no matching API answer'}`)
+    if (r.notes.length) (ctx.state.notes ??= []).push(...r.notes)
+    return r.problems
   },
   /** Clicks every Export button on the dashboard, saves the files in the run folder, and returns the problems (no file, no table, a Total that does not add up, a total that differs from the screen). Read-only. */
   'check-dashboard-exports': async (ctx, args, { session }) => {

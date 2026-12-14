@@ -2,7 +2,7 @@
 
 Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocrew chains list` shows the same live.
 
-Each chain has a `kind`. **73 are journeys** (follow one change across screens, apps or modules; run by `ecocrew test <module>`). **13 are audits** (crawl pages; run by `ecocrew audit`): `generic-a11y-basics`, `generic-api-failure-handled`, `generic-dashboard-exports`, `generic-field-validation`, `generic-list-filters`, `generic-navigation`, `generic-refresh-safe`, `generic-search-probes`, `generic-session-expiry`, `list-pages-basics`, `list-pages-basics-subadmin`, `module-pages-smoke`, `rbac-every-module-route`.
+Each chain has a `kind`. **74 are journeys** (follow one change across screens, apps or modules; run by `ecocrew test <module>`). **13 are audits** (crawl pages; run by `ecocrew audit`): `generic-a11y-basics`, `generic-api-failure-handled`, `generic-dashboard-exports`, `generic-field-validation`, `generic-list-filters`, `generic-navigation`, `generic-refresh-safe`, `generic-search-probes`, `generic-session-expiry`, `list-pages-basics`, `list-pages-basics-subadmin`, `module-pages-smoke`, `rbac-every-module-route`.
 
 **Totals: 86 chains.** 70 are read-only and need no phone (`chains run-all`); 4 are read-only and use the phone (`--with-phone`); 12 change data (`--with-changes`), of which 5 also use the phone. 9 chains use the phone in all.
 
@@ -21,6 +21,7 @@ Each chain has a `kind`. **73 are journeys** (follow one change across screens, 
 | `dashboard-scoped-by-city` | Dashboard B2C totals differ between two cities | dashboard, cities, orders | read-only, as superAdmin |
 | `dashboard-hq-sections` | The full dashboard shows the HQ-only sections (Area-wise analysis tab, Monthly New Users, Cashback referral) and the shared figures | dashboard | read-only, as superAdmin; verb `check-dashboard-sections` |
 | `dashboard-matches-role-access` | The sub-admin's dashboard shows exactly the sections its role's Dashboard access (All or Franchise) allows | dashboard, roles | read-only, as superAdmin + subAdmin; verb `check-dashboard-sections` |
+| `dashboard-widgets-match-api` | Every dashboard widget (cells, Total rows, summary pills, KPI cards) shows what the API answered the page, and each widget request carries the selected city | dashboard, cities | read-only, as superAdmin; verb `check-dashboard-widgets` |
 | `admin-users-match-roles` | Every admin holds only roles that exist on the Roles tab, has a name, a unique email and a role, and the Admins table shows the API's rows, role names and Block state | admin-users, roles | read-only, as superAdmin; verb `check-admin-users` |
 | `users-detail-matches-list` | Users cards equal /user/kpi, the table shows the API page (name, email, Blocked), and two users' details pages show the same user and the pickups /user/pickUp returns | users | read-only, as superAdmin; verb `check-users` |
 | `businesses-tabs-and-profile` | Active, Pending and Rejected businesses hold only their API status (approved, pending, failed), none in two tabs or deleted, tables show the API pages, and an active business's profile is the same business | businesses | read-only, as superAdmin; verb `check-businesses` |
