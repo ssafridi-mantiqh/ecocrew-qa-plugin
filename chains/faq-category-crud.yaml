@@ -1,0 +1,45 @@
+# CHANGES DATA (temporarily): adds a FAQ category named QA-<run>-faq-category in Master directory > FAQs, Categories tab, renames it to
+# QA-<run>-faq-category-edited, deletes it, and reads the list again after a fresh page load to confirm it is gone. The cleanup always
+# runs and deletes it under either name if a step failed before the delete. Only the first tab is used.
+# Cannot catch: how the apps show the record, or a record that is listed on a second table page (these lists hold under 10 rows).
+id: faq-category-crud
+kind: journey
+title: A FAQ category can be added, renamed and deleted
+connects: [faqs]
+needs:
+  personas: [superAdmin]
+  mutates: true
+steps:
+  - admin: superAdmin
+    do: add-master-record
+    args: { kind: faq-category }
+    save: added
+  - expect: empty
+    left: added
+    explain: The new FAQ category is not listed after Save
+  - admin: superAdmin
+    do: edit-master-record
+    args: { kind: faq-category }
+    save: edited
+  - expect: empty
+    left: edited
+    explain: The rename did not reach the list (the new name is missing or the old one is still there)
+  - admin: superAdmin
+    do: delete-master-record
+    args: { kind: faq-category }
+    save: deleted
+  - expect: empty
+    left: deleted
+    explain: The FAQ category could not be deleted
+  - admin: superAdmin
+    do: find-master-record
+    args: { kind: faq-category }
+    save: left
+  - expect: empty
+    left: left
+    explain: The FAQ category is still listed after it was deleted
+cleanup:
+  - admin: superAdmin
+    do: remove-master-record
+    args: { kind: faq-category }
+    how: Open Master directory > FAQs, Categories tab, find the row named QA-<run>-faq-category (or ...-edited), press its bin icon and confirm

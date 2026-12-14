@@ -45,14 +45,14 @@ Run: `ecocrew order b2c`
    - Covered by: `ecocrew run b2c`
 2. **Admin assigns an executive** (orders, executives, cancel-reasons)
    - Rule: The order's group and city come from its address pincode.
-   - Chains: `pickup-cancel-reasons-valid`
+   - Chains: `pickup-cancel-reasons-valid`, `pickup-cancel-reason-crud`
    - Covered by: `ecocrew run b2c`
 3. **Executive collects, weighs and closes** (pickup-app, rate-card)
    - Rule: Payout mode follows the customer's last mode (Cash, UPI, Donation); the charges sheet shows only when B2C pickup charge is Active.
    - Covered by: `ecocrew run b2c`
 4. **Admin shows the closed order with the right amounts** (orders, dashboard)
    - Rule: Admin received amount, material value and the User App total must agree.
-   - Chains: `dashboard-scoped-by-city`, `b2c-lists-consistent`
+   - Chains: `dashboard-scoped-by-city`, `dashboard-widgets-match-api`, `b2c-lists-consistent`
    - Covered by: `ecocrew run b2c`
 
 ## B2B pickups
@@ -88,7 +88,7 @@ Run: `ecocrew chains run --id <chain>`
 
 1. **Products and cancel reasons** (ecostore, cancel-reasons)
    - Rule: No duplicate active products; discounted price not above price; cancel reasons non-empty and unique.
-   - Chains: `ecostore-master-data-well-formed`, `ecostore-master-filters-and-details`, `ecostore-cancel-reasons-valid`
+   - Chains: `ecostore-master-data-well-formed`, `ecostore-master-filters-and-details`, `ecostore-cancel-reasons-valid`, `ecostore-cancel-reason-crud`
 2. **Order tabs and details** (ecostore)
    - Rule: Tabs are consistent and a row's detail matches the list.
    - Chains: `ecostore-orders-tabs-consistent`, `ecostore-order-details-match-list`
@@ -154,7 +154,7 @@ Run: `ecocrew chains run --id <chain>`
    - Chains: `festive-offers-well-formed`
 7. **FAQs** (faqs)
    - Rule: Every FAQ has a question and an answer in a listed category; no question or category label repeats; the FAQ form offers every active category.
-   - Chains: `faqs-and-categories-consistent`
+   - Chains: `faqs-and-categories-consistent`, `faq-category-crud`
 
 ## Checks that apply to every module
 

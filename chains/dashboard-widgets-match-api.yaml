@@ -1,0 +1,18 @@
+# Every dashboard widget shows what the API answered the page itself: table cells, Total rows, summary pills and KPI cards, and each
+# widget request carries the selected city (or its warehouses). A column is tied to the API field that equals it in every row, so a
+# new widget is covered without code changes (src/admin/dashboard-widgets.mjs). Figures that may count different things are notes. Read-only.
+id: dashboard-widgets-match-api
+kind: journey
+title: Every dashboard widget shows what the API answered, for the selected city
+connects: [dashboard, cities]
+needs:
+  personas: [superAdmin]
+  mutates: false
+steps:
+  - admin: superAdmin
+    do: check-dashboard-widgets
+    args: { city: "{{city}}" }
+    save: problems
+  - expect: empty
+    left: problems
+    explain: A dashboard widget shows a figure the API did not send, a Total that does not add up, or data for another city

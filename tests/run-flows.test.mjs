@@ -73,3 +73,20 @@ test('every module flow names a known module, and the re-tagged modules have the
   for (const name of ['orders', 'b2b-orders', 'configuration', 'cancel-reasons', 'customer-issues', 'cities', 'dashboard', 'managers', 'ngos', 'stock']) assert.ok(Object.hasOwn(WEB_FLOWS, name), name)
   assert.ok(chainsForFlow(chains, 'b2b-orders').every((c) => c.id.startsWith('b2b-')))
 })
+
+test('several modules in one run: their chains merged once, unknown names refused', () => {
+  assert.ok(isWebFlow('dashboard,orders') && isWebFlow(' dashboard , orders ') && !isWebFlow('dashboard,b2c') && !isWebFlow(''))
+  const both = chainsForFlow(chains, 'dashboard,orders').map((c) => c.id)
+  const one = new Set([...chainsForFlow(chains, 'dashboard'), ...chainsForFlow(chains, 'orders')].map((c) => c.id))
+  assert.deepEqual(new Set(both), one)
+  assert.equal(both.length, one.size) // a chain in both modules runs once
+  assert.throws(() => chainsForFlow(chains, 'dashboard,nope'), /Unknown flow "nope"/)
+  assert.equal(parseFlowArgs(['run', 'dashboard,orders']).flow, 'dashboard,orders')
+})
+
+test('a flow name with a stray comma or spaces is the same flow', () => {
+  const ids = (f) => chainsForFlow(chains, f).map((c) => c.id).sort()
+  assert.ok(isWebFlow('dashboard,') && isWebFlow(' dashboard '))
+  assert.deepEqual(ids('dashboard,'), ids('dashboard'))
+  assert.deepEqual(ids(' dashboard '), ids('dashboard'))
+})

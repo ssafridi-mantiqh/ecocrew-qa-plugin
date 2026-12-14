@@ -118,3 +118,8 @@ test('the shipped chains: every kind is set, 13 audits crawl pages and no module
     'generic-refresh-safe', 'generic-search-probes', 'generic-session-expiry', 'list-pages-basics', 'list-pages-basics-subadmin', 'module-pages-smoke', 'rbac-every-module-route'
   ])
 })
+
+test('a step may only run as a persona the chain lists in needs.personas (only those logins are opened)', () => {
+  const c = { ...good(), steps: [{ admin: 'subAdmin', do: good().steps[0].do, save: 'x' }] }
+  assert.match(validateChain(c, VOCAB).join(';'), /admin: subAdmin, which needs.personas does not list/)
+})

@@ -17,3 +17,20 @@ export function resolveApiBase({ config, sessions, changesData, allowProduction 
   const warning = configured && detected ? compareApiBase(configured, detected) : null
   return { apiBase: real, source: configured && !detected ? 'configured' : configured && !warning ? 'configured' : detected ? 'detected' : 'configured', warning }
 }
+
+/**
+ * Waits until the detected API base has given the same answer for `settleMs` (at most `maxMs`). Taking the first answer is too early:
+ * two calls under one prefix (/sandbox/analysis/a, /sandbox/analysis/b) read as the bare origin until a call with another second
+ * segment arrives. `read()` returns the detection now (or null), `sleep(ms)` waits. Returns the last answer.
+ */
+export async function waitForApiBase(read, sleep, { maxMs = 8000, settleMs = 2000, stepMs = 500 } = {}) {
+  let last = read()
+  let stable = 0
+  for (let waited = 0; waited < maxMs && stable < settleMs; waited += stepMs) {
+    await sleep(stepMs)
+    const now = read()
+    stable = now && now === last ? stable + stepMs : 0
+    last = now
+  }
+  return last
+}

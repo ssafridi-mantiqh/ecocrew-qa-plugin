@@ -1,4 +1,4 @@
-# Clears this browser's cookies and opens protected pages: each must go to the sign-in page. Signs in again afterwards. Read-only.
+# Opens protected pages in a spare browser context without the login's cookies: each must go to the sign-in page. The run stays signed in. Read-only.
 id: generic-session-expiry
 kind: audit
 title: An expired session sends the person to sign-in

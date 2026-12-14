@@ -5,7 +5,7 @@ import { loadConfig, chooseProfile, personaNames, validateConfig, missingTarget 
 import { resolveHome } from '../src/home.mjs'
 import { loadEnvInto } from '../src/envfile.mjs'
 import { sessionFilePath } from '../src/admin/session.mjs'
-import { resolveApiBase } from '../src/apiguard.mjs'
+import { resolveApiBase, waitForApiBase } from '../src/apiguard.mjs'
 import { partitionByPersonas } from '../src/chains/personas.mjs'
 import { parseTerm, searchCity, summarizeFindings } from '../src/admin/diagnose.mjs'
 import { dumpScreen, describeScreen } from '../src/adb_ui.mjs'
@@ -237,7 +237,9 @@ async function main(rawArgv) {
     const runnable = personaOk.filter((c) => !blocked.some((b) => b.id === c.id))
     const skipped = [...personaSkipped, ...blocked]
     // only the logins the chains that will run actually use need a password
-    const neededPersonas = [...new Set(['superAdmin', ...runnable.flatMap((c) => c.needs.personas)])].filter((p) => personaNames(config).includes(p))
+    // a login no chain names is not opened (one window fewer); with none named, the super admin reads the pages
+    const named = [...new Set(runnable.flatMap((c) => c.needs.personas ?? []))].filter((p) => personaNames(config).includes(p))
+    const neededPersonas = named.length ? named : ['superAdmin']
     if (profile === 'web') {
       const problems = validateConfig(config, process.env, { profile, personas: neededPersonas, hasSession })
       if (problems.length) { console.error(`Cannot start (web profile):\n${problems.map((p) => `  - ${p}`).join('\n')}`); return 2 }
@@ -262,8 +264,18 @@ async function main(rawArgv) {
     const rl = createInterface({ input: process.stdin, output: process.stdout })
     try {
       const ctx = { checkpoint: () => writeProgress({ state, runDir, secrets }), config, state, sessions: rt.sessions, maestro: rt.maestro, exec: rt.exec, env: process.env, secrets, runDir, gates: createGates(parseGateArgs(argv)), confirm: makeConfirm({ rl, yes: args.yes }), log: console.log }
-      // detection needs a few API calls: give the dashboard a moment to make them
-      if (!config.env.apiBase) await Promise.all(Object.values(rt.sessions).map((x) => x.page.waitForTimeout(4000)))
+      // detection needs a few API calls: wait until its answer has settled (at most 8 s), not a fixed 4 s
+      if (!config.env.apiBase) await waitForApiBase(() => Object.values(rt.sessions).map((x) => x.detectedApiBase()).find(Boolean) ?? null, (ms) => Object.values(rt.sessions)[0].page.waitForTimeout(ms))
+      // no city configured: {{city}} uses the one the admin header shows now (live state), so it is never an empty name. Only
+      // {{city}}: config.city.name stays empty, so no login is switched to that city before each step (a franchise admin may not have it).
+      if (!config.city?.name) {
+        const shown = await Object.values(rt.sessions)[0].currentCity().catch(() => null)
+        if (shown) {
+          state.headerCity = shown
+          ;(state.notes ??= []).push(`city.name is not set, so this run's checks that name a city used the one the admin header showed: ${shown}. Set city.name (or ECOCREW_CITY) to choose another.`)
+          console.log(`City: ${shown} (from the admin header; city.name is not set)`)
+        }
+      }
       try {
         const api = resolveApiBase({ config, sessions: rt.sessions, changesData, allowProduction })
         state.apiBase = { value: api.apiBase, source: api.source }
@@ -274,7 +286,8 @@ async function main(rawArgv) {
         const sidebars = {}
         const groups = {}
         for (const [persona, session] of Object.entries(rt.sessions)) {
-          try { await session.goto('/dashboard'); sidebars[persona] = await readSidebar(session); groups[persona] = await readSidebarGroups(session) } catch { sidebars[persona] = null }
+          // the landing page already shows the sidebar: no second dashboard load (and its 26 analysis calls) per login
+          try { await session.ensureShell(); sidebars[persona] = await readSidebar(session); groups[persona] = await readSidebarGroups(session) } catch { sidebars[persona] = null }
         }
         const routeData = JSON.parse(readFileSync(fileURLToPath(new URL('../data/routes.json', import.meta.url)), 'utf8'))
         state.inventory = buildInventory({ sidebars, routes: routeData.routes, groups, external: routeData.external ?? [] })
