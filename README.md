@@ -1,19 +1,15 @@
 # ecocrew-qa-plugin
 
-A QA assistant for the Ecocrew **Web Admin** and the three apps around it (User, Pickup, Warehouse). It automates the repetitive checks a tester does by hand, on **any deployed Web Admin URL**. A **Super Admin login alone is enough**; add a city sub-admin (franchise model) or any other role and more checks switch on. Checks whose login you did not configure are **skipped**, never failed.
-
-You need the finished product and test credentials. You do **not** need the source code.
+A QA assistant for the Ecocrew **Web Admin** and the three apps around it (User, Pickup, Warehouse). It automates the repetitive checks a tester does by hand, on **any deployed Web Admin URL**. A **Super Admin login alone is enough**; add a city sub-admin (franchise model) or any other role and more checks switch on. Checks whose login you did not configure are **skipped**, never failed. You need the finished product and test credentials. You do **not** need the source code.
 
 ## What it does
 
 Two ways to test:
 
-1. **Order flows** (`run b2c`, `run b2b`; `run` alone shows a menu): `run b2b` registers a business in the User App, approves it in the admin, places a business pickup, assigns and collects it. `run b2c` places a real B2C order on the sandbox and walks it through the User App, the admin, the Pickup App, the Warehouse App and back, checking both admin views at every step.
+1. **Order flows** (`ecocrew order b2c`, `ecocrew order b2b`; `ecocrew list` shows what you can test): `run b2b` registers a business in the User App, approves it in the admin, places a business pickup, assigns and collects it. `run b2c` places a real B2C order on the sandbox and walks it through the User App, the admin, the Pickup App, the Warehouse App and back, checking both admin views at every step.
 2. **Chains** (`chains ...`): small checks that follow one change across connected modules ("change a role, does the sub-admin's sidebar change?", "is every rate-card item offered in the Pickup App?", "can a franchise admin read another city's data?"). Pick a module and run every chain that touches it, or run everything.
 
-Every run writes a report with: what passed, what failed, **known issues** (work in progress on the product side), differences between the two admin views, **backend and network findings** (5xx, slow calls, console errors), anything **Left behind** on the sandbox, and a last line saying whether a stronger model is needed (`Needs a stronger model: yes|no`).
-
-Chain list: [docs/CHAINS.md](docs/CHAINS.md). What it is and why (for Ecocrew staff): [docs/OVERVIEW.md](docs/OVERVIEW.md). Earlier acceptance notes: [docs/archive/](docs/archive/).
+Every run writes a report with: what passed, what failed, **known issues** (work in progress on the product side), differences between the two admin views, **backend and network findings** (5xx, slow calls, console errors), anything **Left behind** on the sandbox, and a last line saying whether a stronger model is needed (`Needs a stronger model: yes|no`). Chain list: [docs/CHAINS.md](docs/CHAINS.md). What it is and why (for Ecocrew staff): [docs/OVERVIEW.md](docs/OVERVIEW.md). Earlier acceptance notes: [docs/archive/](docs/archive/).
 
 ## What you need
 
@@ -83,9 +79,7 @@ Add `--yes` to skip the one question asked before data is changed (it never appr
 
 ## Human gates
 
-Some things are for a person to decide. The run then stops as **NEEDS HUMAN** (exit code 3) and the report says what is wanted and the exact command to continue: **file uploads** (for example the executive form's ID proof: `--approve <gateId>` uses the tool's tiny placeholder image, `--file <gateId>=<path>` uses your own file), **values only you know** (`customer.group`, `city.comparisonName` in your config), and, for later features, destructive actions, credentials and writes outside this machine. `--yes` never approves these.
-
-A check whose starting data is missing on that environment (no order for the configured customer, a warehouse with no stock) ends as **NOT APPLICABLE** (exit code 0): the report names what is missing, and nothing is counted as a failure.
+Some things are for a person to decide. The run then stops as **NEEDS HUMAN** (exit code 3) and the report says what is wanted and the exact command to continue: **file uploads** (for example the executive form's ID proof: `--approve <gateId>` uses the tool's tiny placeholder image, `--file <gateId>=<path>` uses your own file), **values only you know** (`customer.group`, `city.comparisonName` in your config), and, for later features, destructive actions, credentials and writes outside this machine. `--yes` never approves these. A check whose starting data is missing on that environment (no order for the configured customer, a warehouse with no stock) ends as **NOT APPLICABLE** (exit code 0): the report names what is missing, and nothing is counted as a failure.
 
 ## Safety
 
@@ -111,7 +105,7 @@ Write one YAML file in `chains/` (see any existing one). Steps are `admin: <pers
 
 ## Not covered yet
 
-UPI or Donation paid to the executive and the customer choosing UPI on a phone; payout visibility after the customer submits; an executive getting a new order before the warehouse unloads (needs a second customer); the Warehouse App beyond unloading; successful create or edit flows for most forms (only the executive and the slot override have one); filters on list pages; Eco store, Drives, Fleet and Driver (left out of the franchise model). See the acceptance doc for the full list.
+UPI or Donation paid to the executive and the customer choosing UPI on a phone; payout visibility after the customer submits; an executive getting a new order before the warehouse unloads (needs a second customer); the Warehouse App beyond unloading; the five Customer Support sub-lists (they need a Customer Support login); add, edit and delete for NGOs, the rate card and Feeds (their forms need an image upload, a human gate). Drivers and B2B rate card are hidden from every admin by the Web Admin, so they have nothing to test. `ecocrew chains map` shows what each module has.
 
 ## Portability
 
@@ -119,12 +113,6 @@ No chain names a sandbox city or group any more. `{{city}}` is your configured c
 
 Role permissions and sidebars are edited by hand while testing, so the tool reads them live and never compares with an earlier run. The report's "What this admin shows (live)" section lists sidebar items that are not in `data/routes.json` ("not tested yet") and `coverage.md` shows which modules have no chain at all.
 
-## Agent skill
+## Agents and developers
 
-For Antigravity or any agent: `skills/ecocrew-qa/SKILL.md`. A cheap model can start the commands and relay the report; hand over to a stronger model only when the last line says so.
-
-## Tests
-
-`npm test` runs the unit tests (no phone or network needed).
-
-Coding agents working on this repo should read `AGENTS.md` first.
+The agent skill (Antigravity or any agent) is `skills/ecocrew-qa/SKILL.md`: a cheap model can start the commands and relay the report, and hands over to a stronger model only when the last line says so. `npm test` runs the unit tests (no phone or network needed). Coding agents working on this repo should read `AGENTS.md` first.

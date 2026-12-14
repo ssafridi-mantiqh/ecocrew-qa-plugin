@@ -46,7 +46,7 @@ import { cancelCustomerOrders } from '../admin/ordercancel.mjs'
 import { checkCustomerIssuesHandoff } from '../admin/issues.mjs'
 import { checkPickupExpenses, checkPickupExpenseDetails, checkAdminExpenses, checkNgoPayments, checkReferrals, checkWarehouseExpenses } from '../admin/settlements.mjs'
 import { readRoleModules, readSidebar, probeUrl, expectedSidebar, setRoleModule, checkAdminUsers } from '../admin/roles.mjs'
-import { makeCommentData, addComment, editComment, deleteComment, findComment, judgeRecord, makeRoleData, addRole, editRoleModules, readRoleChecked, roleListed, deleteRole } from '../admin/crud.mjs'
+import { makeCommentData, addComment, editComment, deleteComment, findComment, judgeRecord, makeRoleData, addRole, editRoleModules, readRoleChecked, roleListed, deleteRole, MASTER_RECORDS, masterRecordNames, judgeMasterList, listMasterNames, addMasterRecord, editMasterRecord, deleteMasterRecords } from '../admin/crud.mjs'
 import { checkWarehouseStock, checkWarehouseInward, checkWarehouseOutward, checkWarehouseDismantled, checkFleet, checkOutwardClients } from '../admin/warehouse-ops.mjs'
 
 /** Marks a verb that works on pages without a city selector (HQ pages), so the runner skips the city step before it. */
@@ -622,6 +622,32 @@ export const VOCABULARY = {
   'delete-exec-comment': async (ctx, args, { session }) => ((await deleteComment(session, makeCommentData(ctx.state.runId).label)) ? [] : ['the QA comment was not listed, so nothing was deleted']),
   /** CLEANUP: deletes the run's QA comment if it is still listed. Safe to run when it is already gone. */
   'remove-exec-comment': async (ctx, args, { session }) => ((await deleteComment(session, makeCommentData(ctx.state.runId).label)) ? ['deleted'] : ['nothing to delete']),
+  /** CHANGES DATA: adds the run's QA-<run> record of args.kind (MASTER_RECORDS: pickup-cancel-reason, ecostore-cancel-reason, faq-category) and returns the problems found in the list afterwards. */
+  'add-master-record': async (ctx, args, { session }) => {
+    const { name } = masterRecordNames(ctx.state.runId, args.kind)
+    return judgeMasterList(MASTER_RECORDS[args.kind].title, await addMasterRecord(session, args.kind, name), { present: [name] })
+  },
+  /** CHANGES DATA: renames the run's QA record of args.kind through its Edit dialog; the problems say whether the list shows the new name only. */
+  'edit-master-record': async (ctx, args, { session }) => {
+    const { name, edited } = masterRecordNames(ctx.state.runId, args.kind)
+    return judgeMasterList(MASTER_RECORDS[args.kind].title, await editMasterRecord(session, args.kind, name, edited), { present: [edited], absent: [name] })
+  },
+  /** CHANGES DATA: deletes the run's QA record of args.kind (either name); one problem when neither was listed. Throws if it is still listed after. */
+  'delete-master-record': async (ctx, args, { session }) => {
+    const { name, edited } = masterRecordNames(ctx.state.runId, args.kind)
+    return (await deleteMasterRecords(session, args.kind, [edited, name])).length ? [] : [`the QA ${MASTER_RECORDS[args.kind].title.toLowerCase()} was not listed, so nothing was deleted`]
+  },
+  /** The run's QA record names of args.kind still listed, after a fresh page load (empty when gone). Read-only. */
+  'find-master-record': async (ctx, args, { session }) => {
+    const { name, edited } = masterRecordNames(ctx.state.runId, args.kind)
+    const listed = await listMasterNames(session, args.kind)
+    return [name, edited].filter((n) => listed.includes(n))
+  },
+  /** CLEANUP: deletes the run's QA record of args.kind under either name if it is still listed. Safe to run when it is already gone. */
+  'remove-master-record': async (ctx, args, { session }) => {
+    const { name, edited } = masterRecordNames(ctx.state.runId, args.kind)
+    return (await deleteMasterRecords(session, args.kind, [edited, name])).length ? ['deleted'] : ['nothing to delete']
+  },
   /** CHANGES DATA: adds a QA-<run> role (admin type, one module ticked) in Admin users > Roles and returns the problems found when its modules are read back. No admin user is attached to it. */
   'add-qa-role': hq(async (ctx, args, { session }) => {
     const data = makeRoleData(ctx.state.runId)

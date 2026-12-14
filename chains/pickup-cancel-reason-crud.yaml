@@ -1,0 +1,45 @@
+# CHANGES DATA (temporarily): adds a Pickup cancellation reason named QA-<run>-pickup-cancel-reason in Master directory > Cancellation reason > Pickup, Admin reasons tab, renames it to
+# QA-<run>-pickup-cancel-reason-edited, deletes it, and reads the list again after a fresh page load to confirm it is gone. The cleanup always
+# runs and deletes it under either name if a step failed before the delete. Only the first tab is used.
+# Cannot catch: how the apps show the record, or a record that is listed on a second table page (these lists hold under 10 rows).
+id: pickup-cancel-reason-crud
+kind: journey
+title: A Pickup cancellation reason can be added, renamed and deleted
+connects: [cancel-reasons, orders]
+needs:
+  personas: [superAdmin]
+  mutates: true
+steps:
+  - admin: superAdmin
+    do: add-master-record
+    args: { kind: pickup-cancel-reason }
+    save: added
+  - expect: empty
+    left: added
+    explain: The new Pickup cancellation reason is not listed after Save
+  - admin: superAdmin
+    do: edit-master-record
+    args: { kind: pickup-cancel-reason }
+    save: edited
+  - expect: empty
+    left: edited
+    explain: The rename did not reach the list (the new name is missing or the old one is still there)
+  - admin: superAdmin
+    do: delete-master-record
+    args: { kind: pickup-cancel-reason }
+    save: deleted
+  - expect: empty
+    left: deleted
+    explain: The Pickup cancellation reason could not be deleted
+  - admin: superAdmin
+    do: find-master-record
+    args: { kind: pickup-cancel-reason }
+    save: left
+  - expect: empty
+    left: left
+    explain: The Pickup cancellation reason is still listed after it was deleted
+cleanup:
+  - admin: superAdmin
+    do: remove-master-record
+    args: { kind: pickup-cancel-reason }
+    how: Open Master directory > Cancellation reason > Pickup, Admin reasons tab, find the row named QA-<run>-pickup-cancel-reason (or ...-edited), press its bin icon and confirm

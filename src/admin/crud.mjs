@@ -1,10 +1,10 @@
 /**
- * Add / edit / delete round trips on admin modules whose records the UI can delete again: Master directory > Executive comments
- * and Admin users > Roles. Every record carries a QA-<run> name (see qaName) so a leftover is easy to find, and every delete re-reads
- * the list and throws if the record is still there.
+ * Add / edit / delete round trips on admin modules whose records the UI can delete again: Master directory > Executive comments,
+ * Admin users > Roles, and the one-field Master directory lists in MASTER_RECORDS (cancellation reasons, FAQ categories). Every record
+ * carries a QA-<run> name (see qaName) so a leftover is easy to find, and every delete re-reads the list and throws if the record is still there.
  *
- * Modules NOT covered, and why (checked live 2026-12-03): Cancellation reason, Payment modes, Festive offers and Outward client have no
- * delete (only an ON/OFF switch or edit); NGOs and Feeds categories can be deleted but their forms refuse to save without an image
+ * Modules NOT covered, and why (checked live 2026-12-03): Payment modes, Festive offers and Outward client have no
+ * delete (only an ON/OFF switch or edit); cancellation reasons had none then and have a bin icon since (OBSERVED 2026-12-14); NGOs and Feeds categories can be deleted but their forms refuse to save without an image
  * upload, which is a human gate; Time slots and City can be deleted but a new one would change what customers and the apps offer.
  */
 import { qaName } from '../chains/mutate.mjs'
@@ -284,4 +284,112 @@ export async function deleteRole(s, name) {
   await s.page.waitForTimeout(3000)
   if (await roleListed(s, name)) throw new Error(`Role "${name}" is still listed after delete`)
   return true
+}
+
+/**
+ * Master directory lists whose record is one text field, with an Add dialog, an Edit dialog (pencil icon) and a bin icon. OBSERVED
+ * 2026-12-14: the cancellation reason lists now have a bin icon (they had none on 2026-12-03). Only the first tab is used (Admin
+ * reasons, FAQ Categories): admin reasons show in the admin's own cancel dialog, not in the apps.
+ */
+export const MASTER_RECORDS = {
+  'pickup-cancel-reason': { title: 'Pickup cancellation reason', path: '/master-directory/cancellation-reason/c-pickeup', input: '#basic_reason', save: 'SAVE', update: 'EDIT' },
+  'ecostore-cancel-reason': { title: 'Eco store cancellation reason', path: '/master-directory/cancellation-reason/c-eco-store', input: '#basic_reason', save: 'SAVE', update: 'EDIT' },
+  'faq-category': { title: 'FAQ category', path: '/master-directory/faqs/list-faqs', input: '#label', save: 'Save', update: 'Update' }
+}
+
+/** The run's throwaway record of this kind: its name, and the name the edit renames it to. */
+export function masterRecordNames(runId, kind) {
+  if (!MASTER_RECORDS[kind]) throw new Error(`Unknown master record kind "${kind}" (known: ${Object.keys(MASTER_RECORDS).join(', ')})`)
+  const name = qaName(runId, kind)
+  return { name, edited: `${name}-edited` }
+}
+
+/** Problems with the list after a step: `present` must be listed, `absent` must not (names compared exactly). */
+export function judgeMasterList(title, names, { present = [], absent = [] }) {
+  return [
+    ...present.filter((n) => !names.includes(n)).map((n) => `${title} "${n}" is not in the list`),
+    ...absent.filter((n) => names.includes(n)).map((n) => `${title} "${n}" is still in the list`)
+  ]
+}
+
+// the record's name is the second cell (Sl no., Reason / Label, ...)
+const MASTER_NAMES = () => [...document.querySelectorAll('main tbody tr.ant-table-row')].map((r) => r.querySelectorAll(':scope > td')[1]?.innerText.trim() ?? '')
+
+// shortcut: reads the first table page only (these lists hold under 10 rows); add paging if one grows past 10
+async function openMaster(s, spec) {
+  await s.goto(spec.path)
+  await s.page.waitForSelector(ROW, { timeout: 30000 })
+  await s.page.waitForTimeout(1500)
+}
+
+const masterNames = (s) => s.page.evaluate(MASTER_NAMES)
+
+/** Re-reads the list until `ready(names)` holds or `waitMs` passes; returns the last names read. */
+async function waitForNames(s, ready, waitMs) {
+  const deadline = Date.now() + waitMs
+  let names = []
+  do {
+    names = await masterNames(s)
+    if (ready(names)) return names
+    await s.page.waitForTimeout(1000)
+  } while (Date.now() < deadline)
+  return names
+}
+
+async function clickRowIcon(s, name, labels) {
+  const i = (await masterNames(s)).indexOf(name)
+  if (i < 0) throw new Error(`"${name}" is not listed`)
+  await s.page.locator(ROW).nth(i).locator(labels.map((l) => `td:last-child [aria-label="${l}"]`).join(', ')).first().click()
+  await s.page.waitForTimeout(1200)
+}
+
+/** The names listed on the record's page now. */
+export async function listMasterNames(s, kind) {
+  await openMaster(s, MASTER_RECORDS[kind])
+  return masterNames(s)
+}
+
+/** Adds the record through the Add dialog; returns the names listed afterwards. CHANGES DATA: delete it afterwards. */
+export async function addMasterRecord(s, kind, name, { waitMs = 15000 } = {}) {
+  const spec = MASTER_RECORDS[kind]
+  await openMaster(s, spec)
+  await s.page.locator('main button:has-text("Add")').first().click()
+  await s.page.waitForTimeout(1200)
+  const dialog = s.page.getByRole('dialog').last()
+  await dialog.locator(spec.input).fill(name)
+  await dialog.getByRole('button', { name: spec.save, exact: true }).click()
+  return waitForNames(s, (n) => n.includes(name), waitMs)
+}
+
+/** Renames the record through its Edit dialog; returns the names listed afterwards. CHANGES DATA. */
+export async function editMasterRecord(s, kind, name, newName, { waitMs = 15000 } = {}) {
+  const spec = MASTER_RECORDS[kind]
+  await openMaster(s, spec)
+  await clickRowIcon(s, name, ['form', 'edit'])
+  const dialog = s.page.getByRole('dialog').last()
+  await dialog.locator(spec.input).fill(newName)
+  await dialog.getByRole('button', { name: spec.update, exact: true }).click()
+  return waitForNames(s, (n) => n.includes(newName) && !n.includes(name), waitMs)
+}
+
+/**
+ * Deletes every listed record among `names` (bin icon, then the confirmation) and re-reads the list after a fresh page load. Only
+ * QA- names are accepted. Returns the names it deleted; throws if one is still listed after.
+ */
+export async function deleteMasterRecords(s, kind, names) {
+  for (const n of names) if (!String(n).startsWith('QA-')) throw new Error(`Refusing to delete "${n}": only QA- records may be deleted`)
+  const spec = MASTER_RECORDS[kind]
+  await openMaster(s, spec)
+  const deleted = []
+  for (const n of names) {
+    if (!(await masterNames(s)).includes(n)) continue
+    await clickRowIcon(s, n, ['delete'])
+    await s.page.locator('.ant-popconfirm, .ant-popover, [role="dialog"], [role="alertdialog"]').getByRole('button', { name: /^(Yes|Delete|OK|Confirm)$/i }).last().click()
+    await s.page.waitForTimeout(2500)
+    deleted.push(n)
+  }
+  if (!deleted.length) return deleted
+  const left = (await listMasterNames(s, kind)).filter((n) => deleted.includes(n))
+  if (left.length) throw new Error(`${spec.title} "${left.join('", "')}" is still listed after delete`)
+  return deleted
 }
