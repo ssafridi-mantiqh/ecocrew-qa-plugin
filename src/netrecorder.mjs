@@ -31,7 +31,7 @@ export function detectApiBase(urls, adminUrl) {
 
 export function createNetRecorder({ persona, apiBase, adminUrl = '' }) {
   const configured = String(apiBase ?? '').replace(/\/$/, '')
-  let step = null
+  let step = 'startup' // traffic before the first step (sign-in, landing page) is reported as startup
   const raw = []
   const errors = []
   const seenUrls = []

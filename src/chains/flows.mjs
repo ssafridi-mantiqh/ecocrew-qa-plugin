@@ -43,7 +43,13 @@ const ABOUT = { b2c: 'B2C order, end to end (phone, changes sandbox data)', b2b:
 /** Menu order. */
 export const FLOW_NAMES = [...ORDER_FLOWS, ...Object.keys(WEB_FLOWS), 'all']
 
-export const isWebFlow = (name) => name === 'all' || Object.hasOwn(WEB_FLOWS, name)
+const isOneWebFlow = (name) => name === 'all' || Object.hasOwn(WEB_FLOWS, name)
+
+/** The flow names in `dashboard,orders` (one run, one sign-in for several modules). */
+export const splitFlows = (flow) => String(flow ?? '').split(',').map((f) => f.trim()).filter(Boolean)
+
+/** A web flow, or a comma-separated list of them. */
+export const isWebFlow = (name) => splitFlows(name).length > 0 && splitFlows(name).every(isOneWebFlow)
 
 const valueOf = (argv, flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] ?? null : null)
 
@@ -58,8 +64,23 @@ export function parseFlowArgs(argv) {
  * The chains a web flow runs. Same rules as `chains run-all`: no phone and no data changes
  * unless --with-phone / --with-changes say so. `all` is run-all itself.
  */
-export function chainsForFlow(chains, flow, { withPhone = false, withChanges = false } = {}) {
-  if (!isWebFlow(flow)) throw new Error(`Unknown flow "${flow}". Flows: ${FLOW_NAMES.join(', ')}`)
+export function chainsForFlow(chains, flow, opts = {}) {
+  const names = splitFlows(flow)
+  if (names.length < 2) return chainsForOneFlow(chains, flow, opts)
+  const unknown = names.filter((n) => !isOneWebFlow(n))
+  if (unknown.length) throw new Error(`Unknown flow "${unknown.join(', ')}". Flows: ${FLOW_NAMES.join(', ')}`)
+  const picked = new Map()
+  for (const name of names) {
+    let some = []
+    try { some = chainsForOneFlow(chains, name, opts) } catch { /* a flow with nothing runnable is fine when another has chains */ }
+    for (const c of some) picked.set(c.id, c)
+  }
+  if (!picked.size) throw new Error(`No chain of flows "${flow}" can run with these options (try --with-phone or --with-changes)`)
+  return [...picked.values()]
+}
+
+function chainsForOneFlow(chains, flow, { withPhone = false, withChanges = false } = {}) {
+  if (!isOneWebFlow(flow)) throw new Error(`Unknown flow "${flow}". Flows: ${FLOW_NAMES.join(', ')}`)
   // `all` is every module journey; the page-crawl audits are their own flow so a module run never crawls the site
   const base = flow === 'all' ? journeysOf(chains) : flow === 'audit' ? auditsOf(chains) : journeysOf(selectChains(chains, WEB_FLOWS[flow]))
   const picked = selectForRunAll(base, { withPhone, withChanges })

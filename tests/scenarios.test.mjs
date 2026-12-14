@@ -168,3 +168,12 @@ test('evalAfterNavigation retries when the page navigates mid-read, and rethrows
   const always = { evaluate: async () => { throw new Error('Execution context was destroyed') }, waitForTimeout: async () => {} }
   await assert.rejects(() => evalAfterNavigation(always, () => 1, { tries: 2 }), /Execution context was destroyed/)
 })
+
+import { checkSessionExpiry } from '../src/admin/scenarios.mjs'
+test('the session-expiry check uses a spare signed-out page and never signs the run out', async () => {
+  let closed = false
+  const spare = { page: { url: () => 'https://a.test/auth/sign-in', goto: async () => {}, waitForTimeout: async () => {} }, close: async () => { closed = true } }
+  const main = { baseUrl: 'https://a.test', signedOutPage: async () => spare, context: { clearCookies: () => { throw new Error('must not clear the run cookies') } }, ensureLoggedIn: () => { throw new Error('must not sign in again') } }
+  assert.deepEqual(await checkSessionExpiry(main, ['/users', '/orders']), [])
+  assert.ok(closed)
+})

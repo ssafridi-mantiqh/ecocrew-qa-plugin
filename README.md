@@ -46,7 +46,7 @@ The command is `ecocrew`. The old `ecocrew-qa` name and the old verbs still work
 | `ecocrew setup` | `ecocrew-qa init` | Save your admin URL and logins |
 | `ecocrew check` | `ecocrew-qa doctor` | Is this machine ready? |
 | `ecocrew list` | `ecocrew-qa run` (menu) | What you can test |
-| `ecocrew test <module>` / `test all` | `ecocrew-qa run <flow>` | Run one module's journeys (or every module's) |
+| `ecocrew test <module>` / `test a,b,c` / `test all` | `ecocrew-qa run <flow>` | Run one module's journeys, several modules in one run (one sign-in), or every module's |
 | `ecocrew audit` | (new) | Whole-site page checks, read-only |
 | `ecocrew order b2c` / `order b2b` | `ecocrew-qa run b2c` / `run b2b` | A real sandbox order, end to end |
 | `ecocrew report` | (new) | Path and result of the latest report |

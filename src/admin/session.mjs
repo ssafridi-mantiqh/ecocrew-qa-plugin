@@ -84,6 +84,7 @@ export async function openSession({ persona, config, env = process.env, browser,
   const net = config.run?.network?.enabled === false ? null : createNetRecorder({ persona, apiBase: config.env.apiBase, adminUrl: config.env.adminUrl })
   net?.attach(context, page)
 
+  let signIns = 0
   async function signInOnce() {
     const password = env[passwordVar]
     if (!email) throw new Error(`personas.${persona}.email is not set in the config`)
@@ -98,6 +99,8 @@ export async function openSession({ persona, config, env = process.env, browser,
     // so a following page load does not land back on sign-in.
     await page.waitForSelector(APP_SHELL, { timeout: 30000 })
     if (stateFile) writePrivateFile(stateFile, JSON.stringify(await context.storageState()))
+    signIns++
+    process.stderr.write(`  ${persona}: signed in\n`) // a sign-in in the middle of a run shows up here
   }
 
   // the sandbox is sometimes slow (OBSERVED: sign-in pages timing out at 30 s): try up to three times before giving up
@@ -121,9 +124,23 @@ export async function openSession({ persona, config, env = process.env, browser,
       if (page.url() === 'about:blank') await page.goto(`${base}/dashboard`)
       if (needsLogin(page.url()) || (await settle(page)) === 'signin') await signIn()
     },
+    /** Stays on the current page when it already shows the app (sidebar); otherwise opens `path`. Saves a page load. */
+    async ensureShell(path = '/dashboard') {
+      if (page.url() !== 'about:blank' && !needsLogin(page.url()) && (await page.locator('aside li').count()) > 0) return
+      await session.goto(path)
+    },
     async goto(path) {
       await page.goto(`${base}${path}`)
       if (needsLogin(page.url()) || (await settle(page)) === 'signin') throw authError(page.url())
+    },
+    /**
+     * A page in a throwaway context holding this login's storage minus its cookies, as if the session had expired. The run's own
+     * login is never signed out by it. Close it with the returned close().
+     */
+    async signedOutPage() {
+      const { origins } = await context.storageState()
+      const spare = await browser.newContext({ storageState: { cookies: [], origins } })
+      return { page: await spare.newPage(), close: () => spare.close() }
     },
     detectedApiBase: () => net?.detectedApiBase?.() ?? null,
     cityOptions: () => readCityOptionsOn(page),
@@ -137,5 +154,6 @@ export async function openSession({ persona, config, env = process.env, browser,
     close: () => context.close()
   }
   await session.ensureLoggedIn()
+  if (!signIns) process.stderr.write(`  ${persona}: saved session reused\n`)
   return session
 }

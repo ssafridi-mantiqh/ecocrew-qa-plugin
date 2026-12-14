@@ -106,18 +106,21 @@ export function collapseBlankPages(problems, tried) {
   return problems
 }
 
-/** Clears the cookies and checks protected pages send the person to sign-in; signs in again afterwards. */
+/**
+ * Opens protected pages without the login's cookies and checks each sends the person to sign-in. Uses a throwaway context, so the
+ * run stays signed in (it used to clear the run's own cookies and sign in again after every page).
+ */
 export async function checkSessionExpiry(s, paths) {
   const problems = []
-  for (const path of paths) {
-    await s.context.clearCookies()
-    try {
-      await s.page.goto(`${s.baseUrl}${path}`)
-      await s.page.waitForTimeout(3000)
-      problems.push(...judgeSessionExpiry({ path, landedOn: s.page.url() }))
-    } finally {
-      await s.ensureLoggedIn()
+  const spare = await s.signedOutPage()
+  try {
+    for (const path of paths) {
+      await spare.page.goto(`${s.baseUrl}${path}`)
+      await spare.page.waitForTimeout(3000)
+      problems.push(...judgeSessionExpiry({ path, landedOn: spare.page.url() }))
     }
+  } finally {
+    await spare.close()
   }
   return problems
 }
