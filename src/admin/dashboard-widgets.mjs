@@ -25,8 +25,8 @@ export function cellNumber(text) {
   return m ? Number(m[1].replace(/,/g, '')) : null
 }
 
-/** The parts of a cell: "2/0" is two numbers (the cancelled-orders cells), anything else one or none. */
-export const cellParts = (text) => (/^\s*\d+\s*\/\s*\d+\s*$/.test(String(text)) ? String(text).split('/').map(cellNumber) : [cellNumber(text)])
+/** The parts of a cell: "2/0" is two numbers (cancelled orders), "1 / 3 / 1" three (Area-wise P/C/C); a date or anything else one or none. */
+export const cellParts = (text) => (/^\s*\d+(\s*\/\s*\d+)+\s*$/.test(String(text)) && !DATE.test(String(text).trim()) ? String(text).split('/').map(cellNumber) : [cellNumber(text)])
 
 /** An API row flattened to {key: number|null}: nested objects become "parent.child"; numeric strings become numbers. */
 export function flattenRow(row, prefix = '') {
@@ -121,6 +121,9 @@ export function compareTable(title, table, rows) {
   const notes = []
   let matched = 0
   let cells = 0
+  table.head.forEach((h, j) => {
+    if (table.rows.every((r) => String(r[j] ?? '').trim() === '-')) notes.push(`${title}: "${h}" shows "-" in every row, so it was not compared (the API may not send it, or sends it empty)`)
+  })
   for (const col of screenColumns(table)) {
     const filled = col.values.map((v, i) => [v, i]).filter(([v]) => v !== null)
     cells += filled.length
@@ -183,13 +186,30 @@ export function judgeWidget({ title, table }, answers) {
   return { problems: [...best.problems, ...total.problems], notes: [...best.notes, ...total.notes], source: best.source }
 }
 
-/** Summary pills and KPI cards ("Total B2C orders : 7"): each number must be somewhere in the answers. */
+/** The summary pills and the fields of the answer's countAndAmount[0] they show, first one set wins (web-admin RecentPerformance.tsx). */
+const PILL_FIELDS = {
+  'Total B2C orders': ['total_b2c_orders'],
+  'Total B2B orders': ['total_b2b_orders', 'total_orders'],
+  'Total orders value': ['total_order_amount', 'total_order_value']
+}
+
+/** Summary pills ("Total B2C orders : 7"): each equals its own field; one not in PILL_FIELDS must at least be somewhere in the answers. */
 export function judgeFigures(figures, answers) {
   const all = answers.flatMap((a) => numbersIn(a.body))
-  if (answers.some((a) => JSON.stringify(a.body)?.includes('null'))) all.push(0) // formatNumber shows null as 0
+  const summaries = answers.map((a) => a.body?.countAndAmount).filter(Array.isArray).at(-1)
   const problems = []
   for (const { title, text } of figures) {
     const n = cellNumber(String(text).split(/[:\n]/).pop())
+    const fields = PILL_FIELDS[String(text).split(':')[0].trim()]
+    if (fields && summaries) {
+      const row = summaries[0]
+      const shown = `${title}: "${String(text).replace(/\s+/g, ' ').trim()}"`
+      const field = fields.find((f) => row?.[f] != null)
+      const api = field ? Number(row[field]) : null // no summary row, or a null: the pill shows 0 or "-"
+      if (row && !fields.some((f) => f in row)) problems.push(`${shown}, but the API does not send its field ${fields.join(' or ')}`)
+      else if (n === null ? api !== null : !shows(n, api)) problems.push(`${shown}, the API field ${field ?? fields[0]} gives ${api}`)
+      continue
+    }
     if (n !== null && !all.some((x) => shows(n, x))) problems.push(`${title}: "${String(text).replace(/\s+/g, ' ').trim()}" is not in any API answer the page loaded`)
   }
   return problems
@@ -304,8 +324,18 @@ export function placeSections(sections) {
   })
 }
 
-/** Every widget against its own endpoint's answers: tables, "No data", and summary pills. Returns {problems, notes, widgets}. */
-export function judgeSections(sections, answers) {
+/** An answer that can be compared: not refused, not lost, and JSON. */
+const readable = (a) => a.body !== undefined && !(a.status >= 400)
+
+/** True when any of the texts ("label : 7", "title\n7") shows a number other than 0. */
+const showsFigure = (texts) => texts.some((t) => cellNumber(String(t).split(/[:\n]/).pop()))
+
+/**
+ * Every widget against its own endpoint's answers: tables, "No data", and summary pills. Returns {problems, notes, widgets}.
+ * `asked` also holds the requests that failed (those are reported by themselves): a widget that shows nothing and asked nothing is
+ * a note, because the page does not call every API every time (no survey exists, the city has no warehouse).
+ */
+export function judgeSections(sections, answers, asked = answers) {
   const problems = []
   const notes = []
   const widgets = []
@@ -313,8 +343,10 @@ export function judgeSections(sections, answers) {
     if (!source) notes.push(`${label}: this widget (or how often its title appears) is not in WIDGET_SOURCES, so its API was guessed`)
     const own = source ? answersFrom(answers, source) : answers
     const filled = tables.filter((t) => t.rows.length)
-    if (!own.length) problems.push(`${label}: its API (${source}) gave no answer, so what it shows cannot be trusted`)
-    else {
+    if (!own.length) {
+      if (filled.length || showsFigure(pills)) problems.push(`${label}: its API (${source}) gave no answer, so what it shows cannot be trusted`)
+      else if (!source || !answersFrom(asked, source).length) notes.push(`${label}: shows no data and did not ask its API (${source ?? 'unknown'}), for example no survey or no warehouse in this city, so it was not compared`)
+    } else {
       for (const table of filled) {
         const r = judgeWidget({ title: label, table }, own)
         problems.push(...r.problems)
@@ -333,10 +365,13 @@ export function judgeSections(sections, answers) {
 }
 
 /** The cards of one KPI tab, each against its own API field. `cards` are the cards' texts ("title\nvalue"). */
-export function judgeKpiTab(tab, cards, answers) {
+export function judgeKpiTab(tab, cards, answers, asked = answers) {
   const { source, cards: fields } = KPI_TABS[tab]
   const body = answersFrom(answers, source).at(-1)?.body
-  if (!body) return { problems: [`KPI tab ${tab}: its API (${source}) gave no answer`], notes: [] }
+  if (!body) {
+    if (!cards.length || showsFigure(cards)) return { problems: [`KPI tab ${tab}: its API (${source}) gave no answer`], notes: [] }
+    return { problems: [], notes: answersFrom(asked, source).length ? [] : [`KPI tab ${tab}: shows no figures and did not ask its API (${source}), for example no warehouse in this city, so it was not compared`] }
+  }
   const api = flattenRow(body)
   const shown = new Map(cards.map((c) => { const lines = c.split('\n').map((x) => x.trim()).filter(Boolean); return [lines[0], lines.slice(1).join(' ')] }))
   const problems = []
@@ -366,14 +401,15 @@ export function previousPeriod(text) {
 }
 
 /**
- * Did the widget ask its API for what was chosen? `answers` are the ones since the choice, `fits(searchParams)` says whether a
- * request carries it. Returns the answers that do, so the table is compared with those and never with the older ones.
+ * Did the widget ask its API for what was chosen? `asked` are the requests since the choice, failed ones included (a refused request
+ * was still sent), `fits(searchParams)` says whether one carries it. Returns the readable answers that do, so the table is compared
+ * with those and never with the older ones.
  */
-export function judgeFilterRequest({ label, source, chose, fits }, answers) {
-  const own = answersFrom(answers, source)
+export function judgeFilterRequest({ label, source, chose, fits }, asked) {
+  const own = answersFrom(asked, source)
   if (!own.length) return { problems: [`${label}: choosing ${chose} sent no request, so the filter does nothing`], answers: [] }
   const right = own.filter((a) => fits(new URL(a.url).searchParams))
-  return { problems: right.length ? [] : [`${label}: after choosing ${chose} the request does not ask for it`], answers: right }
+  return { problems: right.length ? [] : [`${label}: after choosing ${chose} the request does not ask for it`], answers: right.filter(readable) }
 }
 
 const sum = (rows, key) => rows.reduce((a, r) => a + (Number(r?.[key]) || 0), 0)
@@ -435,40 +471,52 @@ const WIDGET_API = (url) => /\/analysis\/|\/pickup-executive\/monthly-report/.te
  * Records the page's own widget requests. settle() waits until none is running, nothing shows a skeleton and it has been quiet for
  * `quietMs` (at most `timeoutMs`), then reads the page: timing comes from the page, so a slow browser waits as long as it needs.
  */
-function recordWidgets(s, { timeoutMs = 90000 } = {}) {
-  const responses = []
+export function recordWidgets(s, { timeoutMs = 90000 } = {}) {
+  const requests = [] // {url, status, body, error}, in the order they were sent
   const reading = []
-  const running = new Set()
+  const running = new Map()
   let lastAt = Date.now()
   const isWidget = (req) => req.method() === 'GET' && WIDGET_API(req.url())
-  const onRequest = (req) => { if (isWidget(req)) { running.add(req); lastAt = Date.now() } }
+  const onRequest = (req) => {
+    if (!isWidget(req)) return
+    // the slot is taken when the request is sent: a slow answer from before a city switch must not land after the newer one
+    const slot = { url: req.url(), status: null, body: undefined, error: null }
+    requests.push(slot)
+    running.set(req, slot)
+    lastAt = Date.now()
+  }
   const onEnd = (req) => { if (running.delete(req)) lastAt = Date.now() }
+  const onFailed = (req) => {
+    const slot = running.get(req)
+    if (slot) slot.error = req.failure()?.errorText ?? 'failed'
+    onEnd(req)
+  }
   const onResponse = (r) => {
-    if (!isWidget(r.request())) return
-    // reserve the slot on arrival: a slow body from before a city switch must not land after the newer answer
-    const slot = { url: r.url(), status: r.status(), body: undefined }
-    responses.push(slot)
+    const slot = running.get(r.request())
+    if (!slot) return
+    slot.status = r.status()
     reading.push(r.json().then((body) => { slot.body = body }, () => {}))
   }
-  const events = { request: onRequest, requestfinished: onEnd, requestfailed: onEnd, response: onResponse }
+  const events = { request: onRequest, requestfinished: onEnd, requestfailed: onFailed, response: onResponse }
   for (const [e, f] of Object.entries(events)) s.page.on(e, f)
   return {
-    count: () => responses.length,
+    count: () => requests.length,
     async settle(quietMs = 5000) {
       lastAt = Date.now()
       const end = Date.now() + timeoutMs
       for (;;) {
         await s.page.waitForTimeout(500)
         const read = await s.page.evaluate(READ_WIDGETS)
-        if ((Date.now() - lastAt >= quietMs && !running.size && !read.loading && responses.length) || Date.now() > end) return read
+        if ((Date.now() - lastAt >= quietMs && !running.size && !read.loading && requests.length) || Date.now() > end) return read
       }
     },
-    /** The newest answer per request since `from`; unreadable and refused ones are problems, never replaced by an older city's answer. */
+    /** The newest of each request since `from`: `asked` is all of them, `answers` the readable ones; the rest are problems, never replaced by an older city's answer. */
     async answers(from = 0) {
       await Promise.all(reading)
-      const last = lastPerRequest(responses.slice(from))
-      const bad = last.filter((r) => r.status >= 400 || r.body === undefined)
-      return { answers: last.filter((r) => !bad.includes(r)), problems: bad.map((r) => `${requestKey(r.url)}: the API answered ${r.status}${r.status < 400 ? ' with something that is not JSON' : ''}`) }
+      // the page itself drops requests when it navigates: not asked, not failed
+      const asked = lastPerRequest(requests.slice(from).filter((r) => !/ERR_ABORTED/.test(r.error ?? '')))
+      const why = (r) => (r.error ? `the request failed (${r.error})` : r.status === null ? 'the API did not answer in time' : `the API answered ${r.status}${r.status < 400 ? ' with something that is not JSON' : ''}`)
+      return { asked, answers: asked.filter(readable), problems: asked.filter((r) => !readable(r)).map((r) => `${requestKey(r.url)}: ${why(r)}`) }
     },
     stop: () => { for (const [e, f] of Object.entries(events)) s.page.off(e, f) }
   }
@@ -491,7 +539,7 @@ export async function checkDashboardWidgets(s, { city } = {}) {
   try {
     const read = await openDashboard(s, rec, city)
     const first = await rec.answers()
-    const { problems, notes, widgets } = judgeSections(read.sections, first.answers)
+    const { problems, notes, widgets } = judgeSections(read.sections, first.answers, first.asked)
     notes.push(...crossWidgetNotes(first.answers, new Date().toLocaleString('en-US', { month: 'long' })))
     const tabs = s.page.locator('.eco-tab')
     const labels = (await tabs.allInnerTexts()).map((x) => x.trim())
@@ -500,8 +548,8 @@ export async function checkDashboardWidgets(s, { city } = {}) {
       if (!labels.includes(tab)) { problems.push(`The KPI tab "${tab}" is missing`); continue }
       await tabs.nth(labels.indexOf(tab)).click()
       const now = await rec.settle(1500)
-      const { answers } = await rec.answers()
-      const r = tab === AREA_TAB ? judgeSections(now.sections, answers) : judgeKpiTab(tab, now.kpis, answers)
+      const { answers, asked } = await rec.answers()
+      const r = tab === AREA_TAB ? judgeSections(now.sections, answers, asked) : judgeKpiTab(tab, now.kpis, answers, asked)
       if (tab === AREA_TAB && !now.sections.length) problems.push(`The KPI tab "${tab}" shows no table`)
       problems.push(...r.problems)
       notes.push(...r.notes)
@@ -532,14 +580,15 @@ export async function checkDashboardFilters(s, { city } = {}) {
     const { sections } = await openDashboard(s, rec, city)
     const placed = placeSections(sections)
     // what is wrong before any filter is used is dashboard-widgets-match-api's finding, not a filter's: one bug, one report
-    const before = new Set(judgeSections(sections, (await rec.answers()).answers).problems)
+    const loaded = await rec.answers()
+    const before = new Set(judgeSections(sections, loaded.answers, loaded.asked).problems)
     const at = (i) => s.page.locator('.eco-section').nth(i)
     const judge = async (chosen, from) => {
       const now = placeSections((await rec.settle()).sections)
-      const { answers, problems: failed } = await rec.answers(from)
+      const { asked, problems: failed } = await rec.answers(from)
       problems.push(...failed)
       for (const c of chosen) {
-        const r = judgeFilterRequest(c, answers)
+        const r = judgeFilterRequest(c, asked)
         problems.push(...r.problems)
         used.push(`${c.label}: ${c.chose}`)
         // judged as the whole page, so a repeated title keeps its place, then narrowed to this widget
@@ -570,6 +619,7 @@ export async function checkDashboardFilters(s, { city } = {}) {
       const texts = await buttonTexts(at(i))
       const n = texts.findIndex((x) => previousPeriod(x))
       if (!source || n < 0) continue
+      if (!answersFrom(loaded.asked, source).length) { notes.push(`${label}: did not ask its API when the page loaded (for example no survey, or no warehouse in this city), so its month or year filter was not tried`); continue }
       const to = previousPeriod(texts[n])
       await at(i).locator('.eco-section-header button').nth(n).click()
       const panel = s.page.getByRole('dialog').last()

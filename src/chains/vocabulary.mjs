@@ -309,7 +309,7 @@ export const VOCABULARY = {
     const r = await checkDashboardFilters(session, { city: args.city })
     for (const u of r.used) ctx.log?.(`  ${u}`)
     if (r.notes.length) (ctx.state.notes ??= []).push(...r.notes)
-    if (!r.used.length) throw new NotApplicable('no dashboard widget has a warehouse, month or year filter')
+    if (!r.used.length) throw new NotApplicable('no dashboard widget has a warehouse, month or year filter that can be tried for this city')
     return r.problems
   },
   /** Clicks every Export button on the dashboard, saves the files in the run folder, and returns the problems (no file, no table, a Total that does not add up, a total that differs from the screen). Read-only. */
