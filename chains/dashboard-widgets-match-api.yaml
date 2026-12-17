@@ -8,6 +8,11 @@ connects: [dashboard, cities]
 needs:
   personas: [superAdmin]
   mutates: false
+inputs:
+  - id: city
+    kind: city
+    question: Which city should the dashboard widgets be read for?
+    default: { from: city }
 steps:
   - admin: superAdmin
     do: check-dashboard-widgets

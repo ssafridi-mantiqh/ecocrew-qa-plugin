@@ -44,6 +44,7 @@ The command is `ecocrew`. The old `ecocrew-qa` name and the old verbs still work
 | `ecocrew list` | `ecocrew-qa run` (menu) | What you can test |
 | `ecocrew test <module>` / `test a,b,c` / `test all` | `ecocrew-qa run <flow>` | Run one module's journeys, several modules in one run (one sign-in), or every module's |
 | `ecocrew audit` | (new) | Whole-site page checks, read-only |
+| `ecocrew intake <module>` | (new) | Ask what to test with (city, group, order, ...) and save it for the run |
 | `ecocrew order b2c` / `order b2b` | `ecocrew-qa run b2c` / `run b2b` | A real sandbox order, end to end |
 | `ecocrew report` | (new) | Path and result of the latest report |
 
@@ -54,6 +55,7 @@ The command is `ecocrew`. The old `ecocrew-qa` name and the old verbs still work
 | `ecocrew diagnose --order <id>\|--phone <mobile> [--all-cities]` | Read-only triage: searches every order list (B2C and B2B; ongoing, completed, cancelled) for the id or mobile and says where it lives. Searches the configured city; `--all-cities` searches every city. |
 | `ecocrew screen` | Prints what is on the connected phone's screen and where to tap, using `adb` only (the fallback when Artemis is not available). |
 | `ecocrew discover` | Read-only: signs in as the Super Admin and prints the live city list, sidebar entries, sidebar group headings and the detected API base, so you can pick names instead of typing them. |
+| `ecocrew intake <module>\|--module <m>\|--tag <t>\|--id <chain> [--set id=value] [--defaults] [--no-live] [--run]` | Asks the values the chosen checks need, one question at a time: a city, a group, an order, an executive, ... It offers what the admin lists now as numbered choices (read-only, as the Super Admin; `--no-live` to type them instead) and Enter keeps a default. The answers are saved as `runs/<runId>/inputs.json`; run with `ecocrew test <module> --inputs <runId>`, or add `--run`. Without a terminal (an agent) it prints the questions as JSON; answer with `--set id=value` (a value or its pick number) or `--defaults`. `test`, `chains run` and `needs` also take `--set id=value` and `--inputs <runId>`. |
 | `ecocrew needs [--module <m>\|--tag <t>\|--id <chain>]` | The requirement gate: per chain, what is ready, skipped (login not configured), blocked (something missing) or needs a person's answer. Changes nothing. |
 | `ecocrew preflight` | Read-only: wrong city, a still-open order, missing slot limit. Prints a network summary. |
 | `ecocrew bootstrap [--only executive,manager,subadmin] [--warehouse <name>] [--admin-role <role>] [--no-admin] [--yes]` | Creates the QA logins a new environment lacks (executive, warehouse manager, franchise admin) from the Super Admin and adds them to `~/.ecocrew-qa/.env` (never overwriting a value already there) and your config. `--no-admin` skips the franchise admin. Executives and managers cannot be deleted, only blocked. The franchise admin gets an existing role (roles are not edited) and, as seen on 2026-12-03, no warehouse: the admin form has no way to assign one. |
@@ -101,7 +103,7 @@ Some things are for a person to decide. The run then stops as **NEEDS HUMAN** (e
 
 ## Add a chain
 
-Write one YAML file in `chains/` (see any existing one). Steps are `admin: <persona>` or `app: <name>` plus `do: <verb>`, and `expect:` steps compare saved values (`same-items`, `equals`, `subset-of`, `visible`, `not-visible`, `empty`, `differs`). The verbs are in `src/chains/vocabulary.mjs`; a missing verb is a small new function, not a hack in the file. A chain that changes data must declare `mutates: true`, a `cleanup` with a `how` text for a person, and optionally `leaves:`. `known: <reason>` turns a failing expectation into a known issue.
+Write one YAML file in `chains/` (see any existing one). A value the tester should choose goes under `inputs:` and is named `{{input.<id>}}` (see `docs/CHAINS.md`). Steps are `admin: <persona>` or `app: <name>` plus `do: <verb>`, and `expect:` steps compare saved values (`same-items`, `equals`, `subset-of`, `visible`, `not-visible`, `empty`, `differs`). The verbs are in `src/chains/vocabulary.mjs`; a missing verb is a small new function, not a hack in the file. A chain that changes data must declare `mutates: true`, a `cleanup` with a `how` text for a person, and optionally `leaves:`. `known: <reason>` turns a failing expectation into a known issue.
 
 ## Not covered yet
 
@@ -110,6 +112,8 @@ UPI or Donation paid to the executive and the customer choosing UPI on a phone; 
 ## Portability
 
 No chain names a sandbox city or group any more. `{{city}}` is your configured city (blank = the Super Admin works across all cities), `{{comparisonCity}}` is `city.comparisonName` or the first other city in the header selector (the report says when it was picked automatically), and `{{group}}` is `customer.group`, or else the group on the customer's most recent order in the admin panel (searched by `customer.mobile`; the report says when it was found that way). A customer with no order yet has no group to find, so the run stops and asks you. Chains that need a login you did not configure are skipped with the reason.
+
+These names are now declared chain inputs, and `ecocrew intake` asks for them before a run (or pass `--set city=<name>`, `--set group=<name>`): a value given for the run wins over the config, and the report's **Inputs** section says which value each check used and where it came from. `docs/CHAINS.md` describes `inputs:`.
 
 Role permissions and sidebars are edited by hand while testing, so the tool reads them live and never compares with an earlier run. The report's "What this admin shows (live)" section lists sidebar items that are not in `data/routes.json` ("not tested yet") and `coverage.md` shows which modules have no chain at all.
 

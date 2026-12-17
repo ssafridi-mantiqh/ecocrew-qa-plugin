@@ -7,6 +7,11 @@ connects: [dashboard]
 needs:
   personas: [superAdmin]
   mutates: false
+inputs:
+  - id: city
+    kind: city
+    question: Which city should the dashboard be opened in?
+    default: { from: city }
 steps:
   - admin: superAdmin
     do: check-dashboard-sections

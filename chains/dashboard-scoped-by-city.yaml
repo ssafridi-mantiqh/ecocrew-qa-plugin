@@ -9,6 +9,16 @@ connects: [dashboard, cities, orders]
 needs:
   personas: [superAdmin]
   mutates: false
+inputs:
+  - id: city
+    kind: city
+    question: Which city should the dashboard totals be read for first?
+    default: { from: city }
+  - id: comparisonCity
+    kind: city
+    question: Which other city should its totals be compared with? Pick one with a different number of orders.
+    default: { from: comparisonCity }
+    filter: { not: city }
 steps:
   - admin: superAdmin
     do: read-dashboard-totals

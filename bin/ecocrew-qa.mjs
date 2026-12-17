@@ -37,6 +37,10 @@ import { runChains } from '../src/chains/run.mjs'
 import { VOCABULARY } from '../src/chains/vocabulary.mjs'
 import { parseChainsArgs, selectChains, formatModuleMap, formatChainList } from '../src/chains/cli.mjs'
 import { fileURLToPath } from 'node:url'
+import { intakeCommand } from '../src/intake-cli.mjs'
+import { prepareRunInputs, inputsRecord, saveInputs } from '../src/inputs/store.mjs'
+import { mergeInputs } from '../src/inputs/declare.mjs'
+import { displayValue } from '../src/inputs/kinds.mjs'
 import { ORDER_FLOWS, isWebFlow, parseFlowArgs, chainsForFlow, formatFlowMenu, pickFlow } from '../src/chains/flows.mjs'
 import { withEdgeCases } from '../src/edgecases.mjs'
 import { runEdgeCaseCommand, latestRunId } from '../src/edgecases-cli.mjs'
@@ -49,12 +53,13 @@ const USAGE = [
   '  setup [--url <adminUrl>] [--env <name>] [--email <superAdmin>] [--login name=email] [--city <c>] [--profile web]   save your admin URL and logins (no passwords)',
   '  check [--profile web]                 is this machine ready? (Node, admin URL, passwords; phone without --profile web)',
   '  list                                  what you can test',
-  '  test <module|all> [--with-phone] [--with-changes] [--yes] [--save-bugs|--no-save-bugs]   check one module on the web admin; read-only unless --with-changes',
+  '  intake <module|all> | --module <m> | --tag <t> | --id <chain> [--set id=value] [--defaults] [--no-live] [--run]   ask what to test with (city, group, order, ...) and save it for the run',
+  '  test <module|all> [--with-phone] [--with-changes] [--yes] [--save-bugs|--no-save-bugs] [--set id=value] [--inputs <runId>]   check one module on the web admin; read-only unless --with-changes',
   '  order b2c|b2b [--yes] [--resume <runId>] [--cancel-on-stop]   place and finish a real sandbox order (needs the phone, changes data)',
   '  audit [--with-phone]                  whole-site page checks: titles, refresh, forms, filters, search, access (read-only)',
   '  report                                show the latest report',
   '  bug [--from <runId>] [--existing <csv>] [--include-known] | bug add   save the bugs from a run / add one you found by hand',
-  '  needs [--module <m>|--tag <t>|--id <chain>]   what each check still requires',
+  '  needs [--module <m>|--tag <t>|--id <chain>] [--set id=value] [--inputs <runId>]   what each check still requires',
   '  preflight | discover | diagnose --order <id>|--phone <mobile> [--all-cities] | screen | feedback <runId> | scrub-runs',
   '  bootstrap [--only executive,manager,subadmin] [--warehouse <name>] [--admin-role <role>] [--no-admin] [--yes]   create the QA logins a new environment lacks',
   '  edgecase add|list|suggest [--from <runId>] [--accept 1,3]   your own extra checks for the order flows',
@@ -67,6 +72,7 @@ const ABOUT = {
   setup: 'Save the admin URL and logins to your config (no passwords). With flags (or no terminal) it asks nothing: --url <adminUrl> the Web Admin to test; --env <name> also save that URL under a name for --env later; --email <email> the Super Admin login; --login name=email another admin login (e.g. subAdmin=qa@x.in); --city <name> the city to test in; --profile web ask only the Web Admin questions. The same values can live in ~/.ecocrew-qa/.env instead (ECOCREW_ADMIN_URL, ECOCREW_SUPERADMIN_EMAIL, ECOCREW_CITY, ...; see .env.example).',
   check: 'Check Node, the admin URL, your passwords and (without --profile web) the phone.',
   list: 'Print what you can test, with a plain description of each.',
+  intake: 'Ask the values the chosen checks need (a city, a group, an order, an executive, ...), offering what the admin lists now as numbered choices (read-only, as the Super Admin; --no-live to type them), and save them as runs/<runId>/inputs.json. Then run with --inputs <runId>, or add --run. Without a terminal it prints the questions as JSON; answer with --set id=value (a value or its pick number) or --defaults.',
   test: 'Check one module on the web admin (groups, roles, rate-card, executives, ...) or `all`. Read-only unless --with-changes.',
   order: 'Place and finish a real sandbox order, b2c or b2b. Needs the phone and changes sandbox data; asks first.',
   audit: 'Whole-site page checks: titles, refresh, forms, filters, search, access. Read-only; it visits many pages, so it takes longer than a module test. Module journeys are `ecocrew test <module>`.',
@@ -130,6 +136,29 @@ async function main(rawArgv) {
     return 0
   }
   if (cmd === 'run' && argv.includes('--list')) { console.log(formatFlowMenu()); return 0 }
+  if (cmd === 'intake') {
+    let chains
+    try { chains = loadChains(fileURLToPath(new URL('../chains/', import.meta.url)), VOCABULARY) } catch (err) { console.error(err.message); return 2 }
+    const rl = process.stdin.isTTY ? createInterface({ input: process.stdin, output: process.stdout }) : null
+    try {
+      return await intakeCommand(argv, {
+        chains,
+        config,
+        runsDir: RUNS,
+        newRunId: () => createRunState(config).runId,
+        isTTY: Boolean(rl),
+        ask: (text) => rl.question(text ? `${text}\n> ` : '> '),
+        log: (m) => console.error(m),
+        out: (m) => console.log(m),
+        rerun: (next) => main(next),
+        openSession: async () => {
+          if (missingTarget(config)) throw new Error(missingTarget(config))
+          const rt = await openRuntime({ config, env: process.env, needPhone: false, sessionsDir: home.sessionsDir(), personas: ['superAdmin'] })
+          return { session: rt.sessions.superAdmin, close: () => rt.close() }
+        }
+      })
+    } finally { rl?.close() }
+  }
   const needsTarget = (cmd === 'run' && argv[1] && !argv[1].startsWith('-')) || (cmd === 'chains' && ['run', 'run-all'].includes(argv[1])) || ['preflight', 'discover', 'diagnose', 'bootstrap'].includes(cmd)
   if (needsTarget && missingTarget(config)) { console.error(`Cannot start: ${missingTarget(config)}`); return 2 }
   if (['init', 'doctor', 'run', 'chains'].includes(cmd)) {
@@ -226,13 +255,18 @@ async function main(rawArgv) {
       console.error(err.message)
       return 2
     }
+    // the values the tester gave (ecocrew intake, --inputs, --set), checked against what these chains declare; a given city is the run's city
+    const declared = mergeInputs(chains)
+    const given = prepareRunInputs({ argv, declared, config, runsDir: RUNS })
+    if (given.errors.length) { console.error(`Cannot start: check the inputs\n${given.errors.map((e) => `  - ${e}`).join('\n')}`); return 2 }
+    config = given.config
     const changesData = chains.some((c) => c.needs?.mutates)
     try { assertDataChangesAllowed(config, { changesData, allowProduction }) } catch (err) { console.error(err.message); return 2 }
     const needPhone = chains.some((c) => c.needs?.phone?.length)
     let profile
     try { profile = chooseProfile({ argv, needsPhone: needPhone }) } catch (err) { console.error(err.message); return 2 }
     const { run: personaOk, skipped: personaSkipped } = partitionByPersonas(chains, personaNames(config))
-    const gate = checkRequirements({ chains: personaOk, config, env: process.env, hasSession })
+    const gate = checkRequirements({ chains: personaOk, config, env: process.env, hasSession, inputs: given.values })
     const blocked = gate.filter((g) => g.status !== 'ready').map((g) => ({ id: g.id, reason: `missing ${g.missing.map((m) => m.what).join(', ')}` }))
     const runnable = personaOk.filter((c) => !blocked.some((b) => b.id === c.id))
     const skipped = [...personaSkipped, ...blocked]
@@ -253,17 +287,20 @@ async function main(rawArgv) {
       console.log(`Testing ${what}: ${chains.length} check${chains.length === 1 ? '' : 's'}, ${changesData ? 'CHANGES sandbox data' : 'read-only'}, ${needPhone ? 'needs the phone' : 'no phone'}. Target: ${new URL(config.env.adminUrl).host}\n  ${chains.map((c) => c.id).join(', ')}`)
     }
     const state = createRunState(config)
+    if (given.runId) state.runId = given.runId // the intake's folder: inputs.json and the run's files side by side
     state.skippedChains = skipped
     state.profile = profile
     state.personasRun = neededPersonas
     const runDir = join(RUNS, state.runId)
+    const saveRunInputs = () => { const rec = inputsRecord({ runId: state.runId, chains: chains.map((c) => c.id), given: given.values, used: state.inputsUsed ?? {}, declared }); state.inputs = Object.fromEntries(Object.entries(rec.inputs).map(([id, e]) => [id, { ...e, value: displayValue(e.kind, e.value) }])); if (Object.keys(rec.inputs).length || declared.length) saveInputs(runDir, rec) }
+    saveRunInputs()
     const secrets = Object.entries(process.env).filter(([k]) => /^ECOCREW_.*(PASSWORD|OTP)$/.test(k)).map(([, v]) => v).filter(Boolean)
     let rt
     try { rt = await openRuntime({ config, env: process.env, needPhone: chains.some((c) => c.needs?.phone?.length), sessionsDir: home.sessionsDir(), personas: neededPersonas }) } catch (err) { return setupFailed({ state, runDir, secrets, error: err }) }
     console.log(`Live report (updated after every step): ${join(runDir, 'report.md')}`)
     const rl = createInterface({ input: process.stdin, output: process.stdout })
     try {
-      const ctx = { checkpoint: () => writeProgress({ state, runDir, secrets }), config, state, sessions: rt.sessions, maestro: rt.maestro, exec: rt.exec, env: process.env, secrets, runDir, gates: createGates(parseGateArgs(argv)), confirm: makeConfirm({ rl, yes: args.yes }), log: console.log }
+      const ctx = { checkpoint: () => writeProgress({ state, runDir, secrets }), config, state, inputs: given.values, sessions: rt.sessions, maestro: rt.maestro, exec: rt.exec, env: process.env, secrets, runDir, gates: createGates(parseGateArgs(argv)), confirm: makeConfirm({ rl, yes: args.yes }), log: console.log }
       // detection needs a few API calls: wait until its answer has settled (at most 8 s), not a fixed 4 s
       if (!config.env.apiBase) await waitForApiBase(() => Object.values(rt.sessions).map((x) => x.detectedApiBase()).find(Boolean) ?? null, (ms) => Object.values(rt.sessions)[0].page.waitForTimeout(ms))
       // no city configured: {{city}} uses the one the admin header shows now (live state), so it is never an empty name. Only
@@ -292,9 +329,10 @@ async function main(rawArgv) {
         const routeData = JSON.parse(readFileSync(fileURLToPath(new URL('../data/routes.json', import.meta.url)), 'utf8'))
         state.inventory = buildInventory({ sidebars, routes: routeData.routes, groups, external: routeData.external ?? [] })
       } catch { /* the inventory is context only */ }
-      state.chainMeta = [...chains, ...skipped.map((x) => allChains.find((c) => c.id === x.id)).filter(Boolean)].map((c) => ({ id: c.id, kind: c.kind, connects: c.connects, tags: c.tags ?? [], needs: { personas: c.needs.personas } }))
+      state.chainMeta = [...chains, ...skipped.map((x) => allChains.find((c) => c.id === x.id)).filter(Boolean)].map((c) => ({ id: c.id, kind: c.kind, connects: c.connects, tags: c.tags ?? [], needs: { personas: c.needs.personas }, inputs: (c.inputs ?? []).map((i) => i.id) }))
       state.chainsRun = [...chains.map((c) => c.id), ...skipped.map((x) => x.id)]
       await runChains(ctx, chains, VOCABULARY)
+      saveRunInputs()
       const code = finishRun({ state, runDir, config, rt, secrets })
       await offerBugs({ state, runDir, confirm: ctx.confirm, secrets, save: bugSaveMode(argv) })
       return code
@@ -393,7 +431,9 @@ async function main(rawArgv) {
       const args = parseChainsArgs(['chains', 'list', ...argv.slice(1)])
       chains = selectChains(loadChains(fileURLToPath(new URL('../chains/', import.meta.url)), VOCABULARY), args)
     } catch (err) { console.error(err.message); return 2 }
-    for (const g of checkRequirements({ chains, config, env: process.env, hasSession })) {
+    const given = prepareRunInputs({ argv, declared: mergeInputs(chains), config, runsDir: RUNS })
+    if (given.errors.length) { console.error(given.errors.map((e) => `  - ${e}`).join('\n')); return 2 }
+    for (const g of checkRequirements({ chains, config: given.config, env: process.env, hasSession, inputs: given.values })) {
       console.log(`${g.status.padEnd(7)} ${g.id}${g.mutates ? ' (changes data)' : ''}`)
       for (const m of g.missing) console.log(`          missing ${m.what}: ${m.fix}`)
       for (const a of g.ask) console.log(`          ask a person: ${a.what}: ${a.fix}`)

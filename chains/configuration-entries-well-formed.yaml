@@ -10,6 +10,11 @@ connects: [configuration]
 needs:
   personas: [superAdmin]
   mutates: false
+inputs:
+  - id: city
+    kind: city
+    question: Which city's configuration should be checked?
+    default: { from: city }
 steps:
   - admin: superAdmin
     do: check-configuration

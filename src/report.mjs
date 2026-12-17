@@ -78,6 +78,18 @@ export function renderReport(state, { secrets = [] } = {}) {
     lines.push('')
   }
   if (state.inventory) lines.push(renderInventory(state.inventory))
+  const inputs = Object.entries(state.inputs ?? {})
+  if (inputs.length) {
+    // the values this run tested with (state.inputs is already masked); repeat the run with them: --inputs <runId>
+    lines.push('## Inputs')
+    lines.push('')
+    lines.push('| Input | Value | From |')
+    lines.push('|---|---|---|')
+    for (const [id, e] of inputs) lines.push(`| ${cell(id)} | ${cell(String(e.value ?? ''))} | ${cell(e.source ?? '')} |`)
+    lines.push('')
+    lines.push(`Run again with the same values: add \`--inputs ${state.runId}\`.`)
+    lines.push('')
+  }
   if (state.notes?.length) {
     lines.push('## Notes')
     lines.push('')

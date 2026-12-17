@@ -11,6 +11,11 @@ connects: [roles, orders, groups, warehouses, cities]
 needs:
   personas: [superAdmin, subAdmin]
   mutates: false
+inputs:
+  - id: comparisonCity
+    kind: city
+    question: Which other city should the franchise admin be kept out of?
+    default: { from: comparisonCity }
 steps:
   - admin: subAdmin
     do: franchise-cross-city-probe

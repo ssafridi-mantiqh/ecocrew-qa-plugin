@@ -7,6 +7,12 @@ tags: [generic, lists]
 needs:
   personas: [superAdmin]
   mutates: false
+inputs:
+  - id: visiblePaths
+    kind: paths
+    question: Which pages should be checked? Leave it to check every page this login's sidebar shows.
+    default: { from: visiblePaths }
+    ask: false
 steps:
   - admin: superAdmin
     do: check-search-probes

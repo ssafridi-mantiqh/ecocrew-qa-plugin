@@ -99,6 +99,32 @@ Each chain has a `kind`. **77 are journeys** (follow one change across screens, 
 | `warehouse-outward-matches-details` | Warehouse outward (individual and bulked) agrees with its details pages and vendor search narrows it | warehouses, stock | read-only, as superAdmin; verb `check-warehouse-outward` |
 | `warehouse-stock-detail-adds-up` | Warehouse stock: in-house is inward minus outward, categories add up to the total, products add up per category | warehouses, stock | read-only, as superAdmin; verb `check-warehouse-stock` |
 
+## Chain inputs (`inputs:`)
+
+A chain that needs a value from the tester (a city, a group, an order, an executive, ...) declares it under `inputs:`, and its steps name it as `{{input.<id>}}`. `ecocrew intake` asks these questions before a run and saves the answers as `runs/<runId>/inputs.json`; `--set id=value` and `--inputs <runId>` give them on the command line. 18 chains declare inputs today (`city`, `comparisonCity`, `group`, `visiblePaths`).
+
+```yaml
+inputs:
+  - id: city
+    kind: city
+    question: Which city should the dashboard checks use?
+    default: { from: city }        # city.name in the config, else the city the admin header shows
+  - id: comparisonCity
+    kind: city
+    question: Which other city should it compare with?
+    default: { from: comparisonCity }
+    filter: { not: city }          # never the same city twice
+```
+
+- `id`: a word, used as `{{input.<id>}}`. The older short names `{{city}}`, `{{comparisonCity}}`, `{{group}}` and `{{visiblePaths}}` still work and mean `{{input.<same id>}}`; they must be declared too.
+- `kind`: what the answer must look like, and where its live choices come from. Live choices (what the admin lists now, read-only from the page's own API): `city`, `group` (from the groups on the city's orders; any name may still be typed), `role`, `executive` (active ones, mobile shown by its last 4 digits), `order-id` (newest first; no customer name or mobile). Checked shapes only: `warehouse`, `mobile`, `material`, `weight` (kg, above 0), `date` (YYYY-MM-DD), `slot`, `executive-comment`, `payment-mode`, `number`, `text`, `paths` (comma list, each starting with `/`). `city`, `role`, `executive` and `order-id` must be one of the live choices when they could be read.
+- `question`: asked as written, one at a time.
+- `default`: a literal of the kind, or `{ from: city | comparisonCity | group | visiblePaths }` (the config value, else what the live admin shows, as before). Enter keeps it. With no default the input must be answered; if nobody did, the run stops at an input gate.
+- `filter`: `{ not: <other input> }` drops the value another input already holds; `order-id` also takes `{ status: Ongoing | Completed | Cancelled }`.
+- `ask: false`: not asked unless given with `--set` (the default is used); it needs a default.
+
+`chains/` is checked when loaded: every placeholder is declared, every declaration is used, defaults fit their kind, and the same id is the same kind in every chain (one run, one value per id). A given `city` is also the run's city, so every admin step is switched to it. The report lists the inputs the run used under **Inputs**, and a bug's steps to reproduce name them (mobiles masked) with `--inputs <runId>`.
+
 ## Chains marked as known issues
 
 A failing check in these is reported as a known issue and does not fail the run.
