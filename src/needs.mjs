@@ -3,6 +3,7 @@
  * `blocked` = configured but something needed is absent, `ask` = a value a person must give (nothing is guessed).
  */
 import { passwordVarFor, personaNames } from './config.mjs'
+import { NAMED_DEFAULTS, placeholdersIn, isNamedDefault } from './inputs/declare.mjs'
 
 const PHONE = {
   customer: [['customer.mobile', (c) => c.customer?.mobile, 'Put ECOCREW_CUSTOMER_MOBILE in ~/.ecocrew-qa/.env'], ['ECOCREW_CUSTOMER_OTP', (c, e) => e.ECOCREW_CUSTOMER_OTP, 'Put the shared test code in ~/.ecocrew-qa/.env']],
@@ -10,9 +11,31 @@ const PHONE = {
   manager: [['manager.mobile', (c) => c.manager?.mobile, 'Put ECOCREW_MANAGER_MOBILE in ~/.ecocrew-qa/.env, or run ecocrew bootstrap --only manager'], ['ECOCREW_MANAGER_PASSWORD', (c, e) => e.ECOCREW_MANAGER_PASSWORD, 'Put the manager password in ~/.ecocrew-qa/.env']]
 }
 
-const placeholdersOf = (chain) => new Set(JSON.stringify([chain.steps, chain.cleanup]).match(/\{\{\w+\}\}/g)?.map((p) => p.slice(2, -2)) ?? [])
+const placeholdersOf = (chain) => new Set(placeholdersIn(chain).map((p) => p.id))
 
-export function checkRequirements({ chains, config, env = process.env, hasSession = () => false }) {
+/**
+ * The values a person must give before this chain runs: an input with no default, or one whose named default needs a config value
+ * that is not set (customer.group). A value given for the run (intake, --set, --inputs) answers it. A chain with no `inputs:` keeps
+ * the older rule: {{group}} with no customer.group is asked.
+ */
+function inputAsks(chain, config, inputs) {
+  const declared = chain.inputs ?? []
+  if (!declared.length) {
+    return placeholdersOf(chain).has('group') && !config.customer?.group && inputs.group === undefined ? [NAMED_DEFAULTS.group.ask] : []
+  }
+  const asks = []
+  for (const d of declared) {
+    if (inputs[d.id] !== undefined) continue
+    if (d.default === undefined) asks.push({ what: `input ${d.id}`, fix: `${d.question} Run ecocrew intake --id ${chain.id}, or pass --set ${d.id}=<value>` })
+    else if (isNamedDefault(d.default)) {
+      const named = NAMED_DEFAULTS[d.default.from]
+      if (named?.ask && !named.fromConfig(config)) asks.push(named.ask)
+    }
+  }
+  return asks
+}
+
+export function checkRequirements({ chains, config, env = process.env, hasSession = () => false, inputs = {} }) {
   const have = personaNames(config)
   return chains.map((chain) => {
     const missing = []
@@ -29,7 +52,7 @@ export function checkRequirements({ chains, config, env = process.env, hasSessio
       for (const [what, present, fix] of PHONE[who] ?? []) if (!present(config, env)) missing.push({ what, fix })
     }
     if (chain.needs?.phone?.length && !config.device?.serial) { /* a single connected phone is picked automatically */ }
-    if (placeholdersOf(chain).has('group') && !config.customer?.group) ask.push({ what: 'customer.group', fix: "Name the service group the customer's address belongs to" })
+    ask.push(...inputAsks(chain, config, inputs))
     const status = missing.length === 0 ? 'ready' : optionalOnly ? 'skipped' : 'blocked'
     return { id: chain.id, status, missing, ask, mutates: !!chain.needs?.mutates }
   })

@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
+import { validateInputs, mergeInputs } from '../inputs/declare.mjs'
 
 export const MODULES = [
   'rate-card', 'roles', 'cities', 'warehouses', 'groups', 'executives', 'managers', 'payment-modes',
@@ -67,6 +68,7 @@ export function validateChain(chain, vocabulary) {
   if (chain?.known !== undefined && !String(chain.known).trim()) errors.push('known must say why (for example: dashboard is under development)')
   if (chain?.leaves !== undefined && !String(chain.leaves).trim()) errors.push('leaves must say what remains (for example: a blocked QA- executive)')
   if (chain?.needs?.mutates && !(Array.isArray(chain.cleanup) && chain.cleanup.length)) errors.push('a chain with needs.mutates must have a cleanup')
+  errors.push(...validateInputs(chain))
   ;(chain?.cleanup ?? []).forEach((s, i) => {
     errors.push(...validateStep(s, i + 1, verbs, 'cleanup'))
     if (!s?.how) errors.push(`cleanup step ${i + 1}: needs a how text telling a person how to undo it by hand`)
@@ -86,6 +88,8 @@ export function loadChains(dir, vocabulary) {
     seen.set(chain.id, file)
     chains.push(chain)
   }
+  // one run holds one value per input id, so an id means the same kind in every chain
+  mergeInputs(chains)
   return chains
 }
 

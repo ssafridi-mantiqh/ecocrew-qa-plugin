@@ -49,6 +49,17 @@ export function summarizeActual(detail) {
   return `${m[1]} Found:\n- ${lines.join('\n- ')}`
 }
 
+/**
+ * How to repeat a chain's failure. When the chain took inputs (a city, an order, ...), the run's saved inputs are named, so the same
+ * values are used again: `--inputs <runId>` reads the run's inputs.json. Mobiles show their last 4 digits only.
+ */
+function reproduceSteps({ url, chainId, step, chain, state }) {
+  const ids = chain?.inputs ?? []
+  const used = ids.filter((id) => state.inputs?.[id] !== undefined).map((id) => `${id}=${state.inputs[id].value}`)
+  if (!used.length) return `1) Open ${url}. 2) Run: ecocrew chains run --id ${chainId} (step ${step}).`
+  return `1) Open ${url}. 2) Run: ecocrew chains run --id ${chainId} --inputs ${state.runId} (step ${step}). Inputs: ${used.join(', ')}.`
+}
+
 /** Rows (objects keyed by BUG_COLUMNS) for failed steps and error-level network findings. `existing` is a parsed sheet export. */
 export function buildBugRows({ state, existing = [], includeKnown = false, secrets = [] }) {
   const meta = Object.fromEntries((state.chainMeta ?? []).map((c) => [c.id, c]))
@@ -80,7 +91,7 @@ export function buildBugRows({ state, existing = [], includeKnown = false, secre
       Priority: suggestPriority(detail),
       Title: stripExpect(clean(s.title, secrets)),
       'Module / App': area,
-      'Steps to reproduce': `1) Open ${url}. 2) Run: ecocrew chains run --id ${chainId} (step ${s.id}).`,
+      'Steps to reproduce': reproduceSteps({ url, chainId, step: s.id, chain, state }),
       Expected: `${stripExpect(clean(s.title, secrets))} passes.`,
       Actual: summarizeActual(detail),
       'Evidence (chain / where)': [`chain ${chainId}`, `run ${state.runId}`, ...(s.evidence ?? []).map((e) => clean(e, secrets))].join('; '),

@@ -10,6 +10,11 @@ connects: [orders]
 needs:
   personas: [superAdmin]
   mutates: false
+inputs:
+  - id: city
+    kind: city
+    question: Which city's pickup order lists should be checked?
+    default: { from: city }
 steps:
   - admin: superAdmin
     do: check-b2c-orders

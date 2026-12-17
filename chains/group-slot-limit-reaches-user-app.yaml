@@ -13,6 +13,11 @@ needs:
   personas: [superAdmin]
   phone: [customer]
   mutates: true
+inputs:
+  - id: group
+    kind: group
+    question: Which service group does the QA customer's address belong to (it gets a temporary slot limit)?
+    default: { from: group }
 steps:
   - app: user
     do: read-slot-state

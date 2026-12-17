@@ -12,6 +12,11 @@ connects: [groups, orders]
 needs:
   personas: [superAdmin]
   mutates: true
+inputs:
+  - id: group
+    kind: group
+    question: Which service group should get the temporary slot limit?
+    default: { from: group }
 steps:
   - admin: superAdmin
     do: read-calendar-day-ahead

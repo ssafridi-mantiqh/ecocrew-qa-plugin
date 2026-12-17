@@ -89,7 +89,7 @@ export function chainToSteps(chain, vocabulary) {
       const session = step.admin !== undefined ? ctx.sessions?.[step.admin] : undefined
       if (step.admin !== undefined && !session) throw new Error(`Persona ${step.admin} is not configured in this run`)
       ctx.autoPicked ??= {}
-      const args = await resolveArgs(step.args ?? {}, { ...ctx, persona: step.admin, routes: loadRoutes(), cityOptions: () => (ctx.sessions?.superAdmin ?? Object.values(ctx.sessions ?? {})[0]).cityOptions(), customerGroup: () => (ctx.state.customerGroup ??= readCustomerGroup(ctx.sessions?.superAdmin ?? Object.values(ctx.sessions ?? {})[0], ctx.config.customer?.mobile)) })
+      const args = await resolveArgs(step.args ?? {}, { ...ctx, declared: chain.inputs ?? [], persona: step.admin, routes: loadRoutes(), cityOptions: () => (ctx.sessions?.superAdmin ?? Object.values(ctx.sessions ?? {})[0]).cityOptions(), customerGroup: () => (ctx.state.customerGroup ??= readCustomerGroup(ctx.sessions?.superAdmin ?? Object.values(ctx.sessions ?? {})[0], ctx.config.customer?.mobile)) })
       if (Object.keys(ctx.autoPicked).length) ctx.state.notes = [...new Set([...(ctx.state.notes ?? []), ...Object.entries(ctx.autoPicked).map(([k, v]) => `${k} was picked automatically: ${v}. Set ${k === 'group' ? 'customer.group' : k === 'comparisonCity' ? 'city.comparisonName' : `city.${k}`} in your config to choose another.`)])]
       const value = await handler(ctx, args, { session, app: step.app, persona: step.admin, vars, stepId: id })
       if (step.save) vars[step.save] = value
