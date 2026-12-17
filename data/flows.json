@@ -10,7 +10,7 @@
       "id": "city-setup",
       "title": "Franchise city set-up (Flowchart A)",
       "summary": "HQ creates a city, a franchise admin runs it. A city becomes bookable only when slots, warehouse and group are active, the group has a polygon and slot limits above zero.",
-      "run": "chains run --id <chain>",
+      "run": "test --id <check>",
       "steps": [
         { "id": "city", "title": "HQ creates the city", "modules": ["cities"], "rule": "A city needs a name and valid coordinates; search radius and similar numbers must be positive.", "chains": ["city-dialog-requires-fields", "city-coordinates-reject-blank", "numeric-fields-known-defects", "city-list-matches-selector"] },
         { "id": "franchise-admin", "title": "Roles and the franchise admin", "modules": ["roles", "admin-users"], "rule": "A role's accessible modules decide the sidebar and routes; a franchise admin sees only their own city and warehouse.", "chains": ["role-crud-persists", "role-edit-takes-effect", "role-to-visible-modules", "rbac-every-module-route", "franchise-cannot-read-other-cities", "dashboard-scoped-by-city", "dashboard-hq-sections", "dashboard-matches-role-access", "admin-users-match-roles", "customer-issues-handoff", "two-admins-edit-same-record"] },
@@ -28,10 +28,10 @@
       "summary": "Placed, assigned, on route, arrived, in progress, weighed, paid, closed. Driven end to end by one command that touches the User App, the Web Admin and the Pickup App.",
       "run": "order b2c",
       "steps": [
-        { "id": "place", "title": "Customer books a pickup", "modules": ["user-app", "groups"], "rule": "Needs a served pincode and an open slot; one open order blocks the next on purpose.", "chains": [], "covered_by": "run b2c" },
-        { "id": "assign", "title": "Admin assigns an executive", "modules": ["orders", "executives", "cancel-reasons"], "rule": "The order's group and city come from its address pincode.", "chains": ["pickup-cancel-reasons-valid", "pickup-cancel-reason-crud"], "covered_by": "run b2c" },
-        { "id": "collect", "title": "Executive collects, weighs and closes", "modules": ["pickup-app", "rate-card"], "rule": "Payout mode follows the customer's last mode (Cash, UPI, Donation); the charges sheet shows only when B2C pickup charge is Active.", "chains": [], "covered_by": "run b2c" },
-        { "id": "settle", "title": "Admin shows the closed order with the right amounts", "modules": ["orders", "dashboard"], "rule": "Admin received amount, material value and the User App total must agree.", "chains": ["dashboard-scoped-by-city", "dashboard-widgets-match-api", "b2c-lists-consistent"], "covered_by": "run b2c" }
+        { "id": "place", "title": "Customer books a pickup", "modules": ["user-app", "groups"], "rule": "Needs a served pincode and an open slot; one open order blocks the next on purpose.", "chains": [], "covered_by": "order b2c" },
+        { "id": "assign", "title": "Admin assigns an executive", "modules": ["orders", "executives", "cancel-reasons"], "rule": "The order's group and city come from its address pincode.", "chains": ["pickup-cancel-reasons-valid", "pickup-cancel-reason-crud"], "covered_by": "order b2c" },
+        { "id": "collect", "title": "Executive collects, weighs and closes", "modules": ["pickup-app", "rate-card"], "rule": "Payout mode follows the customer's last mode (Cash, UPI, Donation); the charges sheet shows only when B2C pickup charge is Active.", "chains": [], "covered_by": "order b2c" },
+        { "id": "settle", "title": "Admin shows the closed order with the right amounts", "modules": ["orders", "dashboard"], "rule": "Admin received amount, material value and the User App total must agree.", "chains": ["dashboard-scoped-by-city", "dashboard-widgets-match-api", "b2c-lists-consistent"], "covered_by": "order b2c" }
       ]
     },
     {
@@ -40,11 +40,11 @@
       "summary": "A business registers in the User App, the admin approves it, it places a pickup, an executive collects it, and the admin lists agree. Order steps run with `run b2b`; the list checks are chains.",
       "run": "order b2b",
       "steps": [
-        { "id": "register", "title": "Customer registers a business", "modules": ["user-app"], "rule": "Name, city, UPI ID, photo and address are required; the app thanks the customer and shows the details.", "chains": [], "covered_by": "run b2b" },
-        { "id": "approve", "title": "Admin approves it under Businesses", "modules": ["businesses"], "rule": "A new business waits under Pending and moves to Active once verified.", "chains": [], "covered_by": "run b2b" },
-        { "id": "place", "title": "Business places a one-time pickup", "modules": ["user-app"], "rule": "Switch Profile to the business, Raise Request, date, slot, payment; one open order per business.", "chains": [], "covered_by": "run b2b" },
-        { "id": "assign", "title": "Admin assigns an executive", "modules": ["b2b-orders", "executives"], "rule": "Cancel and edit are offered before assignment and gone after.", "chains": [], "covered_by": "run b2b" },
-        { "id": "collect", "title": "Executive collects and closes", "modules": ["pickup-app", "rate-card"], "rule": "Business pickups use the business rate card; the admin shows the closed order with the amount and payment mode chosen.", "chains": [], "covered_by": "run b2b" },
+        { "id": "register", "title": "Customer registers a business", "modules": ["user-app"], "rule": "Name, city, UPI ID, photo and address are required; the app thanks the customer and shows the details.", "chains": [], "covered_by": "order b2b" },
+        { "id": "approve", "title": "Admin approves it under Businesses", "modules": ["businesses"], "rule": "A new business waits under Pending and moves to Active once verified.", "chains": [], "covered_by": "order b2b" },
+        { "id": "place", "title": "Business places a one-time pickup", "modules": ["user-app"], "rule": "Switch Profile to the business, Raise Request, date, slot, payment; one open order per business.", "chains": [], "covered_by": "order b2b" },
+        { "id": "assign", "title": "Admin assigns an executive", "modules": ["b2b-orders", "executives"], "rule": "Cancel and edit are offered before assignment and gone after.", "chains": [], "covered_by": "order b2b" },
+        { "id": "collect", "title": "Executive collects and closes", "modules": ["pickup-app", "rate-card"], "rule": "Business pickups use the business rate card; the admin shows the closed order with the amount and payment mode chosen.", "chains": [], "covered_by": "order b2b" },
         { "id": "b2b-lists", "title": "Status tabs and rows", "modules": ["b2b-orders"], "rule": "A row sits in exactly one status tab; its detail page shows the same customer, status and slot.", "chains": ["b2b-lists-consistent", "b2b-detail-matches-list", "b2b-search-by-mobile"] }
       ]
     },
@@ -52,7 +52,7 @@
       "id": "ecostore",
       "title": "Eco store orders and master data",
       "summary": "Eco store products, cancel reasons and orders.",
-      "run": "chains run --id <chain>",
+      "run": "test --id <check>",
       "steps": [
         { "id": "ecostore-master", "title": "Products and cancel reasons", "modules": ["ecostore", "cancel-reasons"], "rule": "No duplicate active products; discounted price not above price; cancel reasons non-empty and unique.", "chains": ["ecostore-master-data-well-formed", "ecostore-master-filters-and-details", "ecostore-cancel-reasons-valid", "ecostore-cancel-reason-crud"] },
         { "id": "ecostore-orders", "title": "Order tabs and details", "modules": ["ecostore"], "rule": "Tabs are consistent and a row's detail matches the list.", "chains": ["ecostore-orders-tabs-consistent", "ecostore-order-details-match-list"] }
@@ -62,7 +62,7 @@
       "id": "warehouse-stock",
       "title": "Warehouse stock, inward, outward (Flowchart B, warehouse side)",
       "summary": "Reached warehouse, unloaded, finalized, stock, dismantle, outward sale, dashboard profit. The Warehouse App mirrors the admin pages.",
-      "run": "chains run --id <chain>",
+      "run": "test --id <check>",
       "steps": [
         { "id": "inward", "title": "Inward", "modules": ["warehouses", "stock"], "rule": "Inward list rows agree with their details.", "chains": ["warehouse-inward-matches-details"] },
         { "id": "stock", "title": "Stock and dismantle", "modules": ["warehouses", "stock", "warehouse-app"], "rule": "Stock rows add up to the totals; the Warehouse App shows the same stock as the admin.", "chains": ["stock-summary-adds-up", "warehouse-stock-detail-adds-up", "warehouse-dismantled-popup", "warehouse-app-stock-matches-admin"] },
@@ -74,7 +74,7 @@
       "id": "settlements",
       "title": "Settlements and expenses",
       "summary": "Money out: pickup, warehouse and admin expenses, NGO payments, referrals.",
-      "run": "chains run --id <chain>",
+      "run": "test --id <check>",
       "steps": [
         { "id": "expenses", "title": "Expense lists and add forms", "modules": ["settlements"], "rule": "Totals equal the sum of the rows; amounts are valid numbers; add forms require their fields.", "chains": ["settlements-pickup-expenses-add-up", "settlements-expense-details-match", "settlements-warehouse-expenses-reachable", "settlements-admin-expenses-add-up", "admin-expense-dialog-requires-fields", "pickup-expense-dialog-requires-fields"] },
         { "id": "ngo-referrals", "title": "NGO payments and referrals", "modules": ["settlements", "ngos"], "rule": "NGO totals add up; referral totals match their rows.", "chains": ["settlements-ngo-payments-add-up", "settlements-referrals-well-formed"] },
@@ -85,7 +85,7 @@
       "id": "customers-content",
       "title": "Customers, businesses and app content",
       "summary": "The admin's view of the people and content the apps show: users and their pickups, businesses, slots, feeds and impacts. Each list is checked against the API the page loads.",
-      "run": "chains run --id <chain>",
+      "run": "test --id <check>",
       "steps": [
         { "id": "users", "title": "Users and their details", "modules": ["users"], "rule": "The Users cards equal /user/kpi; the table shows the API page; a user's details page shows the same user and their pickups as /user/pickUp.", "chains": ["users-detail-matches-list"] },
         { "id": "businesses", "title": "Businesses by status", "modules": ["businesses"], "rule": "Active lists approved, Pending pending, Rejected failed businesses of the selected city; a business is in one tab only; its profile is the same business.", "chains": ["businesses-tabs-and-profile"] },
@@ -100,7 +100,7 @@
       "id": "cross-cutting",
       "title": "Checks that apply to every module",
       "summary": "Smoke, lists, filters, forms, navigation, resilience, accessibility, exports.",
-      "run": "chains run-all",
+      "run": "test all",
       "steps": [
         { "id": "pages-lists", "title": "Pages load and lists behave", "modules": ["dashboard"], "rule": "Every module page opens; lists search and filter.", "chains": ["module-pages-smoke", "list-pages-basics", "list-pages-basics-subadmin", "generic-list-filters", "generic-search-probes", "generic-dashboard-exports", "generic-navigation"] },
         { "id": "forms", "title": "Forms reject bad input", "modules": ["dashboard"], "rule": "Required fields and numeric fields refuse blank or invalid values.", "chains": ["generic-field-validation", "numeric-fields-reject-invalid"] },

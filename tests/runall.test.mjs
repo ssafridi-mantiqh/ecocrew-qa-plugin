@@ -4,7 +4,6 @@ import { selectForRunAll, summarizeChainResults } from '../src/chains/runall.mjs
 import { loadConfig } from '../src/config.mjs'
 import { createRunState, recordStep } from '../src/state.mjs'
 import { renderReport } from '../src/report.mjs'
-import { parseChainsArgs } from '../src/chains/cli.mjs'
 
 const c = (id, { mutates = false, phone = [] } = {}) => ({ id, title: id, connects: ['orders'], needs: { personas: ['superAdmin'], mutates, ...(phone.length ? { phone } : {}) } })
 const chains = [c('a-read'), c('b-phone', { phone: ['customer'] }), c('c-change', { mutates: true }), c('d-change-phone', { mutates: true, phone: ['user'] })]
@@ -41,9 +40,4 @@ test('the report shows a Chain summary table when the run recorded which chains 
   const text = renderReport(st)
   assert.match(text, /## Chain summary/)
   assert.match(text, /\| a-read \|  \| pass \| 1 \|/)
-})
-
-test('parseChainsArgs knows run-all and its flags', () => {
-  assert.deepEqual(parseChainsArgs(['chains', 'run-all', '--with-phone', '--with-changes', '--yes']),
-    { action: 'run-all', module: null, tag: null, id: null, yes: true, resume: null, withPhone: true, withChanges: true })
 })

@@ -49,33 +49,39 @@ test('executeSteps checkpoints after every step, so a crash mid-run still leaves
   assert.equal(n, 3)
 })
 
-const cli = (...args) => spawnSync('node', ['bin/ecocrew-qa.mjs', ...args], { encoding: 'utf8', input: '', timeout: 15000, env: { ...process.env, ECOCREW_QA_HOME: mkdtempSync(join(tmpdir(), 'home-')) } })
+const cli = (...args) => spawnSync('node', ['bin/ecocrew.mjs', ...args], { encoding: 'utf8', input: '', timeout: 15000, env: { ...process.env, ECOCREW_QA_HOME: mkdtempSync(join(tmpdir(), 'home-')) } })
 
-test('--help, help <cmd> and run --list print and exit 0 without waiting for input', () => {
-  for (const args of [['init', '--help'], ['run', '-h'], ['help', 'bug'], ['run', '--list']]) {
+test('--help, help <cmd> and list print and exit 0 without waiting for input', () => {
+  for (const args of [['setup', '--help'], ['test', '-h'], ['help', 'bug'], ['help', 'check'], ['list']]) {
     const r = cli(...args)
     assert.equal(r.status, 0, `${args.join(' ')} -> ${r.status} ${r.stderr}`)
     assert.ok(r.stdout.length > 20)
   }
-  assert.match(cli('init', '--help').stdout, /^init: /)
-  assert.match(cli('run', '--list').stdout, /Which flow do you want to run\?/)
+  assert.match(cli('setup', '--help').stdout, /^setup: /)
+  assert.match(cli('list').stdout, /ecocrew order <name>[\s\S]*ecocrew test <name>/)
 })
 
-test('bare run without a terminal prints the menu and exits 2 instead of waiting', () => {
-  const r = cli('run')
+test('bare test without a terminal prints the list and exits 2 instead of waiting', () => {
+  const r = cli('test')
   assert.equal(r.status, 2)
-  assert.match(r.stdout, /Which flow/)
+  assert.match(r.stdout, /ecocrew test <name>/)
+  assert.doesNotMatch(r.stdout, /^\s*\d+\. /m, 'no numbered menu')
 })
 
 test('commands that run say which state folder they use', () => {
-  const r = cli('run')
-  assert.match(r.stdout, /^State: /m)
+  assert.match(cli('check').stdout, /^State: /m)
 })
 
-test('the plain verbs are the same commands as the old names, and the wrong verb for a flow is refused', () => {
-  const same = (a, b) => { const x = cli(...a), y = cli(...b); assert.equal(x.status, y.status); assert.equal(x.stdout.replace(/State:.*\n/, ''), y.stdout.replace(/State:.*\n/, '')) }
-  same(['list'], ['run', '--list'])
-  same(['test'], ['run', '--list'])
+test('the old command names are gone: each says the one to use and exits 2', () => {
+  for (const [args, use] of [[['init'], /ecocrew setup/], [['doctor'], /ecocrew check/], [['needs', '--id', 'x'], /ecocrew check <module>/], [['preflight'], /ecocrew check b2c/], [['run', 'b2c'], /ecocrew order b2c/], [['chains', 'list'], /ecocrew list <module>/]]) {
+    const r = cli(...args)
+    assert.equal(r.status, 2, args.join(' '))
+    assert.match(r.stderr, /is no longer a command/)
+    assert.match(r.stderr, use)
+  }
+})
+
+test('the wrong verb for a flow is refused with the right one', () => {
   const t = cli('test', 'b2c')
   assert.equal(t.status, 2)
   assert.match(t.stderr, /ecocrew order b2c/)

@@ -119,7 +119,7 @@ test('ecocrew test <module> with no admin URL anywhere stops at once with the fi
   const home = mkdtempSync(`${tmpdir()}/notarget-`)
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('ECOCREW_')))
   // cwd is the empty home too, so a developer's ./.env in the checkout is not picked up
-  const r = spawnSync('node', [fileURLToPath(new URL('../bin/ecocrew-qa.mjs', import.meta.url)), 'test', 'businesses'], { cwd: home, encoding: 'utf8', env: { ...env, ECOCREW_QA_HOME: home } })
+  const r = spawnSync('node', [fileURLToPath(new URL('../bin/ecocrew.mjs', import.meta.url)), 'test', 'businesses'], { cwd: home, encoding: 'utf8', env: { ...env, ECOCREW_QA_HOME: home } })
   assert.equal(r.status, 2)
   assert.match(r.stderr, /Cannot start: No admin URL is set.*ECOCREW_ADMIN_URL/)
   assert.doesNotMatch(r.stdout + r.stderr, /sandbox/)

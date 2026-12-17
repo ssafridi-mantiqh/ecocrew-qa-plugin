@@ -1,10 +1,10 @@
 # Chain catalogue
 
-Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocrew chains list` shows the same live.
+Generated from `chains/*.yaml` (regenerate by hand when you add a chain). `ecocrew list <module>` and `ecocrew list --map` show the same live.
 
 Each chain has a `kind`. **77 are journeys** (follow one change across screens, apps or modules; run by `ecocrew test <module>`). **13 are audits** (crawl pages; run by `ecocrew audit`): `generic-a11y-basics`, `generic-api-failure-handled`, `generic-dashboard-exports`, `generic-field-validation`, `generic-list-filters`, `generic-navigation`, `generic-refresh-safe`, `generic-search-probes`, `generic-session-expiry`, `list-pages-basics`, `list-pages-basics-subadmin`, `module-pages-smoke`, `rbac-every-module-route`.
 
-**Totals: 90 chains.** 71 are read-only and need no phone (`chains run-all`); 4 are read-only and use the phone (`--with-phone`); 15 change data (`--with-changes`), of which 5 also use the phone. 9 chains use the phone in all.
+**Totals: 90 chains.** 71 are read-only and need no phone (`ecocrew test all` and `ecocrew audit`); 4 are read-only and use the phone (`--with-phone`); 15 change data (`--with-changes`), of which 5 also use the phone. 9 chains use the phone in all.
 
 | Chain | What it checks | Modules | Needs |
 |---|---|---|---|

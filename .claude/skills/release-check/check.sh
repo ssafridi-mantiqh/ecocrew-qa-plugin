@@ -26,6 +26,6 @@ d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
 git clone -q . "$d/c" && cd "$d/c" && npm ci --silent 2>&1 | tail -2
 out=$(env -i HOME="$d/home" PATH="$PATH" npm test 2>&1 | grep -E '^ℹ (tests|pass|fail) ')
 echo "$out" | grep -q '^ℹ fail 0' && ok "fresh clone, no .env or config: $(echo "$out" | tr '\n' ' ')" || bad "fresh-clone tests: $out"
-env -i HOME="$d/home" PATH="$PATH" node bin/ecocrew-qa.mjs doctor --profile web 2>&1 | grep -q 'ECOCREW_SUPERADMIN_PASSWORD is not set' && ok "fresh doctor asks for the Super Admin password" || bad "fresh doctor output unexpected"
+env -i HOME="$d/home" PATH="$PATH" node bin/ecocrew.mjs check --profile web 2>&1 | grep -q 'ECOCREW_SUPERADMIN_PASSWORD is not set' && ok "fresh check asks for the Super Admin password" || bad "fresh check output unexpected"
 
 exit $fail

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { loadChains, MODULES } from '../src/chains/load.mjs'
 import { VOCABULARY } from '../src/chains/vocabulary.mjs'
-import { FLOW_NAMES, WEB_FLOWS, chainsForFlow, formatFlowMenu, isWebFlow, parseFlowArgs, pickFlow } from '../src/chains/flows.mjs'
+import { FLOW_NAMES, WEB_FLOWS, chainsForFlow, formatFlowMenu, isWebFlow, selectForTest } from '../src/chains/flows.mjs'
 
 const chains = loadChains(fileURLToPath(new URL('../chains/', import.meta.url)), VOCABULARY)
 
@@ -41,21 +41,26 @@ test('an unknown flow, or one with nothing to run, says why', () => {
   assert.throws(() => chainsForFlow([], 'groups'), /No journeys yet|No chain/)
 })
 
-test('parseFlowArgs reads the flags and refuses unknown flows', () => {
-  assert.deepEqual(parseFlowArgs(['run', 'pincodes', '--with-phone', '--yes']), { action: 'run-flow', flow: 'pincodes', module: null, tag: null, id: null, yes: true, resume: null, withPhone: true, withChanges: false })
-  assert.throws(() => parseFlowArgs(['run', 'x']), /Unknown flow/)
+test('selectForTest reads a module, --id or --tag, and refuses the rest with the fix', () => {
+  const web = selectForTest(chains, ['test', 'pincodes'])
+  assert.equal(web.label, 'pincodes')
+  assert.deepEqual(web.picked.map((c) => c.id), chainsForFlow(chains, 'pincodes').map((c) => c.id))
+  assert.ok(selectForTest(chains, ['test', 'pincodes', '--with-phone']).picked.length > web.picked.length)
+  const one = selectForTest(chains, ['test', '--id', 'serviceability-user-app-matches-map'])
+  assert.deepEqual(one.picked.map((c) => c.id), ['serviceability-user-app-matches-map'], 'a named check runs even when it needs a phone')
+  assert.ok(selectForTest(chains, ['test', '--tag', 'settlements']).picked.every((c) => c.tags.includes('settlements')))
+  assert.throws(() => selectForTest(chains, ['test', 'x']), /Unknown module "x".*ecocrew list/)
+  assert.throws(() => selectForTest(chains, ['test', 'b2c']), /ecocrew order b2c/)
+  assert.throws(() => selectForTest(chains, ['test', 'roles', '--id', 'x']), /not both/)
+  assert.throws(() => selectForTest(chains, ['test']), /Say what to test/)
   assert.ok(isWebFlow('all') && !isWebFlow('b2c'))
 })
 
-test('the menu numbers every flow and a typed number or name picks it', () => {
+test('the list names every flow without numbers, orders apart from modules', () => {
   const menu = formatFlowMenu()
-  FLOW_NAMES.forEach((n, i) => assert.match(menu, new RegExp(`\\b${i + 1}\\. ${n}\\b`)))
-  assert.equal(pickFlow('1'), 'b2c')
-  assert.equal(pickFlow(' Roles '), 'roles')
-  assert.equal(pickFlow(String(FLOW_NAMES.length)), 'all')
-  assert.equal(pickFlow('0'), null)
-  assert.equal(pickFlow('99'), null)
-  assert.equal(pickFlow(''), null)
+  for (const n of FLOW_NAMES) assert.ok(menu.split('\n').some((l) => l.trim().split(/\s+/)[0] === n), n)
+  assert.doesNotMatch(menu, /^\s*\d+\. /m)
+  assert.ok(menu.indexOf('ecocrew order') < menu.indexOf('ecocrew test'))
 })
 
 test('a module flow never contains an audit chain; audit is its own flow; all is every journey', () => {
@@ -81,7 +86,7 @@ test('several modules in one run: their chains merged once, unknown names refuse
   assert.deepEqual(new Set(both), one)
   assert.equal(both.length, one.size) // a chain in both modules runs once
   assert.throws(() => chainsForFlow(chains, 'dashboard,nope'), /Unknown flow "nope"/)
-  assert.equal(parseFlowArgs(['run', 'dashboard,orders']).flow, 'dashboard,orders')
+  assert.equal(selectForTest(chains, ['test', 'dashboard,orders']).label, 'dashboard,orders')
 })
 
 test('a flow name with a stray comma or spaces is the same flow', () => {

@@ -1,4 +1,4 @@
-/** `ecocrew test <module>`: tester-friendly names for the chain selections, and the menu shown when no flow is given. */
+/** `ecocrew test <module>`: tester-friendly names for the chain selections, and the list `ecocrew list` prints. */
 import { selectChains } from './cli.mjs'
 import { journeysOf, auditsOf } from './load.mjs'
 import { selectForRunAll } from './runall.mjs'
@@ -53,16 +53,9 @@ export const isWebFlow = (name) => splitFlows(name).length > 0 && splitFlows(nam
 
 const valueOf = (argv, flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] ?? null : null)
 
-/** Arguments for `run <web flow>` in the shape the chains handler uses. */
-export function parseFlowArgs(argv) {
-  const flow = argv[1]
-  if (!isWebFlow(flow)) throw new Error(`Unknown flow "${flow}". Flows: ${FLOW_NAMES.join(', ')}`)
-  return { action: 'run-flow', flow, module: null, tag: null, id: null, yes: argv.includes('--yes'), resume: valueOf(argv, '--resume'), withPhone: argv.includes('--with-phone'), withChanges: argv.includes('--with-changes') }
-}
-
 /**
- * The chains a web flow runs. Same rules as `chains run-all`: no phone and no data changes
- * unless --with-phone / --with-changes say so. `all` is run-all itself.
+ * The chains a web flow runs. Same rules as `ecocrew test all`: no phone and no data changes
+ * unless --with-phone / --with-changes say so. `all` is every journey.
  */
 export function chainsForFlow(chains, flow, opts = {}) {
   const names = splitFlows(flow)
@@ -88,15 +81,38 @@ function chainsForOneFlow(chains, flow, { withPhone = false, withChanges = false
   return picked
 }
 
-/** The numbered menu. */
+/** What a tester can name, one per line: `ecocrew list` prints it. Plain names, no numbers to pick (a chat names the module). */
 export function formatFlowMenu() {
-  const rows = FLOW_NAMES.map((n, i) => `  ${String(i + 1).padStart(2)}. ${n.padEnd(15)} ${ABOUT[n] ?? WEB_FLOWS[n].about}`)
-  return ['Which flow do you want to run?', ...rows].join('\n')
+  const width = Math.max(...FLOW_NAMES.map((n) => n.length)) + 2
+  const row = (n) => `  ${n.padEnd(width)}${ABOUT[n] ?? WEB_FLOWS[n].about}`
+  return [
+    'Orders (phone, change sandbox data): ecocrew order <name>',
+    ...ORDER_FLOWS.map(row),
+    '',
+    'Modules (web admin, read-only, no phone): ecocrew test <name>, several with commas',
+    ...FLOW_NAMES.filter((n) => !ORDER_FLOWS.includes(n)).map(row),
+    '',
+    'A module\'s checks in plain words: ecocrew list <name>. One check: ecocrew test --id <check>.'
+  ].join('\n')
 }
 
-/** A typed menu answer (number or name) to a flow name, or null. */
-export function pickFlow(answer) {
-  const a = String(answer ?? '').trim().toLowerCase()
-  if (FLOW_NAMES.includes(a)) return a
-  return /^\d+$/.test(a) ? FLOW_NAMES[Number(a) - 1] ?? null : null
+/**
+ * The checks `ecocrew test`, `audit`, `check` and `intake` mean, from their words: a module list (`dashboard,orders`, `all`,
+ * `audit`), or `--id <check>` (that one check, phone or data change included: it was named), or `--tag <suite>` (every check of
+ * that suite). Returns { picked, label }; throws a plain message naming the valid choices.
+ */
+export function selectForTest(chains, argv) {
+  const flow = argv[1] && !argv[1].startsWith('-') ? argv[1] : null
+  const opts = { withPhone: argv.includes('--with-phone'), withChanges: argv.includes('--with-changes') }
+  const id = valueOf(argv, '--id')
+  const tag = valueOf(argv, '--tag')
+  if (flow && (id || tag)) throw new Error('Name a module, or --id, or --tag: not both')
+  if (flow) {
+    if (ORDER_FLOWS.includes(flow)) throw new Error(`${flow} places a real order: use "ecocrew order ${flow}".`)
+    if (!isWebFlow(flow)) throw new Error(`Unknown module "${flow}". See the names with: ecocrew list`)
+    return { picked: chainsForFlow(chains, flow, opts), label: flow, flow }
+  }
+  if (id) return { picked: selectChains(chains, { id }), label: id, id }
+  if (tag) return { picked: selectChains(chains, { tag }), label: `suite ${tag}`, tag }
+  throw new Error('Say what to test: ecocrew test <module>, ecocrew test --id <check>, or ecocrew test --tag <suite>. See the names with: ecocrew list')
 }

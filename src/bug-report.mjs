@@ -56,8 +56,8 @@ export function summarizeActual(detail) {
 function reproduceSteps({ url, chainId, step, chain, state }) {
   const ids = chain?.inputs ?? []
   const used = ids.filter((id) => state.inputs?.[id] !== undefined).map((id) => `${id}=${state.inputs[id].value}`)
-  if (!used.length) return `1) Open ${url}. 2) Run: ecocrew chains run --id ${chainId} (step ${step}).`
-  return `1) Open ${url}. 2) Run: ecocrew chains run --id ${chainId} --inputs ${state.runId} (step ${step}). Inputs: ${used.join(', ')}.`
+  if (!used.length) return `1) Open ${url}. 2) Run: ecocrew test --id ${chainId} (step ${step}).`
+  return `1) Open ${url}. 2) Run: ecocrew test --id ${chainId} --inputs ${state.runId} (step ${step}). Inputs: ${used.join(', ')}.`
 }
 
 /** Rows (objects keyed by BUG_COLUMNS) for failed steps and error-level network findings. `existing` is a parsed sheet export. */

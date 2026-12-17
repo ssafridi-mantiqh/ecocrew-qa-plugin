@@ -26,8 +26,8 @@ test('web profile requires passwords only for the personas the tester configured
 test('chooseProfile: explicit flag wins; phone chains or run b2c mean full; otherwise web', () => {
   assert.equal(chooseProfile({ argv: ['--profile', 'web'], needsPhone: true }), 'web')
   assert.equal(chooseProfile({ argv: [], needsPhone: true }), 'full')
-  assert.equal(chooseProfile({ argv: ['run', 'b2c'], needsPhone: false }), 'full')
-  assert.equal(chooseProfile({ argv: ['chains', 'run-all'], needsPhone: false }), 'web')
+  assert.equal(chooseProfile({ argv: ['order', 'b2c'], needsPhone: false }), 'full')
+  assert.equal(chooseProfile({ argv: ['test', 'all'], needsPhone: false }), 'web')
   assert.throws(() => chooseProfile({ argv: ['--profile', 'x'] }), /web or full/)
 })
 

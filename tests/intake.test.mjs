@@ -178,8 +178,8 @@ const deps = (over = {}) => {
   }
 }
 
-test('intake picks checks like test does: a module, or --module / --tag / --id; anything else is a plain error', () => {
-  assert.deepEqual(pickForIntake(CHAINS, ['intake', '--id', 'dashboard-scoped-by-city']).selection, ['chains', 'run', '--id', 'dashboard-scoped-by-city'])
+test('intake picks checks like test does: a module, --tag or --id; anything else is a plain error', () => {
+  assert.deepEqual(pickForIntake(CHAINS, ['intake', '--id', 'dashboard-scoped-by-city']).selection, ['test', '--id', 'dashboard-scoped-by-city'])
   assert.equal(pickForIntake(CHAINS, ['intake', 'dashboard']).selection.join(' '), 'test dashboard')
   assert.throws(() => pickForIntake(CHAINS, ['intake']), /Say which checks/)
   assert.throws(() => pickForIntake(CHAINS, ['intake', 'nope']), /Unknown module "nope"/)
@@ -202,7 +202,7 @@ test('intake with --set (a name or a pick number) saves inputs.json and prints t
   const saved = JSON.parse(readFileSync(join(d.runsDir, 'run-20261217000000-abc123', 'inputs.json'), 'utf8'))
   assert.deepEqual(saved.inputs, { city: { kind: 'city', value: 'Pune', source: 'given for this run' }, comparisonCity: { kind: 'city', value: 'Mysuru', source: 'given for this run' } })
   assert.deepEqual(saved.chains, ['dashboard-scoped-by-city'])
-  assert.deepEqual(JSON.parse(d.printed[0]), { saved: join(d.runsDir, 'run-20261217000000-abc123', 'inputs.json'), runId: 'run-20261217000000-abc123', run: 'ecocrew chains run --id dashboard-scoped-by-city --inputs run-20261217000000-abc123' })
+  assert.deepEqual(JSON.parse(d.printed[0]), { saved: join(d.runsDir, 'run-20261217000000-abc123', 'inputs.json'), runId: 'run-20261217000000-abc123', run: 'ecocrew test --id dashboard-scoped-by-city --inputs run-20261217000000-abc123' })
 })
 
 test('intake refuses a value the admin does not list, the same city twice, or an id no chosen check takes', async () => {
@@ -233,7 +233,7 @@ test('intake in a terminal asks one question at a time and --run starts the run 
   let ran = null
   const d = deps({ isTTY: true, ask: async () => typed.shift(), rerun: async (argv) => { ran = argv; return 0 } })
   assert.equal(await intakeCommand(['intake', '--id', 'dashboard-scoped-by-city', '--run'], d), 0)
-  assert.deepEqual(ran, ['chains', 'run', '--id', 'dashboard-scoped-by-city', '--inputs', 'run-20261217000000-abc123'])
+  assert.deepEqual(ran, ['test', '--id', 'dashboard-scoped-by-city', '--inputs', 'run-20261217000000-abc123'])
   const saved = JSON.parse(readFileSync(join(d.runsDir, 'run-20261217000000-abc123', 'inputs.json'), 'utf8'))
   assert.deepEqual(Object.keys(saved.inputs), ['city'])
   assert.equal(saved.inputs.city.value, 'Mysuru')
@@ -250,17 +250,17 @@ test('checks that take no inputs say so and point at the run command', async () 
   const noInputs = CHAINS.find((c) => !c.inputs?.length)
   const d = deps()
   assert.equal(await intakeCommand(['intake', '--id', noInputs.id], d), 0)
-  assert.match(d.logged[0], new RegExp(`take no inputs: run them with "ecocrew chains run --id ${noInputs.id}"`))
+  assert.match(d.logged[0], new RegExp(`take no inputs: run them with "ecocrew test --id ${noInputs.id}"`))
 })
 
 test('ecocrew intake works end to end without a terminal or an admin (--no-live), and help lists it', () => {
   const home = mkdtempSync(join(tmpdir(), 'ecocrew-home-'))
   const env = { ...process.env, ECOCREW_QA_HOME: home, ECOCREW_ADMIN_URL: '', ECOCREW_CITY: '' }
-  const r = spawnSync(process.execPath, ['bin/ecocrew-qa.mjs', 'intake', '--id', 'group-slot-limit-shows-in-calendar', '--no-live', '--set', 'group=North Zone'], { encoding: 'utf8', env, input: '' })
+  const r = spawnSync(process.execPath, ['bin/ecocrew.mjs', 'intake', '--id', 'group-slot-limit-shows-in-calendar', '--no-live', '--set', 'group=North Zone'], { encoding: 'utf8', env, input: '' })
   assert.equal(r.status, 0, r.stderr)
   const saved = JSON.parse(r.stdout.trim().split('\n').pop())
-  assert.match(saved.run, /^ecocrew chains run --id group-slot-limit-shows-in-calendar --inputs run-\d{14}-[0-9a-f]{6}$/)
+  assert.match(saved.run, /^ecocrew test --id group-slot-limit-shows-in-calendar --inputs run-\d{14}-[0-9a-f]{6}$/)
   assert.equal(JSON.parse(readFileSync(saved.saved, 'utf8')).inputs.group.value, 'North Zone')
-  const help = spawnSync(process.execPath, ['bin/ecocrew-qa.mjs', 'intake', '--help'], { encoding: 'utf8', env })
+  const help = spawnSync(process.execPath, ['bin/ecocrew.mjs', 'intake', '--help'], { encoding: 'utf8', env })
   assert.match(help.stdout, /^intake: Ask the values the chosen checks need/)
 })

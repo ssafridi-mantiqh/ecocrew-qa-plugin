@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import { existsSync } from 'node:fs'
-import { collectNetwork } from '../src/netrecorder.mjs'
 import { loadConfig, chooseProfile, personaNames, validateConfig, missingTarget } from '../src/config.mjs'
 import { resolveHome } from '../src/home.mjs'
 import { loadEnvInto } from '../src/envfile.mjs'
@@ -20,6 +19,7 @@ import { realExec } from '../src/adb.mjs'
 import { doctor } from '../src/doctor.mjs'
 import { openRuntime } from '../src/runtime.mjs'
 import { runPreflight } from '../src/preflight.mjs'
+import { envSummary, checkScope, runCommandFor, buildCheckReport, formatCheck, removedMessage } from '../src/check.mjs'
 import { runInterview, runWebInterview, saveConfig, parseSetupArgs, SETUP_FLAGS } from '../src/interview.mjs'
 import { createInterface } from 'node:readline/promises'
 import { join, dirname } from 'node:path'
@@ -30,18 +30,17 @@ import { b2bSteps } from '../src/steps/b2b.mjs'
 import { finishRun, writeProgress, setupFailed } from '../src/finish.mjs'
 import { bundleFeedback } from '../src/feedback.mjs'
 import { scrubDirectory } from '../src/redact-files.mjs'
-import { selectForRunAll } from '../src/chains/runall.mjs'
 import { applyOverrides, assertDataChangesAllowed } from '../src/safety.mjs'
 import { loadChains } from '../src/chains/load.mjs'
 import { runChains } from '../src/chains/run.mjs'
 import { VOCABULARY } from '../src/chains/vocabulary.mjs'
-import { parseChainsArgs, selectChains, formatModuleMap, formatChainList } from '../src/chains/cli.mjs'
+import { formatModuleMap, formatChainList } from '../src/chains/cli.mjs'
 import { fileURLToPath } from 'node:url'
 import { intakeCommand } from '../src/intake-cli.mjs'
 import { prepareRunInputs, inputsRecord, saveInputs } from '../src/inputs/store.mjs'
 import { mergeInputs } from '../src/inputs/declare.mjs'
 import { displayValue } from '../src/inputs/kinds.mjs'
-import { ORDER_FLOWS, isWebFlow, parseFlowArgs, chainsForFlow, formatFlowMenu, pickFlow } from '../src/chains/flows.mjs'
+import { ORDER_FLOWS, isWebFlow, chainsForFlow, formatFlowMenu, selectForTest } from '../src/chains/flows.mjs'
 import { withEdgeCases } from '../src/edgecases.mjs'
 import { runEdgeCaseCommand, latestRunId } from '../src/edgecases-cli.mjs'
 import { makeConfirm } from '../src/confirm.mjs'
@@ -51,50 +50,48 @@ import { planBootstrap, upsertEnv, runBootstrap, loginStatus, parseOnly } from '
 const USAGE = [
   'Usage: ecocrew <command>',
   '  setup [--url <adminUrl>] [--env <name>] [--email <superAdmin>] [--login name=email] [--city <c>] [--profile web]   save your admin URL and logins (no passwords)',
-  '  check [--profile web]                 is this machine ready? (Node, admin URL, passwords; phone without --profile web)',
-  '  list                                  what you can test',
-  '  intake <module|all> | --module <m> | --tag <t> | --id <chain> [--set id=value] [--defaults] [--no-live] [--run]   ask what to test with (city, group, order, ...) and save it for the run',
-  '  test <module|all> [--with-phone] [--with-changes] [--yes] [--save-bugs|--no-save-bugs] [--set id=value] [--inputs <runId>]   check one module on the web admin; read-only unless --with-changes',
-  '  order b2c|b2b [--yes] [--resume <runId>] [--cancel-on-stop]   place and finish a real sandbox order (needs the phone, changes data)',
+  '  check [<module>|b2c|b2b] [--id <check>] [--tag <suite>] [--with-phone] [--with-changes] [--profile web|full] [--json]   is everything ready? setup, your .env, and what the chosen checks need',
+  '  list [<module>] [--map]               what you can test; a module\'s checks in plain words; which checks touch each module',
+  '  intake <module> | --id <check> | --tag <suite> [--set id=value] [--defaults] [--no-live] [--run]   choose what to test with (city, group, order, ...) and save it for the run',
+  '  test <module|a,b|all> | --id <check> | --tag <suite> [--with-phone] [--with-changes] [--yes] [--set id=value] [--inputs <runId>]   run checks on the web admin; read-only unless --with-changes',
   '  audit [--with-phone]                  whole-site page checks: titles, refresh, forms, filters, search, access (read-only)',
-  '  report                                show the latest report',
+  '  order b2c|b2b [--yes] [--resume <runId>] [--cancel-on-stop]   place and finish a real sandbox order (needs the phone, changes data)',
+  '  report                                the result and path of the latest report',
   '  bug [--from <runId>] [--existing <csv>] [--include-known] | bug add   save the bugs from a run / add one you found by hand',
-  '  needs [--module <m>|--tag <t>|--id <chain>] [--set id=value] [--inputs <runId>]   what each check still requires',
-  '  preflight | discover | diagnose --order <id>|--phone <mobile> [--all-cities] | screen | feedback <runId> | scrub-runs',
-  '  bootstrap [--only executive,manager,subadmin] [--warehouse <name>] [--admin-role <role>] [--no-admin] [--yes]   create the QA logins a new environment lacks',
   '  edgecase add|list|suggest [--from <runId>] [--accept 1,3]   your own extra checks for the order flows',
-  '  chains list|map|run ...               lower-level control by module, tag or chain id',
-  'The old names still work: ecocrew-qa init | doctor | run <flow> | run (menu).'
+  '  bootstrap [--only executive,manager,subadmin] [--warehouse <name>] [--admin-role <role>] [--no-admin] [--yes]   create the QA logins a new environment lacks',
+  '  discover | diagnose --order <id>|--phone <mobile> [--all-cities] | screen | feedback <runId> | scrub-runs',
+  'Every command takes --url <adminUrl>, --env <name> and --city <name> for one run. `ecocrew help <command>` explains one command.'
 ].join('\n')
 
-/** One line per command, shown by `<command> --help`. */
+/** One line per command, shown by `<command> --help` and `help <command>`. */
 const ABOUT = {
   setup: 'Save the admin URL and logins to your config (no passwords). With flags (or no terminal) it asks nothing: --url <adminUrl> the Web Admin to test; --env <name> also save that URL under a name for --env later; --email <email> the Super Admin login; --login name=email another admin login (e.g. subAdmin=qa@x.in); --city <name> the city to test in; --profile web ask only the Web Admin questions. The same values can live in ~/.ecocrew-qa/.env instead (ECOCREW_ADMIN_URL, ECOCREW_SUPERADMIN_EMAIL, ECOCREW_CITY, ...; see .env.example).',
-  check: 'Check Node, the admin URL, your passwords and (without --profile web) the phone.',
-  list: 'Print what you can test, with a plain description of each.',
+  check: 'Say whether a run can start, in one place: Node, the admin URL and your passwords (and the phone, apps and Maestro when the run needs them); which variables your .env sets (names only); for a module, --id or --tag, what each check still needs (ready, skipped for a login you did not configure, or blocked); for b2c, a read-only look at the admin and the User App for an open order, the city, the warehouse and the slot limit. Ends with "Ready" and the command to run, or what to fix. Changes nothing. --json prints the same as JSON for an agent.',
+  list: 'What you can test. `list <module>` describes that module\'s checks (phone? changes data? which login?); `list --map` shows which checks touch each module and how many modules are covered.',
   intake: 'Ask the values the chosen checks need (a city, a group, an order, an executive, ...), offering what the admin lists now as numbered choices (read-only, as the Super Admin; --no-live to type them), and save them as runs/<runId>/inputs.json. Then run with --inputs <runId>, or add --run. Without a terminal it prints the questions as JSON; answer with --set id=value (a value or its pick number) or --defaults.',
-  test: 'Check one module on the web admin (groups, roles, rate-card, executives, ...) or `all`. Read-only unless --with-changes.',
+  test: 'Run checks on the web admin: a module (groups, roles, rate-card, ...), several with commas (one sign-in), `all`, one check with --id <check>, or a suite with --tag <suite>. A module or `all` is read-only and needs no phone unless --with-phone / --with-changes say so.',
+  audit: 'Whole-site page checks: titles, refresh, forms, filters, search, access. Read-only; it visits many pages, so it takes longer than a module test. Module checks are `ecocrew test <module>`.',
   order: 'Place and finish a real sandbox order, b2c or b2b. Needs the phone and changes sandbox data; asks first.',
-  audit: 'Whole-site page checks: titles, refresh, forms, filters, search, access. Read-only; it visits many pages, so it takes longer than a module test. Module journeys are `ecocrew test <module>`.',
-  report: 'Show the path and result of the latest report.',
-  init: 'Ask for the admin URL and logins and save your config (no passwords).',
-  doctor: 'Check Node, the admin URL, your passwords and (without --profile web) the phone.',
-  run: 'Run a flow: b2c / b2b place a real sandbox order; groups, roles, ... run read-only web checks; all runs every read-only chain. `run --list` shows the choices.',
-  chains: 'Lower-level control: list, map, run by module, tag or chain id, run-all.',
+  report: 'Show the result and path of the latest report.',
   bug: 'Save the bugs from a run as a CSV, or add one you found by hand with `bug add`.',
+  edgecase: 'Add or list your own extra checks for the order flows.',
   bootstrap: 'Create the QA executive, manager and franchise admin a new environment lacks (--only executive,manager,subadmin for a subset). Logins already in your .env are kept; new ones are added to ~/.ecocrew-qa/.env and your config.',
-  needs: 'Say what each chain still requires (login, phone, config). Changes nothing.',
-  preflight: 'Read-only check for the wrong city, an open order or a missing slot limit.',
+  discover: 'Read-only: sign in as the Super Admin and print the live cities, sidebar and API base.',
+  diagnose: 'Read-only: find where an order id or customer mobile is in the B2C and B2B lists.',
+  screen: 'Print what is on the connected phone and where to tap (adb only).',
   feedback: 'Bundle a run (redacted) to send back.',
-  edgecase: 'Add or list your own extra checks for the order flows.'
+  'scrub-runs': 'Remove your passwords and codes from older runs/ folders.'
 }
 
 const home = resolveHome()
 const CONFIG_PATH = home.configPath()
 const RUNS = home.runsDir()
 
+/** Loads ~/.ecocrew-qa/.env (or ./.env when that is missing) and returns which file it read, for `check` to name. */
 function loadEnvFile() {
-  for (const f of [home.envPath(), '.env']) if (existsSync(f)) { loadEnvInto(f); return }
+  for (const f of [home.envPath(), '.env']) if (existsSync(f)) { loadEnvInto(f); return f }
+  return null
 }
 
 /** End-of-run bugs file: --save-bugs / --no-save-bugs decide; without a terminal (an agent) save without asking so the run never waits on stdin. */
@@ -103,42 +100,42 @@ function bugSaveMode(argv) {
   return argv.includes('--save-bugs') || !process.stdin.isTTY ? 'yes' : 'ask'
 }
 
-/** The plain verbs, translated to the original ones the handlers below know. The old names keep working. */
-function canonical(argv) {
-  const [c, first] = argv
-  const tail = argv.slice(1)
-  if (c === 'setup') return ['init', ...tail]
-  if (c === 'check') return ['doctor', ...tail]
-  if (c === 'list') return ['run', '--list']
-  if (c === 'test') return !first || first.startsWith('-') ? ['run', '--list', ...tail] : ['run', ...tail]
-  if (c === 'order') return ['run', ...tail]
-  if (c === 'audit') return ['run', 'audit', ...tail]
-  return argv
-}
-
-async function main(rawArgv) {
-  const argv = canonical(rawArgv)
+async function main(argv) {
   const [cmd] = argv
-  const word = rawArgv[0]
   const asksHelp = argv.includes('--help') || argv.includes('-h')
-  if (word === 'test' && ORDER_FLOWS.includes(argv[1])) { console.error(`${argv[1]} places a real order: use "ecocrew order ${argv[1]}".`); return 2 }
-  if (word === 'order' && !asksHelp && !ORDER_FLOWS.includes(argv[1])) { console.error('Say which order: ecocrew order b2c  or  ecocrew order b2b. To check a module use "ecocrew test <module>".'); return 2 }
-  loadEnvFile()
+  // the old names are gone on purpose (two names for one thing confused testers): say what to type instead
+  if (removedMessage(cmd)) { console.error(removedMessage(cmd)); return 2 }
+  if (cmd === 'test' && ORDER_FLOWS.includes(argv[1])) { console.error(`${argv[1]} places a real order: use "ecocrew order ${argv[1]}".`); return 2 }
+  if (cmd === 'order' && !asksHelp && !ORDER_FLOWS.includes(argv[1])) { console.error('Say which order: ecocrew order b2c  or  ecocrew order b2b. To check a module use "ecocrew test <module>".'); return 2 }
+  const envFile = loadEnvFile()
   let config = loadConfig(existsSync(CONFIG_PATH) ? CONFIG_PATH : undefined)
   const hasSession = (persona) => existsSync(sessionFilePath(home.sessionsDir(), config.env.adminUrl, persona))
   // setup's --url/--env/--city are what to save, not overrides for this run (an unsaved --env name would throw here)
-  if (cmd !== 'init') try { config = applyOverrides(config, argv) } catch (err) { console.error(err.message); return 2 }
+  if (cmd !== 'setup') try { config = applyOverrides(config, argv) } catch (err) { console.error(err.message); return 2 }
   const allowProduction = argv.includes('--allow-production-writes')
   // help never starts a prompt or a browser: print and leave (agents in a non-interactive shell would hang otherwise)
-  if (argv.includes('--help') || argv.includes('-h') || cmd === 'help') {
-    const topic = cmd === 'help' ? argv[1] : (ABOUT[word] ? word : cmd)
+  if (asksHelp || cmd === 'help' || !cmd) {
+    const topic = cmd === 'help' ? argv[1] : cmd
+    if (removedMessage(topic)) { console.log(removedMessage(topic)); return 0 }
     console.log(ABOUT[topic] ? `${topic}: ${ABOUT[topic]}\n\n${USAGE}` : USAGE)
     return 0
   }
-  if (cmd === 'run' && argv.includes('--list')) { console.log(formatFlowMenu()); return 0 }
+  const loadAll = () => loadChains(fileURLToPath(new URL('../chains/', import.meta.url)), VOCABULARY)
+  if (cmd === 'list') {
+    let chains
+    try { chains = loadAll() } catch (err) { console.error(err.message); return 2 }
+    if (argv.includes('--map')) { console.log(formatModuleMap(chains)); return 0 }
+    const module = argv[1] && !argv[1].startsWith('-') ? argv[1] : null
+    if (!module) { console.log(formatFlowMenu()); return 0 }
+    if (ORDER_FLOWS.includes(module)) { console.log(`${module}: a real order, end to end on the phone (changes sandbox data). Check it first with: ecocrew check ${module}`); return 0 }
+    if (!isWebFlow(module)) { console.error(`Unknown module "${module}".\n${formatFlowMenu()}`); return 2 }
+    try { console.log(formatChainList(chainsForFlow(chains, module, { withPhone: true, withChanges: true }))) } catch (err) { console.error(err.message); return 2 }
+    console.log(`\nRun the read-only, no-phone ones with: ecocrew test ${module}  (add --with-phone or --with-changes for the others)`)
+    return 0
+  }
   if (cmd === 'intake') {
     let chains
-    try { chains = loadChains(fileURLToPath(new URL('../chains/', import.meta.url)), VOCABULARY) } catch (err) { console.error(err.message); return 2 }
+    try { chains = loadAll() } catch (err) { console.error(err.message); return 2 }
     const rl = process.stdin.isTTY ? createInterface({ input: process.stdin, output: process.stdout }) : null
     try {
       return await intakeCommand(argv, {
@@ -159,12 +156,13 @@ async function main(rawArgv) {
       })
     } finally { rl?.close() }
   }
-  const needsTarget = (cmd === 'run' && argv[1] && !argv[1].startsWith('-')) || (cmd === 'chains' && ['run', 'run-all'].includes(argv[1])) || ['preflight', 'discover', 'diagnose', 'bootstrap'].includes(cmd)
+  if (cmd === 'test' && !argv[1]) { console.log(formatFlowMenu()); console.error('\nSay what to test: ecocrew test <module>'); return 2 }
+  const needsTarget = ['test', 'audit', 'order', 'discover', 'diagnose', 'bootstrap'].includes(cmd)
   if (needsTarget && missingTarget(config)) { console.error(`Cannot start: ${missingTarget(config)}`); return 2 }
-  if (['init', 'doctor', 'run', 'chains'].includes(cmd)) {
+  if (['setup', 'check', 'test', 'audit', 'order'].includes(cmd) && !argv.includes('--json')) {
     console.log(`State: ${home.root}`)
   }
-  if (cmd === 'init') {
+  if (cmd === 'setup') {
     const existingConfig = existsSync(CONFIG_PATH) ? config : null
     // flags, or no terminal to answer on (an agent's shell): save in one shot, never open a prompt
     if (SETUP_FLAGS.some((f) => argv.includes(f)) || !process.stdin.isTTY) {
@@ -189,21 +187,11 @@ async function main(rawArgv) {
       rl.close()
     }
   }
-  if (cmd === 'run' && (!argv[1] || argv[1].startsWith('--'))) {
-    // no flow named: show the numbered menu (a question on a terminal, a plain list otherwise)
-    console.log(formatFlowMenu())
-    if (!process.stdin.isTTY) { console.error('Say which one: ecocrew test <module>, or ecocrew order b2c|b2b'); return 2 }
-    const rl = createInterface({ input: process.stdin, output: process.stdout })
-    let picked
-    try { picked = pickFlow(await rl.question('Number or name: ')) } finally { rl.close() }
-    if (!picked) { console.error('Not one of the flows above.'); return 2 }
-    return main(['run', picked, ...argv.slice(1)])
-  }
   if (cmd === 'edgecase') {
     const rl = createInterface({ input: process.stdin, output: process.stdout })
     try { return await runEdgeCaseCommand({ argv, config, home, runsDir: RUNS, ask: (q) => rl.question(q), interactive: Boolean(process.stdin.isTTY), stepIds: { b2c: b2cSteps.map((s) => s.id), b2b: b2bSteps.map((s) => s.id) }, secrets: Object.entries(process.env).filter(([k]) => /^ECOCREW_.*(PASSWORD|OTP)$/.test(k)).map(([, v]) => v).filter(Boolean), log: console.log, error: console.error }) } finally { rl.close() }
   }
-  if (cmd === 'run' && ORDER_FLOWS.includes(argv[1])) {
+  if (cmd === 'order') {
     let flowSteps = { b2c: b2cSteps, b2b: b2bSteps }[argv[1]]
     // the tester's own edge cases (ecocrew.edgecases.yaml), merged in after the steps they name; none when the file does not exist
     try { flowSteps = withEdgeCases(flowSteps, argv[1], config, { baseDir: home.root }) } catch (err) { console.error(err.message); return 2 }
@@ -237,20 +225,19 @@ async function main(rawArgv) {
       await rt.close()
     }
   }
-  if (cmd === 'chains' || (cmd === 'run' && isWebFlow(argv[1]))) {
-    let args
+  if (cmd === 'test' || cmd === 'audit') {
+    // `audit` is the whole-site page crawl: `test audit` by its own name, so a module test never turns into a crawl
+    const words = cmd === 'audit' ? ['test', 'audit', ...argv.slice(1)] : argv
+    const args = { yes: argv.includes('--yes') }
     let chains
     let allChains
+    let label
     try {
-      args = cmd === 'run' ? parseFlowArgs(argv) : parseChainsArgs(argv)
-      chains = loadChains(fileURLToPath(new URL('../chains/', import.meta.url)), VOCABULARY)
+      if (argv.includes('--resume')) throw new Error('--resume is for the order flows; run the checks again instead')
+      chains = loadAll()
       allChains = chains
-      if (args.action === 'map') { console.log(formatModuleMap(chains)); return 0 }
-      if (args.resume) throw new Error('--resume is not supported for chains yet: run the chain again')
-      const picked = args.action === 'run-flow' ? chainsForFlow(chains, args.flow, args) : args.action === 'run-all' ? selectForRunAll(chains, args) : selectChains(chains, args)
-      if (args.action === 'list') { console.log(formatChainList(picked)); return 0 }
-      if (!picked.length) throw new Error('No chains match: nothing to run')
-      chains = picked
+      ;({ picked: chains, label } = selectForTest(chains, words))
+      if (!chains.length) throw new Error('No checks match: nothing to run')
     } catch (err) {
       console.error(err.message)
       return 2
@@ -282,10 +269,7 @@ async function main(rawArgv) {
     if (!runnable.length) { console.error(`Nothing can run with the configured logins:\n${skipped.map((x) => `  - ${x.id}: ${x.reason}`).join('\n')}`); return 2 }
     for (const x of skipped) console.log(`skip ${x.id}: ${x.reason}`)
     chains = runnable
-    if (args.action === 'run-all' || args.action === 'run-flow') {
-      const what = args.action === 'run-flow' ? args.flow : 'all modules'
-      console.log(`Testing ${what}: ${chains.length} check${chains.length === 1 ? '' : 's'}, ${changesData ? 'CHANGES sandbox data' : 'read-only'}, ${needPhone ? 'needs the phone' : 'no phone'}. Target: ${new URL(config.env.adminUrl).host}\n  ${chains.map((c) => c.id).join(', ')}`)
-    }
+    console.log(`Testing ${label === 'all' ? 'all modules' : label}: ${chains.length} check${chains.length === 1 ? '' : 's'}, ${changesData ? 'CHANGES sandbox data' : 'read-only'}, ${needPhone ? 'needs the phone' : 'no phone'}. Target: ${new URL(config.env.adminUrl).host}\n  ${chains.map((c) => c.id).join(', ')}`)
     const state = createRunState(config)
     if (given.runId) state.runId = given.runId // the intake's folder: inputs.json and the run's files side by side
     state.skippedChains = skipped
@@ -425,21 +409,6 @@ async function main(rawArgv) {
       return 0
     } finally { rl.close(); await rt.close() }
   }
-  if (cmd === 'needs') {
-    let chains
-    try {
-      const args = parseChainsArgs(['chains', 'list', ...argv.slice(1)])
-      chains = selectChains(loadChains(fileURLToPath(new URL('../chains/', import.meta.url)), VOCABULARY), args)
-    } catch (err) { console.error(err.message); return 2 }
-    const given = prepareRunInputs({ argv, declared: mergeInputs(chains), config, runsDir: RUNS })
-    if (given.errors.length) { console.error(given.errors.map((e) => `  - ${e}`).join('\n')); return 2 }
-    for (const g of checkRequirements({ chains, config: given.config, env: process.env, hasSession, inputs: given.values })) {
-      console.log(`${g.status.padEnd(7)} ${g.id}${g.mutates ? ' (changes data)' : ''}`)
-      for (const m of g.missing) console.log(`          missing ${m.what}: ${m.fix}`)
-      for (const a of g.ask) console.log(`          ask a person: ${a.what}: ${a.fix}`)
-    }
-    return 0
-  }
   if (cmd === 'bug' && argv[1] === 'add') {
     const rl = createInterface({ input: process.stdin, output: process.stdout })
     const lines = rl[Symbol.asyncIterator]()
@@ -499,38 +468,45 @@ async function main(rawArgv) {
       return 1
     }
   }
-  if (cmd === 'doctor') {
+  if (cmd === 'check') {
+    const json = argv.includes('--json')
+    let scope
+    try { scope = checkScope(argv, { isWebFlow, orderFlows: ORDER_FLOWS }) } catch (err) { console.error(err.message); return 2 }
+    // the checks named (a module, --id, --tag) and the values given for them (--set, --inputs), exactly as `test` would take them
+    let picked = null
+    let given = { values: {} }
+    if (scope.kind === 'checks') {
+      try { ({ picked } = selectForTest(loadAll(), argv)) } catch (err) { console.error(err.message); return 2 }
+      given = prepareRunInputs({ argv, declared: mergeInputs(picked), config, runsDir: RUNS })
+      if (given.errors.length) { console.error(`Check the inputs:\n${given.errors.map((e) => `  - ${e}`).join('\n')}`); return 2 }
+      config = given.config
+    }
+    // Web Admin only unless what was named needs the phone (an order, a phone check) or --profile says otherwise
+    const needsPhone = scope.kind === 'order' || (picked ?? []).some((c) => c.needs?.phone?.length)
     let profile
-    try { profile = chooseProfile({ argv, needsPhone: false }); if (!argv.includes('--profile')) profile = 'full' } catch (err) { console.error(err.message); return 2 }
-    const checks = await doctor({ exec: realExec, config, env: process.env, profile, hasSession })
-    for (const c of checks) {
-      console.log(`${c.ok ? '✓' : '✗'} ${c.id}: ${c.message}${c.fix ? `\n    fix: ${c.fix}` : ''}`)
+    try { profile = chooseProfile({ argv, needsPhone }) } catch (err) { console.error(err.message); return 2 }
+    const setup = await doctor({ exec: realExec, config, env: process.env, profile, hasSession })
+    const gate = picked ? checkRequirements({ chains: picked, config, env: process.env, hasSession, inputs: given.values }) : null
+    let preflight = null
+    let preflightNote = null
+    if (scope.kind === 'order' && scope.flow === 'b2b') preflightNote = 'the business, the executive and open B2B orders are checked in the first steps of "ecocrew order b2b"'
+    else if (scope.kind === 'order' && argv.includes('--no-live')) preflightNote = 'not looked at (--no-live)'
+    else if (scope.kind === 'order' && setup.some((c) => !c.ok)) preflightNote = 'not looked at until the setup above is fixed (it opens the admin and reads the phone)'
+    else if (scope.kind === 'order') {
+      // read-only: the admin lists and the User App screen, for an open order, the city, the warehouse and the slot limit
+      let rt
+      try {
+        rt = await openRuntime({ config, env: process.env, sessionsDir: home.sessionsDir() })
+        for (const s of Object.values(rt.sessions)) { await s.goto('/dashboard'); await s.ensureCity(config.city.name) }
+        preflight = await runPreflight({ config, sessions: rt.sessions, maestro: rt.maestro })
+      } catch (err) { preflightNote = `could not look (${String(err?.message ?? err).split('\n')[0]})` } finally { await rt?.close() }
     }
-    return checks.every((c) => c.ok) ? 0 : 1
-  }
-  if (cmd === 'preflight') {
-    const rt = await openRuntime({ config, env: process.env })
-    try {
-      for (const s of Object.values(rt.sessions)) {
-        await s.goto('/dashboard')
-        await s.ensureCity(config.city.name)
-      }
-      const r = await runPreflight({ config, sessions: rt.sessions, maestro: rt.maestro })
-      console.log(JSON.stringify(r.facts))
-      for (const b of r.blocking) console.log(`✗ blocking: ${b}`)
-      for (const w of r.warnings) console.log(`! warning: ${w}`)
-      console.log(`userApp: ${r.userApp}`)
-      if (config.run.network?.enabled !== false) {
-        const n = collectNetwork(rt.sessions, config.run.network)
-        const calls = n.byEndpoint.reduce((sum, e) => sum + e.calls, 0)
-        console.log(`network: ${calls} API calls, ${n.findings.filter((f) => f.severity === 'error').length} errors, ${n.findings.filter((f) => f.severity === 'warn').length} warnings`)
-        for (const f of n.findings.filter((x) => x.severity !== 'info')) console.log(`  [${f.severity}] ${f.kind} ${f.endpoint}: ${f.detail}`)
-        if (process.env.ECOCREW_NETWORK_DUMP) console.log(JSON.stringify(n.byEndpoint))
-      }
-      return r.blocking.length ? 1 : 0
-    } finally {
-      await rt.close()
-    }
+    // the next command keeps the values the tester gave, so "Ready. Next:" can be pasted as it is
+    const keep = argv.flatMap((a, i) => (['--set', '--inputs', '--url', '--env', '--city'].includes(a) && argv[i + 1] ? [a, argv[i + 1]] : []))
+    const next = [runCommandFor(scope, argv), ...keep].join(' ')
+    const report = buildCheckReport({ scope, profile, setup, env: envSummary(process.env, { file: envFile, profile }), gate, preflight, preflightNote, next })
+    console.log(json ? JSON.stringify(report, null, 2) : formatCheck(report))
+    return report.ok ? 0 : 1
   }
   console.error(USAGE)
   return 2

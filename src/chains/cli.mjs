@@ -1,17 +1,6 @@
-/** Argument parsing and text output for `ecocrew chains ...`. */
+/** Selecting checks by module, id or tag, and the text `ecocrew list <module>` and `ecocrew list --map` print. */
 import { MODULES, ADMIN_MODULES, chainsForModule, journeysOf, auditsOf } from './load.mjs'
 import { moduleCoverage } from '../coverage.mjs'
-
-const USAGE = 'Usage: ecocrew chains list [--module <m>] | map | run [--module <m>] [--tag <suite>] [--id <chain>] [--yes] [--resume <runId>] | run-all [--with-phone] [--with-changes] [--yes]'
-
-const valueOf = (argv, flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] ?? null : null)
-
-export function parseChainsArgs(argv) {
-  const action = argv[1]
-  if (!['list', 'map', 'run', 'run-all'].includes(action)) throw new Error(USAGE)
-  const base = { action, module: valueOf(argv, '--module'), tag: valueOf(argv, '--tag'), id: valueOf(argv, '--id'), yes: argv.includes('--yes'), resume: valueOf(argv, '--resume') }
-  return action === 'run-all' ? { ...base, withPhone: argv.includes('--with-phone'), withChanges: argv.includes('--with-changes') } : base
-}
 
 /** The chains to run: by module, by id, or all. Throws a message that lists the valid names. */
 export function selectChains(chains, { module = null, id = null, tag = null } = {}) {

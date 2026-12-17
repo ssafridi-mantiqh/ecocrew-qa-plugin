@@ -1,4 +1,4 @@
-/** `chains run-all`: which chains a full run includes, and the one-row-per-chain summary. */
+/** `ecocrew test all`: which chains a full run includes, and the one-row-per-chain summary. */
 
 /** Read-only chains without a phone by default; --with-phone adds read-only phone chains; --with-changes adds data-changing ones. */
 export function selectForRunAll(chains, { withPhone = false, withChanges = false } = {}) {
