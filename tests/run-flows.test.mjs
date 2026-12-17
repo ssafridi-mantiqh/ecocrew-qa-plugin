@@ -69,6 +69,10 @@ test('a module flow never contains an audit chain; audit is its own flow; all is
   assert.ok(chainsForFlow(chains, 'all').every((c) => !audits.has(c.id)))
   const audit = chainsForFlow(chains, 'audit').map((c) => c.id)
   assert.ok(audit.length >= 8 && audit.every((id) => audits.has(id)))
+  // these open forms all over the admin: `test dashboard` and `test orders` once ran them and crawled the Eco store
+  const numeric = ['city-coordinates-reject-blank', 'numeric-fields-known-defects', 'numeric-fields-reject-invalid']
+  assert.ok(numeric.every((id) => audit.includes(id)))
+  for (const id of numeric) assert.ok(!chains.find((c) => c.id === id).connects.some((m) => ['dashboard', 'orders'].includes(m)), id)
   assert.equal(chainsForFlow(chains, 'executives').length, 3) // read-only journeys (master-lists-match-api included); the 3 data-changing ones need --with-changes
   assert.equal(chainsForFlow(chains, 'executives', { withChanges: true }).length, 6) // new-executive-to-login also needs --with-phone
 })

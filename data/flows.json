@@ -31,7 +31,7 @@
         { "id": "place", "title": "Customer books a pickup", "modules": ["user-app", "groups"], "rule": "Needs a served pincode and an open slot; one open order blocks the next on purpose.", "chains": [], "covered_by": "order b2c" },
         { "id": "assign", "title": "Admin assigns an executive", "modules": ["orders", "executives", "cancel-reasons"], "rule": "The order's group and city come from its address pincode.", "chains": ["pickup-cancel-reasons-valid", "pickup-cancel-reason-crud"], "covered_by": "order b2c" },
         { "id": "collect", "title": "Executive collects, weighs and closes", "modules": ["pickup-app", "rate-card"], "rule": "Payout mode follows the customer's last mode (Cash, UPI, Donation); the charges sheet shows only when B2C pickup charge is Active.", "chains": [], "covered_by": "order b2c" },
-        { "id": "settle", "title": "Admin shows the closed order with the right amounts", "modules": ["orders", "dashboard"], "rule": "Admin received amount, material value and the User App total must agree.", "chains": ["dashboard-scoped-by-city", "dashboard-widgets-match-api", "b2c-lists-consistent"], "covered_by": "order b2c" }
+        { "id": "settle", "title": "Admin shows the closed order with the right amounts", "modules": ["orders", "dashboard"], "rule": "Admin received amount, material value and the User App total must agree.", "chains": ["dashboard-scoped-by-city", "dashboard-widgets-match-api", "dashboard-filters-apply", "b2c-lists-consistent"], "covered_by": "order b2c" }
       ]
     },
     {
@@ -103,7 +103,7 @@
       "run": "test all",
       "steps": [
         { "id": "pages-lists", "title": "Pages load and lists behave", "modules": ["dashboard"], "rule": "Every module page opens; lists search and filter.", "chains": ["module-pages-smoke", "list-pages-basics", "list-pages-basics-subadmin", "generic-list-filters", "generic-search-probes", "generic-dashboard-exports", "generic-navigation"] },
-        { "id": "forms", "title": "Forms reject bad input", "modules": ["dashboard"], "rule": "Required fields and numeric fields refuse blank or invalid values.", "chains": ["generic-field-validation", "numeric-fields-reject-invalid"] },
+        { "id": "forms", "title": "Forms reject bad input", "modules": ["cities", "configuration", "groups", "settlements", "rate-card", "ecostore"], "rule": "Required fields and numeric fields refuse blank or invalid values.", "chains": ["generic-field-validation", "numeric-fields-reject-invalid"] },
         { "id": "resilience", "title": "Resilience and accessibility", "modules": ["dashboard"], "rule": "Refresh, API failure and session expiry are handled; basic accessibility holds.", "chains": ["generic-refresh-safe", "generic-api-failure-handled", "generic-session-expiry", "generic-a11y-basics"] }
       ]
     }

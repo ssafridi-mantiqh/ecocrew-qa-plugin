@@ -74,10 +74,10 @@ test('mergeInputs: one question per id across chains, asked if any chain asks it
   assert.throws(() => mergeInputs([a, { id: 'z', inputs: [{ id: 'city', kind: 'group', question: 'g?' }] }]), /city" is a city in a but a group in z/)
 })
 
-test('the shipped chains: 18 declare inputs, the older short placeholders included, and all still load', () => {
+test('the shipped chains: 19 declare inputs, the older short placeholders included, and all still load', () => {
   const chains = loadChains(CHAINS_DIR, VOCABULARY)
   const withInputs = chains.filter((c) => c.inputs?.length)
-  assert.equal(withInputs.length, 18)
+  assert.equal(withInputs.length, 19)
   const scoped = chains.find((c) => c.id === 'dashboard-scoped-by-city')
   assert.deepEqual(scoped.inputs.map((i) => [i.id, i.kind, i.filter?.not ?? null]), [['city', 'city', null], ['comparisonCity', 'city', 'city']])
   for (const c of chains.filter((x) => x.id.startsWith('group-slot-limit'))) assert.deepEqual(c.inputs.map((i) => [i.id, i.kind]), [['group', 'group']])

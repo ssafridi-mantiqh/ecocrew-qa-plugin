@@ -37,6 +37,11 @@ export function cardHasNoData(text) {
 }
 
 const near = (a, b) => Math.abs(a - b) < 0.005
+/** A Total of rounded rows: each shown value is off by at most 0.005, so paise may drift that much per row; whole numbers must add up exactly. */
+const addsUp = (total, values) => {
+  const off = Math.abs(total - values.reduce((a, b) => a + b, 0))
+  return off < ([total, ...values].every(Number.isInteger) ? 0.005 : 0.005 * (values.length + 1) + 1e-6)
+}
 
 /** Problems found in one exported file. */
 export function judgeExport({ widget, filename, size, table, card = null }) {
@@ -50,7 +55,7 @@ export function judgeExport({ widget, filename, size, table, card = null }) {
       const totalValue = toNumber(table.total[i])
       if (totalValue === null || values.some((v) => v === null) || !values.length) return
       const sum = values.reduce((a, b) => a + b, 0)
-      if (!near(sum, totalValue)) out.push(`${widget}: column "${h}": Total row says ${totalValue} but the rows add up to ${Math.round(sum * 100) / 100}`)
+      if (!addsUp(totalValue, values)) out.push(`${widget}: column "${h}": Total row says ${totalValue} but the rows add up to ${Math.round(sum * 100) / 100}`)
     })
   }
   if (card && table.total) {
@@ -86,7 +91,7 @@ function CARD_FULL_TEXT(button) {
  * Clicks each Export button on the dashboard, saves the file under outDir, and judges it. Read-only for the server.
  * Returns the problems; s.exportStats has the trail (what was exported, what was skipped).
  */
-export async function checkDashboardExports(s, { outDir, max = 20 } = {}) {
+export async function checkDashboardExports(s, { outDir, max = 40 } = {}) {
   const problems = []
   const stats = { exported: [], skipped: [], silentNoData: [] }
   mkdirSync(outDir, { recursive: true })
@@ -96,7 +101,7 @@ export async function checkDashboardExports(s, { outDir, max = 20 } = {}) {
   // the cards fill in one after another: wait until nothing on the page is loading (3 quiet reads in a row), at most 60 s
   for (let quiet = 0, waited = 0; quiet < 3 && waited < 60000; waited += 1000) {
     await s.page.waitForTimeout(1000)
-    quiet = (await s.page.locator('main .ant-spin-spinning, main .ant-skeleton-active').count()) === 0 ? quiet + 1 : 0
+    quiet = (await s.page.locator('main .ant-spin-spinning, main .ant-skeleton-active, main [class*="animate-pulse"]').count()) === 0 ? quiet + 1 : 0
   }
   await s.page.waitForTimeout(3000)
   const total = Math.min(await buttons.count(), max)

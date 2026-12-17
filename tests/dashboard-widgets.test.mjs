@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cellNumber, cellParts, flattenRow, compareTable, judgeTotalRow, judgeWidget, judgeFigures, judgeWidgetScope, lastPerRequest, requestKey, crossWidgetNotes } from '../src/admin/dashboard-widgets.mjs'
+import { cellNumber, cellParts, flattenRow, compareTable, judgeTotalRow, judgeWidget, judgeFigures, judgeWidgetScope, lastPerRequest, requestKey, crossWidgetNotes, placeSections, judgeSections, judgeKpiTab, previousPeriod, judgeFilterRequest, recordWidgets } from '../src/admin/dashboard-widgets.mjs'
 
 const API = 'https://api.example.test'
 const table = (head, rows, foot = []) => ({ head, rows, foot })
@@ -128,4 +128,127 @@ test('review fixes: two widgets on one endpoint with other parameters keep both 
   ])
   assert.deepEqual(r.map((a) => a.body), ['a', 'c'])
   assert.equal(requestKey(`${API}/analysis/x?type=user&city=1&year=2026`), '/analysis/x user year=2026')
+})
+
+const section = (title, tables = [], pills = []) => ({ title, tables, pills })
+
+test('a widget is compared with its own API: a lookalike answer of the same length cannot hide a broken column', () => {
+  // OBSERVED 2026-12-17: Monthly New Users showed zeros and was "confirmed" by the B2B orders answer
+  const screen = table(['Month', 'New Users', 'Active User', 'Total Users'], [['Dec', '109', '0', '0'], ['Nov', '73', '0', '0'], ['Oct', '2,270', '0', '0']])
+  const b2b = { url: `${API}/analysis/monthly-order-details-b2b?year=2026`, body: [{ orders: 0 }, { orders: 0 }, { orders: 0 }] }
+  const users = { url: `${API}/sandbox/analysis/new-user-analysis?month=12&year=2026`, body: [{ new_users: '109', unique_users: '7' }, { new_users: '73', unique_users: '8' }, { new_users: '2270', unique_users: '1720' }] }
+  assert.deepEqual(judgeWidget({ title: 'Monthly New Users', table: screen }, [b2b, users]).problems, [], 'the old guess passes it')
+  const r = judgeSections([section('Monthly New Users', [screen])], [b2b, users])
+  assert.equal(r.problems.length, 2)
+  assert.match(r.problems[0], /"Active User" shows 0 in every row/)
+  assert.match(judgeSections([section('Monthly New Users', [screen])], [b2b]).problems[0], /its API \(.*new-user-analysis\) gave no answer/)
+})
+
+test('repeated titles are placed by page order; an unexpected number of them, or a new widget, is guessed with a note', () => {
+  assert.deepEqual(placeSections([section('B2C'), section('B2C'), section('B2C')]).map((s) => s.label), ['B2C (weekly-pickup-analysis user)', 'B2C (monthly-order-details-b2c)', 'B2C (monthly-report b2c)'])
+  assert.deepEqual(placeSections([section('B2C'), section('B2C')]).map((s) => s.source), [null, null])
+  const r = judgeSections([section('Brand new', [table(['N'], [['5'], ['6']])])], [{ url: `${API}/analysis/new`, body: [{ n: 5 }, { n: 6 }] }])
+  assert.deepEqual(r.problems, [])
+  assert.match(r.notes[0], /Brand new: .*not in WIDGET_SOURCES/)
+})
+
+test('"No data" is right only when the API sent no rows; a null figure is shown as 0', () => {
+  const vendors = (body) => judgeSections([section('Top Vendors')], [{ url: `${API}/analysis/vendor-analysis?month=12`, body }]).problems
+  assert.deepEqual(vendors([]), [])
+  assert.deepEqual(vendors([{ name: 'A' }]), ['Top Vendors: the widget shows no rows, but its API (/analysis/vendor-analysis) sent 1'])
+  const b2b = (text, summary) => judgeFigures([{ title: 'B2B', text }], [{ url: API, body: { countAndAmount: summary, tableData: [] } }])
+  for (const text of ['Total orders value : ₹ 0', 'Total orders value : -', 'Total B2B orders : 0']) assert.deepEqual(b2b(text, [{ total_b2b_orders: '0', total_order_amount: null }]), [], text)
+  assert.deepEqual(b2b('Total B2B orders : 0', []), [])
+})
+
+test('each KPI card is compared with its own API field, not with any number the API sent', () => {
+  const answers = [{ url: `${API}/analysis/KPIs`, body: { numberOfB2BOrders: 507, currentMonthUsersOrders: '90', numberOfB2COrder: 12674 } }]
+  const cards = ['Total B2B orders\n507', 'New Users B2C orders\n\n90', 'Total B2C orders\n12,674']
+  assert.deepEqual(judgeKpiTab('Orders', cards, answers), { problems: [], notes: [] })
+  assert.deepEqual(judgeKpiTab('Orders', ['Total B2B orders\n90', ...cards.slice(1)], answers).problems, ['KPI tab Orders: "Total B2B orders" shows "90", the API field numberOfB2BOrders gives 507'])
+  assert.match(judgeKpiTab('Orders', cards.slice(1), answers).problems[0], /"Total B2B orders" is not shown/)
+  assert.match(judgeKpiTab('Orders', cards, [{ ...answers[0], body: { numberOfB2BOrders: 507, numberOfB2COrder: 12674 } }]).problems[0], /does not send its field currentMonthUsersOrders/)
+  assert.match(judgeKpiTab('Orders', [...cards, 'Extra\n1'], answers).notes[0], /"Extra" is not in KPI_TABS/)
+  assert.match(judgeKpiTab('Charges', [], answers).problems[0], /gave no answer/)
+  const cash = { total_we_owe_users: 1, total_users_owe_us: 2, total: -7644, users_with_positive_balance: 0, users_with_negative_balance: 0, users_with_zero_balance: 0, total_users_with_referrals: null }
+  const shown = ['We Owe Users\n₹ 1.00', 'Users Owe Us\n₹ 2.00', 'Net Total\n₹ -7,644.00', 'Users Positive Balance\n0', 'Users Negative Balance\n0', 'Zero Balance Users\n0', 'Users With Referrals\n0']
+  assert.deepEqual(judgeKpiTab('Ecocash', shown, [{ url: `${API}/analysis/pickup-charge-analysis`, body: { ecocash: cash } }]).problems, [])
+})
+
+test('previousPeriod reads month and year pickers only, and steps back over January', () => {
+  assert.deepEqual(previousPeriod('Dec 2026'), { pick: 'Nov', year: 2026, month: 11, otherYear: false })
+  assert.deepEqual(previousPeriod('Jan 2026'), { pick: 'Dec', year: 2025, month: 12, otherYear: true })
+  assert.deepEqual(previousPeriod('2026'), { pick: '2025', year: 2025, month: null, otherYear: false })
+  for (const t of ['01 Dec 2026 – 31 Dec 2026', 'Export', 'Abc 2026', '']) assert.equal(previousPeriod(t), null, t)
+})
+
+test('a filter that sends nothing, or asks for something else, is a problem; the right request is the one compared', () => {
+  const f = { label: 'Top Vendors', source: '/analysis/vendor-analysis', chose: 'Nov 2026', fits: (q) => q.get('month') === '11' }
+  const dec = { url: `${API}/analysis/vendor-analysis?month=12`, body: [] }
+  const nov = { url: `${API}/analysis/vendor-analysis?month=11`, body: [] }
+  assert.match(judgeFilterRequest(f, []).problems[0], /sent no request, so the filter does nothing/)
+  assert.match(judgeFilterRequest(f, [dec]).problems[0], /the request does not ask for it/)
+  assert.deepEqual(judgeFilterRequest(f, [dec, nov]), { problems: [], answers: [nov] })
+})
+
+test('a pill is compared with its own field: a null or a quiet day elsewhere in the answer does not excuse a wrong 0', () => {
+  const answers = [{ url: API, body: { countAndAmount: [{ total_b2c_orders: '7', total_order_amount: null }], tableData: [{ total_b2c_orders: 0, note: null }] } }]
+  const pill = (text, a = answers) => judgeFigures([{ title: 'B2C', text }], a)
+  assert.deepEqual(pill('Total B2C orders : 7'), [])
+  assert.deepEqual(pill('Total B2C orders : 0'), ['B2C: "Total B2C orders : 0", the API field total_b2c_orders gives 7'])
+  assert.match(pill('Total B2C orders : 0', [{ url: API, body: { countAndAmount: [{ renamed: 7 }] } }])[0], /does not send its field total_b2c_orders/)
+})
+
+test('cells with three parts are compared part by part; a date with slashes is still not a number', () => {
+  assert.deepEqual(cellParts('1 / 3 / 1'), [1, 3, 1])
+  assert.deepEqual(cellParts('12/05/2026'), [null])
+  const api = [{ placed: 1, completed: 3, cancelled: 2 }, { placed: 2, completed: 4, cancelled: 1 }, { placed: 5, completed: 9, cancelled: 0 }]
+  const area = (cells) => judgeSections([section('Areas', [table(['Order P/C/C'], cells.map((c) => [c]))])], [{ url: `${API}/analysis/area-wise-analysis`, body: api }]).problems
+  assert.deepEqual(area(['1 / 3 / 2', '2 / 4 / 1', '5 / 9 / 0']), [])
+  assert.deepEqual(area(['1 / 3 / 2', '2 / 4 / 1', '5 / 8 / 0']), ['Areas: row 3 "Order P/C/C (part 2)" shows 8, the API field completed gives 9'])
+})
+
+test('a column of dashes is named in a note, never dropped silently', () => {
+  const r = compareTable('Users', table(['Month', 'New', 'Total Users'], [['Dec', '5', '-'], ['Nov', '6', '-']]), [{ n: 5 }, { n: 6 }])
+  assert.deepEqual(r.problems, [])
+  assert.match(r.notes[0], /"Total Users" shows "-" in every row/)
+})
+
+test('an empty widget that asked nothing is a note; one that shows figures, or whose request failed, is not excused', () => {
+  const rows = table(['Title', 'Count'], [['Friends', '3'], ['Ads', '4']])
+  const empty = judgeSections([section('Survey Records')], [])
+  assert.deepEqual(empty.problems, [])
+  assert.match(empty.notes[0], /did not ask its API/)
+  assert.match(judgeSections([section('Survey Records', [rows])], []).problems[0], /gave no answer/)
+  assert.match(judgeSections([section('B2C Collection', [], ['Total : 7'])], []).problems[0], /gave no answer/)
+  const failed = { url: `${API}/analysis/user-survey-record?month=12`, status: 500, body: { message: 'x' } }
+  assert.deepEqual(judgeSections([section('Survey Records')], [], [failed]), { problems: [], notes: [], widgets: [] }, 'the 500 itself is reported by the recorder')
+  assert.deepEqual(judgeKpiTab('Users', ['Total app installs\n0'], []).problems, [])
+  assert.match(judgeKpiTab('Users', ['Total app installs\n5'], []).problems[0], /gave no answer/)
+})
+
+test('a filtered request that failed was still sent: no "the filter does nothing", and its answer is not compared', () => {
+  const f = { label: 'Top Vendors', source: '/analysis/vendor-analysis', chose: 'Nov 2026', fits: (q) => q.get('month') === '11' }
+  assert.deepEqual(judgeFilterRequest(f, [{ url: `${API}/analysis/vendor-analysis?month=11`, status: 500, body: { message: 'x' } }]), { problems: [], answers: [] })
+  assert.match(judgeFilterRequest(f, [{ url: `${API}/analysis/vendor-analysis?month=12`, status: 500 }]).problems[0], /does not ask for it/)
+})
+
+test('the recorder keeps refused, lost and unanswered requests apart from good ones, and ignores the ones the page dropped', async () => {
+  const on = {}
+  const rec = recordWidgets({ page: { on: (e, f) => { on[e] = f }, off: (e) => { delete on[e] } } })
+  const ask = (path, failure) => { const req = { method: () => 'GET', url: () => `${API}/analysis/${path}`, failure: () => ({ errorText: failure }) }; on.request(req); return req }
+  const reply = (req, status, body) => { on.response({ request: () => req, status: () => status, json: async () => body }); on.requestfinished(req) }
+  const slow = ask('a?city=1')
+  reply(ask('a?city=2'), 200, ['new city'])
+  reply(slow, 200, ['old city, answered late'])
+  reply(ask('b'), 500, {})
+  on.requestfailed(ask('c', 'net::ERR_CONNECTION_RESET'))
+  on.requestfailed(ask('d', 'net::ERR_ABORTED'))
+  ask('e')
+  const r = await rec.answers()
+  assert.deepEqual(r.answers.map((a) => a.body), [['new city']])
+  assert.deepEqual(r.asked.length, 4)
+  assert.deepEqual(r.problems, ['/analysis/b: the API answered 500', '/analysis/c: the request failed (net::ERR_CONNECTION_RESET)', '/analysis/e: the API did not answer in time'])
+  rec.stop()
+  assert.deepEqual(Object.keys(on), [])
 })

@@ -83,7 +83,7 @@ Read the report in `~/.ecocrew-qa/runs/<runId>/`. A check that doesn't apply to 
 - Don't use `--yes` or `--allow-production-writes` unless the owner has told you to.
 
 ## 6. Log bugs
-- A run ends by listing possible bugs. On a terminal it asks whether to save them: say yes to get `runs/<runId>/bugs.csv`. Run from an agent, it saves the file without asking. `--save-bugs` / `--no-save-bugs` decide either way, and `ecocrew bug --from <runId>` writes it later.
+- A run ends by listing possible bugs. On a terminal it asks whether to save them: say yes to get `runs/<runId>/bugs.csv`. Run from an agent (no terminal, or `ECOCREW_NON_INTERACTIVE=1`), it saves the file without asking. `--save-bugs` / `--no-save-bugs` decide either way, and `ecocrew bug --from <runId>` writes it later.
 - For a bug you found by hand, run `ecocrew bug add`.
 - Nothing is sent anywhere. You add the rows to your tab of the bug sheet. Priorities are suggestions, so check them.
 - Before you file a bug, look at the matching admin setting. Slots, the pickup charge and `app_version` often explain an app difference.

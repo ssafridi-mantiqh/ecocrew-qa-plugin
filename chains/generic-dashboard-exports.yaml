@@ -13,7 +13,7 @@ steps:
   - admin: superAdmin
     do: check-dashboard-exports
     args:
-      max: 20
+      max: 40
     save: problems
   - expect: empty
     left: problems

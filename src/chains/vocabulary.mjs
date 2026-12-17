@@ -28,7 +28,7 @@ import { checkFeeds } from '../admin/feeds.mjs'
 import { checkB2cOrders } from '../admin/b2c-orders.mjs'
 import { checkDrives, checkFestiveOffers, checkFaqs, checkRzpLedgers, checkListsAgainstApi } from '../admin/master-lists.mjs'
 import { readDashboardTotals, checkDashboardSections, dashboardAccessOf } from '../admin/dashboard.mjs'
-import { checkDashboardWidgets } from '../admin/dashboard-widgets.mjs'
+import { checkDashboardWidgets, checkDashboardFilters } from '../admin/dashboard-widgets.mjs'
 import { readPaymentModes, readNgos, readPaymentModeRows, pickModeToToggle, setPaymentMode } from '../admin/payments.mjs'
 import { parsePayoutOptions } from './payout.mjs'
 import { readDonationNgos } from './donation.mjs'
@@ -300,8 +300,16 @@ export const VOCABULARY = {
   /** Every dashboard widget for args.city against the API answers the page loaded (cells, Total rows, pills, KPI cards, city scoping). Returns the problems; differences that may be intended go to the report notes. Read-only. */
   'check-dashboard-widgets': async (ctx, args, { session }) => {
     const r = await checkDashboardWidgets(session, { city: args.city })
-    for (const w of r.widgets) ctx.log?.(`  ${w.title}: ${w.rows} row(s) from ${w.source ?? 'no matching API answer'}`)
+    for (const w of r.widgets) ctx.log?.(`  ${w.title}: ${w.rows} ${w.what ?? 'row(s)'} from ${w.source ?? 'no matching API answer'}`)
     if (r.notes.length) (ctx.state.notes ??= []).push(...r.notes)
+    return r.problems
+  },
+  /** Uses every dashboard widget's warehouse filter and month/year picker; problems when the request or the table does not follow. Read-only. */
+  'check-dashboard-filters': async (ctx, args, { session }) => {
+    const r = await checkDashboardFilters(session, { city: args.city })
+    for (const u of r.used) ctx.log?.(`  ${u}`)
+    if (r.notes.length) (ctx.state.notes ??= []).push(...r.notes)
+    if (!r.used.length) throw new NotApplicable('no dashboard widget has a warehouse, month or year filter that can be tried for this city')
     return r.problems
   },
   /** Clicks every Export button on the dashboard, saves the files in the run folder, and returns the problems (no file, no table, a Total that does not add up, a total that differs from the screen). Read-only. */
@@ -325,7 +333,7 @@ export const VOCABULARY = {
   },
   /** Types invalid numbers (negative, letters, whitespace, blank, huge, out of range) into the numeric fields of each form in args.targets and returns the problems. Never presses save; any write the page attempts is aborted and reported. */
   'check-numeric-validation': async (ctx, args, { session }) => {
-    const problems = await checkNumericValidation(session, args.targets)
+    const problems = await checkNumericValidation(session, args.targets, { knownExternal: ctx.config?.run?.network?.knownExternal })
     const st = session.numericStats
     ctx.log?.(`Numeric checks: ${st.checked.length} probes run, ${st.skipped.length} forms skipped`)
     for (const t of st.checked) ctx.log?.(`  ${t}`)

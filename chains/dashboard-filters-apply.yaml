@@ -1,0 +1,23 @@
+# Every dashboard widget's own filters work: choosing one warehouse, then the previous month or year, makes the widget ask its API for
+# exactly that, and the table then shows that answer. The warehouse part needs a city with two or more warehouses (a note says so when
+# it has one). Not covered: the date-range pickers and the search boxes. Read-only: filters only change what is shown.
+id: dashboard-filters-apply
+kind: journey
+title: Every dashboard widget follows its warehouse and month or year filter
+connects: [dashboard]
+needs:
+  personas: [superAdmin]
+  mutates: false
+inputs:
+  - id: city
+    kind: city
+    question: Which city should the dashboard filters be tried in? Pick one with two or more warehouses.
+    default: { from: city }
+steps:
+  - admin: superAdmin
+    do: check-dashboard-filters
+    args: { city: "{{city}}" }
+    save: problems
+  - expect: empty
+    left: problems
+    explain: A dashboard filter does nothing, asks the API for something else, or the table does not show the filtered answer

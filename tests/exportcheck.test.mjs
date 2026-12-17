@@ -57,3 +57,10 @@ test('a widget that says "No data" is recognised, so a silent Export button ther
   assert.equal(cardHasNoData('B2B Refresh Export Total B2B orders : 3 Total orders value : ₹ 330.00'), false)
   assert.equal(cardHasNoData(''), false)
 })
+
+test('a Total of rounded rupee rows may be a paisa off; a bigger gap or a wrong count is still a problem', () => {
+  const judge = (rows, total) => judgeExport({ widget: 'W', filename: 'a.xls', size: 9, table: parseExportHtml(table([['Month', 'Cash'], ...rows.map((v, i) => [`m${i}`, v]), ['Total', total]])) })
+  assert.deepEqual(judge(['₹ 10.11', '₹ 10.12'], '₹ 20.24'), []) // OBSERVED 2026-12-17: 2259.47 against rows adding up to 2259.46
+  assert.equal(judge(['₹ 10.11', '₹ 10.12'], '₹ 20.30').length, 1)
+  assert.equal(judge(['1', '2'], '4').length, 1)
+})
