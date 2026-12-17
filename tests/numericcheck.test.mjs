@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { numericProbes, judgeNumericProbe, judgeBlockedWrites } from '../src/admin/numericcheck.mjs'
+import { numericProbes, judgeNumericProbe, judgeBlockedWrites, isBeacon, checkNumericValidation } from '../src/admin/numericcheck.mjs'
 
 test('counts and amounts must refuse negative, letters, whitespace, blank and huge values', () => {
   for (const kind of ['amount', 'count']) assert.deepEqual(numericProbes(kind).map((p) => p.name), ['negative', 'letters', 'whitespace', 'blank', 'huge'])
@@ -27,6 +27,28 @@ test('a probe with no message is a problem, with a message it is fine, and an un
 test('a write the form tried to send is reported as a problem', () => {
   assert.deepEqual(judgeBlockedWrites([]), [])
   assert.match(judgeBlockedWrites(['POST /city'])[0], /tried to save.*POST \/city/)
+})
+
+test('analytics beacons are not form saves; real API writes are', () => {
+  const knownExternal = ['static.cloudflareinsights.com']
+  assert.ok(isBeacon({ url: 'https://admin.test/cdn-cgi/rum?', resourceType: 'xhr', knownExternal }))
+  assert.ok(isBeacon({ url: 'https://static.cloudflareinsights.com/x', resourceType: 'fetch', knownExternal }))
+  assert.ok(isBeacon({ url: 'https://analytics.test/collect', resourceType: 'ping' }))
+  assert.ok(!isBeacon({ url: 'https://api.test/sandbox/city', resourceType: 'xhr', knownExternal }))
+  assert.ok(!isBeacon({ url: 'https://api.test/city?from=/cdn-cgi/rum', resourceType: 'fetch', knownExternal }))
+})
+
+test('the write guard aborts every write but reports only the form save, not the RUM beacon', async () => {
+  let guard
+  const aborted = []
+  const send = (url) => guard({ request: () => ({ method: () => 'POST', url: () => url, resourceType: () => 'xhr' }), continue: () => assert.fail('a write was let through'), abort: () => aborted.push(url) })
+  const s = {
+    context: { route: async (_, g) => { guard = g }, unroute: async () => {} },
+    page: { setDefaultTimeout() {}, waitForTimeout: async () => {}, keyboard: { press: async () => {} } },
+    goto: async () => { await send('https://admin.test/cdn-cgi/rum'); await send('https://api.test/city'); throw new Error('stop here') }
+  }
+  assert.deepEqual(await checkNumericValidation(s, [{ path: '/city', openLabel: 'Add', fields: [] }]), judgeBlockedWrites(['POST /city']))
+  assert.equal(aborted.length, 2)
 })
 
 import { judgeConcurrentEdit } from '../src/admin/concurrency.mjs'

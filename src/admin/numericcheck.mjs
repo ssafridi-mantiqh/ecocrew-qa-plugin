@@ -33,6 +33,12 @@ export function judgeBlockedWrites(attempts) {
   return attempts.map((a) => `The form tried to save while only numbers were typed (blocked): ${a}`)
 }
 
+/** Analytics traffic, not a form save: sendBeacon calls (type "ping"), Cloudflare's own /cdn-cgi/ paths (RUM is posted to the admin's host) and the config's knownExternal hosts. */
+export function isBeacon({ url, resourceType, knownExternal = [] }) {
+  const { host, pathname } = new URL(url)
+  return resourceType === 'ping' || pathname.startsWith('/cdn-cgi/') || knownExternal.includes(host)
+}
+
 const FORM_CAP_MS = 40000 // one form may take at most this long; a stuck form is skipped with the reason, not waited on forever
 
 /** Runs fn but gives up after ms (the work may linger; the caller moves on). */
@@ -75,14 +81,14 @@ async function openForm(s, t) {
  * targets: [{path, openLabel} | {open}, fields: [{id, label, kind, probes?}]]. `probes` limits a field to the named probes (letters, whitespace, blank, ...).
  * Returns problems; s.numericStats has the trail.
  */
-export async function checkNumericValidation(s, targets) {
+export async function checkNumericValidation(s, targets, { knownExternal = [] } = {}) {
   const problems = []
   const stats = { checked: [], skipped: [] }
   const attempts = []
   const guard = async (route) => {
     const req = route.request()
     if (['GET', 'HEAD', 'OPTIONS'].includes(req.method()) || /\/(session|auth)\b/.test(req.url())) return route.continue()
-    attempts.push(`${req.method()} ${new URL(req.url()).pathname}`)
+    if (!isBeacon({ url: req.url(), resourceType: req.resourceType(), knownExternal })) attempts.push(`${req.method()} ${new URL(req.url()).pathname}`)
     return route.abort()
   }
   await s.context.route('**/*', guard)

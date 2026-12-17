@@ -22,6 +22,15 @@ test('SKILL.md tells the agent how to start, to confirm before changes, and how 
   assert.match(t, /never .*Back/i)
 })
 
+test('SKILL.md and the rules pass --save-bugs on runs: an agent shell may be a PTY, where the run would wait for an answer', () => {
+  const rules = readFileSync(new URL('../rules/AGENTS.md', import.meta.url), 'utf8')
+  for (const t of [skill(), rules]) {
+    assert.match(t, /always .*--save-bugs/i)
+    assert.match(t, /ecocrew test <module> --url <adminUrl> --save-bugs/)
+    assert.match(t, /ecocrew audit --url <adminUrl> --save-bugs/)
+  }
+})
+
 test('SKILL.md and README.md never contain a password, an OTP value or a token', () => {
   for (const t of [skill(), readme()]) {
     assert.ok(!/ECOCREW_[A-Z_]+=\S+/.test(t), 'an ECOCREW_* variable is assigned a value')

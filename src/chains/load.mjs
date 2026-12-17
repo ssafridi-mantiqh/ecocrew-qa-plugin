@@ -24,7 +24,7 @@ export const KINDS = ['journey', 'audit']
 /** Verbs that only crawl pages. A chain that uses one is an audit, so a module run can never turn into a site crawl. */
 export const CRAWL_VERBS = [
   'check-list-pages', 'check-navigation', 'check-refresh-safe', 'check-a11y-basics', 'check-session-expiry',
-  'check-search-probes', 'check-list-filters', 'check-field-validation', 'check-dashboard-exports', 'check-api-failure-handled', 'rbac-route-sweep'
+  'check-search-probes', 'check-list-filters', 'check-field-validation', 'check-numeric-validation', 'check-dashboard-exports', 'check-api-failure-handled', 'rbac-route-sweep'
 ]
 
 export const EXPECT_OPERATORS = ['same-items', 'equals', 'subset-of', 'visible', 'not-visible', 'empty', 'differs']

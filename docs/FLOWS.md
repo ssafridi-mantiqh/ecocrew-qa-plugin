@@ -52,7 +52,7 @@ Run: `ecocrew order b2c`
    - Covered by: `ecocrew order b2c`
 4. **Admin shows the closed order with the right amounts** (orders, dashboard)
    - Rule: Admin received amount, material value and the User App total must agree.
-   - Chains: `dashboard-scoped-by-city`, `dashboard-widgets-match-api`, `b2c-lists-consistent`
+   - Chains: `dashboard-scoped-by-city`, `dashboard-widgets-match-api`, `dashboard-filters-apply`, `b2c-lists-consistent`
    - Covered by: `ecocrew order b2c`
 
 ## B2B pickups
@@ -165,7 +165,7 @@ Run: `ecocrew test all`
 1. **Pages load and lists behave** (dashboard)
    - Rule: Every module page opens; lists search and filter.
    - Chains: `module-pages-smoke`, `list-pages-basics`, `list-pages-basics-subadmin`, `generic-list-filters`, `generic-search-probes`, `generic-dashboard-exports`, `generic-navigation`
-2. **Forms reject bad input** (dashboard)
+2. **Forms reject bad input** (cities, configuration, groups, settlements, rate-card, ecostore)
    - Rule: Required fields and numeric fields refuse blank or invalid values.
    - Chains: `generic-field-validation`, `numeric-fields-reject-invalid`
 3. **Resilience and accessibility** (dashboard)

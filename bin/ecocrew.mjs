@@ -43,7 +43,7 @@ import { displayValue } from '../src/inputs/kinds.mjs'
 import { ORDER_FLOWS, isWebFlow, chainsForFlow, formatFlowMenu, selectForTest } from '../src/chains/flows.mjs'
 import { withEdgeCases } from '../src/edgecases.mjs'
 import { runEdgeCaseCommand, latestRunId } from '../src/edgecases-cli.mjs'
-import { makeConfirm } from '../src/confirm.mjs'
+import { makeConfirm, hasTerminal } from '../src/confirm.mjs'
 import { createGates, parseGateArgs } from '../src/human-gate.mjs'
 import { planBootstrap, upsertEnv, runBootstrap, loginStatus, parseOnly } from '../src/admin/bootstrap.mjs'
 
@@ -94,10 +94,10 @@ function loadEnvFile() {
   return null
 }
 
-/** End-of-run bugs file: --save-bugs / --no-save-bugs decide; without a terminal (an agent) save without asking so the run never waits on stdin. */
+/** End-of-run bugs file: --save-bugs / --no-save-bugs decide; without a terminal, or with ECOCREW_NON_INTERACTIVE=1 (an agent), save without asking so the run never waits on stdin. */
 function bugSaveMode(argv) {
   if (argv.includes('--no-save-bugs')) return 'no'
-  return argv.includes('--save-bugs') || !process.stdin.isTTY ? 'yes' : 'ask'
+  return argv.includes('--save-bugs') || !hasTerminal() ? 'yes' : 'ask'
 }
 
 async function main(argv) {
@@ -136,7 +136,7 @@ async function main(argv) {
   if (cmd === 'intake') {
     let chains
     try { chains = loadAll() } catch (err) { console.error(err.message); return 2 }
-    const rl = process.stdin.isTTY ? createInterface({ input: process.stdin, output: process.stdout }) : null
+    const rl = hasTerminal() ? createInterface({ input: process.stdin, output: process.stdout }) : null
     try {
       return await intakeCommand(argv, {
         chains,
@@ -165,7 +165,7 @@ async function main(argv) {
   if (cmd === 'setup') {
     const existingConfig = existsSync(CONFIG_PATH) ? config : null
     // flags, or no terminal to answer on (an agent's shell): save in one shot, never open a prompt
-    if (SETUP_FLAGS.some((f) => argv.includes(f)) || !process.stdin.isTTY) {
+    if (SETUP_FLAGS.some((f) => argv.includes(f)) || !hasTerminal()) {
       let saved
       try { saved = parseSetupArgs(argv, existingConfig) } catch (err) { console.error(err.message); return 2 }
       mkdirSync(dirname(CONFIG_PATH), { recursive: true })
@@ -189,7 +189,7 @@ async function main(argv) {
   }
   if (cmd === 'edgecase') {
     const rl = createInterface({ input: process.stdin, output: process.stdout })
-    try { return await runEdgeCaseCommand({ argv, config, home, runsDir: RUNS, ask: (q) => rl.question(q), interactive: Boolean(process.stdin.isTTY), stepIds: { b2c: b2cSteps.map((s) => s.id), b2b: b2bSteps.map((s) => s.id) }, secrets: Object.entries(process.env).filter(([k]) => /^ECOCREW_.*(PASSWORD|OTP)$/.test(k)).map(([, v]) => v).filter(Boolean), log: console.log, error: console.error }) } finally { rl.close() }
+    try { return await runEdgeCaseCommand({ argv, config, home, runsDir: RUNS, ask: (q) => rl.question(q), interactive: hasTerminal(), stepIds: { b2c: b2cSteps.map((s) => s.id), b2b: b2bSteps.map((s) => s.id) }, secrets: Object.entries(process.env).filter(([k]) => /^ECOCREW_.*(PASSWORD|OTP)$/.test(k)).map(([, v]) => v).filter(Boolean), log: console.log, error: console.error }) } finally { rl.close() }
   }
   if (cmd === 'order') {
     let flowSteps = { b2c: b2cSteps, b2b: b2bSteps }[argv[1]]

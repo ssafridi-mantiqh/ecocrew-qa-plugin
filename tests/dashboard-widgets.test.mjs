@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cellNumber, cellParts, flattenRow, compareTable, judgeTotalRow, judgeWidget, judgeFigures, judgeWidgetScope, lastPerRequest, requestKey, crossWidgetNotes } from '../src/admin/dashboard-widgets.mjs'
+import { cellNumber, cellParts, flattenRow, compareTable, judgeTotalRow, judgeWidget, judgeFigures, judgeWidgetScope, lastPerRequest, requestKey, crossWidgetNotes, placeSections, judgeSections, judgeKpiTab, previousPeriod, judgeFilterRequest } from '../src/admin/dashboard-widgets.mjs'
 
 const API = 'https://api.example.test'
 const table = (head, rows, foot = []) => ({ head, rows, foot })
@@ -128,4 +128,63 @@ test('review fixes: two widgets on one endpoint with other parameters keep both 
   ])
   assert.deepEqual(r.map((a) => a.body), ['a', 'c'])
   assert.equal(requestKey(`${API}/analysis/x?type=user&city=1&year=2026`), '/analysis/x user year=2026')
+})
+
+const section = (title, tables = [], pills = []) => ({ title, tables, pills })
+
+test('a widget is compared with its own API: a lookalike answer of the same length cannot hide a broken column', () => {
+  // OBSERVED 2026-12-17: Monthly New Users showed zeros and was "confirmed" by the B2B orders answer
+  const screen = table(['Month', 'New Users', 'Active User', 'Total Users'], [['Dec', '109', '0', '0'], ['Nov', '73', '0', '0'], ['Oct', '2,270', '0', '0']])
+  const b2b = { url: `${API}/analysis/monthly-order-details-b2b?year=2026`, body: [{ orders: 0 }, { orders: 0 }, { orders: 0 }] }
+  const users = { url: `${API}/sandbox/analysis/new-user-analysis?month=12&year=2026`, body: [{ new_users: '109', unique_users: '7' }, { new_users: '73', unique_users: '8' }, { new_users: '2270', unique_users: '1720' }] }
+  assert.deepEqual(judgeWidget({ title: 'Monthly New Users', table: screen }, [b2b, users]).problems, [], 'the old guess passes it')
+  const r = judgeSections([section('Monthly New Users', [screen])], [b2b, users])
+  assert.equal(r.problems.length, 2)
+  assert.match(r.problems[0], /"Active User" shows 0 in every row/)
+  assert.match(judgeSections([section('Monthly New Users', [screen])], [b2b]).problems[0], /its API \(.*new-user-analysis\) gave no answer/)
+})
+
+test('repeated titles are placed by page order; an unexpected number of them, or a new widget, is guessed with a note', () => {
+  assert.deepEqual(placeSections([section('B2C'), section('B2C'), section('B2C')]).map((s) => s.label), ['B2C (weekly-pickup-analysis user)', 'B2C (monthly-order-details-b2c)', 'B2C (monthly-report b2c)'])
+  assert.deepEqual(placeSections([section('B2C'), section('B2C')]).map((s) => s.source), [null, null])
+  const r = judgeSections([section('Brand new', [table(['N'], [['5'], ['6']])])], [{ url: `${API}/analysis/new`, body: [{ n: 5 }, { n: 6 }] }])
+  assert.deepEqual(r.problems, [])
+  assert.match(r.notes[0], /Brand new: .*not in WIDGET_SOURCES/)
+})
+
+test('"No data" is right only when the API sent no rows; a null figure is shown as 0', () => {
+  const vendors = (body) => judgeSections([section('Top Vendors')], [{ url: `${API}/analysis/vendor-analysis?month=12`, body }]).problems
+  assert.deepEqual(vendors([]), [])
+  assert.deepEqual(vendors([{ name: 'A' }]), ['Top Vendors: the widget shows no rows, but its API (/analysis/vendor-analysis) sent 1'])
+  assert.deepEqual(judgeFigures([{ title: 'B2B', text: 'Total orders value : ₹ 0' }], [{ url: API, body: { v: null } }]), [])
+})
+
+test('each KPI card is compared with its own API field, not with any number the API sent', () => {
+  const answers = [{ url: `${API}/analysis/KPIs`, body: { numberOfB2BOrders: 507, currentMonthUsersOrders: '90', numberOfB2COrder: 12674 } }]
+  const cards = ['Total B2B orders\n507', 'New Users B2C orders\n\n90', 'Total B2C orders\n12,674']
+  assert.deepEqual(judgeKpiTab('Orders', cards, answers), { problems: [], notes: [] })
+  assert.deepEqual(judgeKpiTab('Orders', ['Total B2B orders\n90', ...cards.slice(1)], answers).problems, ['KPI tab Orders: "Total B2B orders" shows "90", the API field numberOfB2BOrders gives 507'])
+  assert.match(judgeKpiTab('Orders', cards.slice(1), answers).problems[0], /"Total B2B orders" is not shown/)
+  assert.match(judgeKpiTab('Orders', cards, [{ ...answers[0], body: { numberOfB2BOrders: 507, numberOfB2COrder: 12674 } }]).problems[0], /does not send its field currentMonthUsersOrders/)
+  assert.match(judgeKpiTab('Orders', [...cards, 'Extra\n1'], answers).notes[0], /"Extra" is not in KPI_TABS/)
+  assert.match(judgeKpiTab('Charges', [], answers).problems[0], /gave no answer/)
+  const cash = { total_we_owe_users: 1, total_users_owe_us: 2, total: -7644, users_with_positive_balance: 0, users_with_negative_balance: 0, users_with_zero_balance: 0, total_users_with_referrals: null }
+  const shown = ['We Owe Users\n₹ 1.00', 'Users Owe Us\n₹ 2.00', 'Net Total\n₹ -7,644.00', 'Users Positive Balance\n0', 'Users Negative Balance\n0', 'Zero Balance Users\n0', 'Users With Referrals\n0']
+  assert.deepEqual(judgeKpiTab('Ecocash', shown, [{ url: `${API}/analysis/pickup-charge-analysis`, body: { ecocash: cash } }]).problems, [])
+})
+
+test('previousPeriod reads month and year pickers only, and steps back over January', () => {
+  assert.deepEqual(previousPeriod('Dec 2026'), { pick: 'Nov', year: 2026, month: 11, otherYear: false })
+  assert.deepEqual(previousPeriod('Jan 2026'), { pick: 'Dec', year: 2025, month: 12, otherYear: true })
+  assert.deepEqual(previousPeriod('2026'), { pick: '2025', year: 2025, month: null, otherYear: false })
+  for (const t of ['01 Dec 2026 – 31 Dec 2026', 'Export', 'Abc 2026', '']) assert.equal(previousPeriod(t), null, t)
+})
+
+test('a filter that sends nothing, or asks for something else, is a problem; the right request is the one compared', () => {
+  const f = { label: 'Top Vendors', source: '/analysis/vendor-analysis', chose: 'Nov 2026', fits: (q) => q.get('month') === '11' }
+  const dec = { url: `${API}/analysis/vendor-analysis?month=12`, body: [] }
+  const nov = { url: `${API}/analysis/vendor-analysis?month=11`, body: [] }
+  assert.match(judgeFilterRequest(f, []).problems[0], /sent no request, so the filter does nothing/)
+  assert.match(judgeFilterRequest(f, [dec]).problems[0], /the request does not ask for it/)
+  assert.deepEqual(judgeFilterRequest(f, [dec, nov]), { problems: [], answers: [nov] })
 })

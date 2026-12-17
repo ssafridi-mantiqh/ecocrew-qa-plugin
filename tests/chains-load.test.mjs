@@ -109,13 +109,14 @@ test('every chain says whether it is a journey or an audit; a journey cannot use
   assert.deepEqual(validateChain({ ...crawl, kind: 'audit' }, vocab), [])
 })
 
-test('the shipped chains: every kind is set, 13 audits crawl pages and no module journey does', () => {
+test('the shipped chains: every kind is set, 16 audits crawl pages and no module journey does', () => {
   const dir = fileURLToPath(new URL('../chains/', import.meta.url))
   const chains = loadChains(dir, Object.keys(VOCABULARY))
   assert.ok(chains.every((c) => c.kind === 'journey' || c.kind === 'audit'))
   assert.deepEqual(chains.filter((c) => c.kind === 'audit').map((c) => c.id).sort(), [
-    'generic-a11y-basics', 'generic-api-failure-handled', 'generic-dashboard-exports', 'generic-field-validation', 'generic-list-filters', 'generic-navigation',
-    'generic-refresh-safe', 'generic-search-probes', 'generic-session-expiry', 'list-pages-basics', 'list-pages-basics-subadmin', 'module-pages-smoke', 'rbac-every-module-route'
+    'city-coordinates-reject-blank', 'generic-a11y-basics', 'generic-api-failure-handled', 'generic-dashboard-exports', 'generic-field-validation', 'generic-list-filters', 'generic-navigation',
+    'generic-refresh-safe', 'generic-search-probes', 'generic-session-expiry', 'list-pages-basics', 'list-pages-basics-subadmin', 'module-pages-smoke',
+    'numeric-fields-known-defects', 'numeric-fields-reject-invalid', 'rbac-every-module-route'
   ])
 })
 
