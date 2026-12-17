@@ -106,7 +106,7 @@ export function passwordVarFor(persona) {
   return `ECOCREW_${persona.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase()}_PASSWORD`
 }
 
-/** web = Web Admin only; full = also the phone apps. --profile wins; phone chains or `run b2c` mean full. */
+/** web = Web Admin only; full = also the phone apps. --profile wins; phone chains or `order b2c|b2b` mean full. */
 export function chooseProfile({ argv = [], needsPhone = false } = {}) {
   const i = argv.indexOf('--profile')
   if (i >= 0) {
@@ -114,7 +114,7 @@ export function chooseProfile({ argv = [], needsPhone = false } = {}) {
     if (p !== 'web' && p !== 'full') throw new Error(`--profile must be web or full (got "${p}")`)
     return p
   }
-  return needsPhone || (argv[0] === 'run' && (argv[1] === 'b2c' || argv[1] === 'b2b')) ? 'full' : 'web'
+  return needsPhone || (argv[0] === 'order' && (argv[1] === 'b2c' || argv[1] === 'b2b')) ? 'full' : 'web'
 }
 
 /** Returns human-readable problems; an empty array means the config and environment are usable for the profile. */

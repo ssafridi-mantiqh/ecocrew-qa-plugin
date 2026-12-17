@@ -182,14 +182,14 @@ test('the report lists the inputs the run used; a bug names them, masked, with t
   assert.match(md, /\| executive \| xxxxxx3210 \| given for this run \|/)
   assert.match(md, /--inputs run-3-cc/)
   const [row] = buildBugRows({ state })
-  assert.match(row['Steps to reproduce'], /ecocrew chains run --id c --inputs run-3-cc \(step c:s1\)\. Inputs: order=A1, executive=xxxxxx3210\./)
+  assert.match(row['Steps to reproduce'], /ecocrew test --id c --inputs run-3-cc \(step c:s1\)\. Inputs: order=A1, executive=xxxxxx3210\./)
   assert.doesNotMatch(JSON.stringify(row), /9876543210/)
 })
 
 test('a chain with no inputs keeps the old steps to reproduce and no Inputs section', () => {
   const state = { runId: 'r', startedAt: 'x', config: { env: { adminUrl: 'https://a.test' }, city: {}, run: {} }, steps: [{ id: 'c:s1', title: 'T', status: 'fail', label: 'bug', detail: 'd', evidence: [] }], chainMeta: [{ id: 'c', kind: 'journey', connects: ['orders'] }] }
   assert.doesNotMatch(renderReport(state), /## Inputs/)
-  assert.equal(buildBugRows({ state })[0]['Steps to reproduce'], '1) Open https://a.test. 2) Run: ecocrew chains run --id c (step c:s1).')
+  assert.equal(buildBugRows({ state })[0]['Steps to reproduce'], '1) Open https://a.test. 2) Run: ecocrew test --id c (step c:s1).')
 })
 
 test('saved inputs folders are git-ignored with the rest of runs/', () => {

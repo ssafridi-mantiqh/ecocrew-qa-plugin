@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { partitionByPersonas } from '../src/chains/personas.mjs'
 import { validateChain } from '../src/chains/load.mjs'
-import { selectChains, parseChainsArgs } from '../src/chains/cli.mjs'
+import { selectChains } from '../src/chains/cli.mjs'
 import { summarizeChainResults } from '../src/chains/runall.mjs'
 
 const c = (id, personas, extra = {}) => ({ id, title: id, connects: ['roles'], needs: { personas }, steps: [], ...extra })
@@ -25,7 +25,6 @@ test('--tag selects a suite; unknown tag lists the known ones', () => {
   const chains = [c('a', ['superAdmin'], { tags: ['rbac'] }), c('b', ['superAdmin'], { tags: ['franchise'] })]
   assert.deepEqual(selectChains(chains, { tag: 'franchise' }).map((x) => x.id), ['b'])
   assert.throws(() => selectChains(chains, { tag: 'nope' }), /Unknown tag "nope".*franchise.*rbac/)
-  assert.equal(parseChainsArgs(['chains', 'run', '--tag', 'rbac']).tag, 'rbac')
 })
 
 test('the chain summary shows skipped chains as skipped, never as pass or fail', () => {

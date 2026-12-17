@@ -36,7 +36,7 @@ test('guard hook: secret files are denied, .env.example is not, human-only flags
   }
   assert.equal(call('run_command', { CommandLine: 'cat ~/.ecocrew-qa/.env' }), 'deny')
   assert.equal(call('run_command', { CommandLine: 'ecocrew order b2c --yes' }), 'force_ask')
-  assert.equal(call('run_command', { CommandLine: 'node bin/ecocrew-qa.mjs chains run-all --allow-production-writes' }), 'force_ask')
+  assert.equal(call('run_command', { CommandLine: 'node bin/ecocrew.mjs test all --with-changes --allow-production-writes' }), 'force_ask')
   assert.equal(call('run_command', { CommandLine: 'ecocrew test all' }), 'allow')
   assert.equal(call('run_command', { CommandLine: 'cat .env.example' }), 'allow')
   assert.equal(call('run_command', { CommandLine: 'npm install --yes' }), 'allow')
@@ -60,6 +60,6 @@ test('guard hook: always exits 0 with JSON on stdout, even for input it cannot p
 test('guard hook: catches the human-only flags under the plain name `ecocrew` as well as the old `ecocrew-qa`', async () => {
   const { decide } = await import('../scripts/antigravity-guard.mjs')
   const d = (CommandLine) => decide({ toolCall: { name: 'run_command', args: { CommandLine } } }).decision
-  for (const c of ['ecocrew order b2c --yes', 'ecocrew test all --with-changes --allow-production-writes', '/usr/local/bin/ecocrew order b2b --yes', 'ecocrew-qa run b2c --yes', 'node bin/ecocrew-qa.mjs order b2c --approve g1']) assert.equal(d(c), 'force_ask', c)
+  for (const c of ['ecocrew order b2c --yes', 'ecocrew test all --with-changes --allow-production-writes', '/usr/local/bin/ecocrew order b2b --yes', 'ecocrew-qa run b2c --yes', 'node bin/ecocrew.mjs order b2c --approve g1']) assert.equal(d(c), 'force_ask', c)
   for (const c of ['ecocrew test groups', 'ecocrew list', 'ecocrewish --yes', 'npm install --yes']) assert.equal(d(c), 'allow', c)
 })

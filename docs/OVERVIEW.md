@@ -20,11 +20,11 @@ The plugin runs those checks for you:
 
 ## How to use it
 1. **Install:** `/plugin marketplace add ssafridi-mantiqh/ecocrew-qa-plugin`, then `/plugin install ecocrew-qa@ecocrew-qa`.
-2. **Set up once:** in `~/.ecocrew-qa/.env` (never committed) put `ECOCREW_ADMIN_URL`, `ECOCREW_SUPERADMIN_EMAIL` and `ECOCREW_SUPERADMIN_PASSWORD`. There is no default URL. Then run `ecocrew check --profile web` and fix any line marked with a cross. Other logins go in the same file (names in `.env.example`), or `ecocrew bootstrap --only subadmin,executive,manager` creates them on a sandbox.
+2. **Set up once:** in `~/.ecocrew-qa/.env` (never committed) put `ECOCREW_ADMIN_URL`, `ECOCREW_SUPERADMIN_EMAIL` and `ECOCREW_SUPERADMIN_PASSWORD`. There is no default URL. Then run `ecocrew check` and fix any line marked with a cross. Other logins go in the same file (names in `.env.example`), or `ecocrew bootstrap --only subadmin,executive,manager` creates them on a sandbox.
 3. **Run:**
-   - one area: `ecocrew chains run --module warehouses`
-   - one check: `ecocrew chains run --id stock-summary-adds-up`
-   - everything read-only: `ecocrew chains run-all` (over an hour today; prefer one area at a time)
+   - one area: `ecocrew test warehouses` (`ecocrew list warehouses` says what it checks)
+   - one check: `ecocrew test --id stock-summary-adds-up`
+   - every area, read-only: `ecocrew test all` (over an hour today; prefer one area at a time)
 4. **Read the report:** open `runs/<run id>/report.md`. Each failure says what was expected, what was found, and what to do next.
 5. **File bugs:** `ecocrew bug` turns the failures into a `bugs.csv`.
 6. **Order flows (need the phone):** `ecocrew order b2b` registers, approves and collects a business pickup. `ecocrew order b2c` places a test order through all three apps and checks the admin at every step. It creates test data, so it asks first. `--executive-payment Cash|UPI|Donation` and `--payout Donation|UPI` choose the payment variant.

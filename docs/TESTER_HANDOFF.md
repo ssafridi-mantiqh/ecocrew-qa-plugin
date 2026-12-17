@@ -20,7 +20,7 @@ git clone https://github.com/ssafridi-mantiqh/ecocrew-qa-plugin.git
 cd ecocrew-qa-plugin
 bash scripts/install-antigravity.sh     # npm install, npm link, agy plugin install
 ```
-Keep that folder: the `ecocrew-qa` command links to it. Then open Antigravity in any workspace. Click a suggested prompt on the plugin's page under **Customizations > Installed**, or ask it to test your Web Admin URL. The plugin's rules point it at the skill by themselves, so you don't need to tell it to read anything.
+Keep that folder: the `ecocrew` command links to it. Then open Antigravity in any workspace. Click a suggested prompt on the plugin's page under **Customizations > Installed**, or ask it to test your Web Admin URL. The plugin's rules point it at the skill by themselves, so you don't need to tell it to read anything.
 
 **Codex, other agents, or no agent:**
 ```bash
@@ -28,7 +28,7 @@ git clone https://github.com/ssafridi-mantiqh/ecocrew-qa-plugin.git
 cd ecocrew-qa-plugin
 npm install
 ```
-Open that folder in your agent and tell it: *"Read `skills/ecocrew-qa/SKILL.md` and follow it. Help me test the Web Admin at `<sandbox URL>`."* Without an agent, run the commands yourself, writing `node bin/ecocrew-qa.mjs` wherever the steps below say `ecocrew-qa`.
+Open that folder in your agent and tell it: *"Read `skills/ecocrew-qa/SKILL.md` and follow it. Help me test the Web Admin at `<sandbox URL>`."* Without an agent, run the commands yourself, writing `node bin/ecocrew.mjs` wherever the steps below say `ecocrew`.
 
 ## 2. Your admin URL and logins
 Create the file `~/.ecocrew-qa/.env` (make the folder if it's missing) containing at least:
@@ -56,12 +56,12 @@ Don't have a sub-admin, executive or manager login? On a sandbox or staging URL 
 
 ## 3. Check, and fill in missing logins
 ```bash
-ecocrew check --profile web             # fix every ✗ before going on; "target" needs the URL and Super Admin email
-ecocrew needs --module roles            # what a module still needs (a login, a mobile, a password)
+ecocrew check                           # fix every ✗ before going on; "target" needs the URL and Super Admin email
+ecocrew check roles                     # also what each roles check still needs (a login, a mobile, a password)
 ```
 If you'd rather save the URL and email in the config than in `.env`: `ecocrew setup --profile web --url <url> --email <super admin email> [--city <city>]`.
 
-When `needs` names a login you don't have, either put your own in `.env` (table above), or let the plugin create it:
+When `check` names a login you don't have, either put your own in `.env` (table above), or let the plugin create it:
 ```bash
 ecocrew bootstrap --city <city> --only subadmin,executive,manager [--warehouse <name>] [--admin-role <role>]
 ```

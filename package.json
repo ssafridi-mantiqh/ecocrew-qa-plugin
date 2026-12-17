@@ -8,13 +8,11 @@
     "node": ">=24"
   },
   "bin": {
-    "ecocrew": "bin/ecocrew-qa.mjs",
-    "ecocrew-qa": "bin/ecocrew-qa.mjs"
+    "ecocrew": "bin/ecocrew.mjs"
   },
   "scripts": {
     "test": "node --test",
-    "doctor": "node bin/ecocrew-qa.mjs doctor",
-    "run:b2c": "node bin/ecocrew-qa.mjs run b2c",
+    "check": "node bin/ecocrew.mjs check",
     "install:antigravity": "bash scripts/install-antigravity.sh"
   },
   "dependencies": {

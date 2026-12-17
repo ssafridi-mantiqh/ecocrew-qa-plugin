@@ -10,26 +10,20 @@ import { INPUT_KINDS } from './inputs/kinds.mjs'
 import { readLiveChoices, choiceKey, applyNotFilter } from './inputs/choices.mjs'
 import { parseSetArgs, loadInputs, checkGiven, inputsRecord, saveInputs } from './inputs/store.mjs'
 import { runIntake, questionsJson, checkAnswer, askable, runCommand, withDefaults } from './intake.mjs'
-import { selectChains } from './chains/cli.mjs'
-import { isWebFlow, chainsForFlow } from './chains/flows.mjs'
+import { selectForTest } from './chains/flows.mjs'
 
-export const INTAKE_USAGE = 'Usage: ecocrew intake <module|all> | --module <m> | --tag <t> | --id <chain>  [--set id=value ...] [--inputs <runId>] [--defaults] [--no-live] [--run]'
+export const INTAKE_USAGE = 'Usage: ecocrew intake <module> | --id <check> | --tag <suite>  [--set id=value ...] [--inputs <runId>] [--defaults] [--no-live] [--run]'
 
 const valueOf = (argv, flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] ?? null : null)
 
-/** The chains intake asks for, and the words that select the same chains for the run. Throws a plain message. */
+/** The checks intake asks for, chosen exactly as `ecocrew test` chooses them, and the `test` words that run the same checks. */
 export function pickForIntake(chains, argv) {
-  const first = argv[1]
-  if (first && !first.startsWith('-')) {
-    if (!isWebFlow(first)) throw new Error(`Unknown module "${first}". ${INTAKE_USAGE}`)
-    const opts = { withPhone: argv.includes('--with-phone'), withChanges: argv.includes('--with-changes') }
-    const flags = [opts.withPhone ? '--with-phone' : null, opts.withChanges ? '--with-changes' : null].filter(Boolean)
-    return { picked: chainsForFlow(chains, first, opts), selection: ['test', first, ...flags] }
-  }
-  const sel = { module: valueOf(argv, '--module'), tag: valueOf(argv, '--tag'), id: valueOf(argv, '--id') }
-  if (!sel.module && !sel.tag && !sel.id) throw new Error(`Say which checks: ${INTAKE_USAGE}`)
-  const flag = sel.tag ? ['--tag', sel.tag] : sel.id ? ['--id', sel.id] : ['--module', sel.module]
-  return { picked: selectChains(chains, sel), selection: ['chains', 'run', ...flag] }
+  let picked
+  try { ({ picked } = selectForTest(chains, argv)) } catch (err) { throw new Error(`${err.message.replace(/^Say what to test: .*$/, 'Say which checks.')} ${INTAKE_USAGE}`) }
+  const first = argv[1] && !argv[1].startsWith('-') ? argv[1] : null
+  const which = first ? [first] : valueOf(argv, '--id') ? ['--id', valueOf(argv, '--id')] : ['--tag', valueOf(argv, '--tag')]
+  const flags = ['--with-phone', '--with-changes'].filter((f) => argv.includes(f))
+  return { picked, selection: ['test', ...which, ...flags] }
 }
 
 /** A choices reader that reads each source once per city; with no session every input is typed. */

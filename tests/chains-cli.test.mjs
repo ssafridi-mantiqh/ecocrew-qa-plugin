@@ -1,23 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseChainsArgs, selectChains, formatModuleMap, formatChainList } from '../src/chains/cli.mjs'
+import { selectChains, formatModuleMap, formatChainList } from '../src/chains/cli.mjs'
 
 const chains = [
   { id: 'ratecard-to-pickup-app', kind: 'journey', title: 'Rate card items are pickable', connects: ['rate-card', 'pickup-app'], needs: { personas: ['superAdmin'], phone: ['executive'], mutates: false } },
   { id: 'role-to-visible-modules', kind: 'journey', title: 'Role matches sidebar', connects: ['roles'], needs: { personas: ['superAdmin', 'subAdmin'], mutates: false } }
 ]
-
-test('parseChainsArgs reads the action and flags', () => {
-  assert.deepEqual(parseChainsArgs(['chains', 'run', '--module', 'rate-card', '--yes']), { action: 'run', module: 'rate-card', tag: null, id: null, yes: true, resume: null })
-  assert.deepEqual(parseChainsArgs(['chains', 'run', '--id', 'x', '--resume', 'run-1']), { action: 'run', module: null, tag: null, id: 'x', yes: false, resume: 'run-1' })
-  assert.equal(parseChainsArgs(['chains', 'list']).action, 'list')
-  assert.equal(parseChainsArgs(['chains', 'map']).action, 'map')
-})
-
-test('parseChainsArgs rejects an unknown action with the usage line', () => {
-  assert.throws(() => parseChainsArgs(['chains', 'fly']), /Usage: ecocrew chains/)
-  assert.throws(() => parseChainsArgs(['chains']), /Usage: ecocrew chains/)
-})
 
 test('selectChains picks by module or by id, and everything when neither is given', () => {
   assert.deepEqual(selectChains(chains, { module: 'rate-card' }).map((c) => c.id), ['ratecard-to-pickup-app'])

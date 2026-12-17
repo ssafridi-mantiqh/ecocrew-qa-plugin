@@ -9,11 +9,20 @@ const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
 const skill = readFileSync(new URL('../skills/ecocrew-qa/SKILL.md', import.meta.url), 'utf8')
 
 test('the README documents every command the tool has', () => {
-  for (const cmd of ['setup', 'check', 'preflight', 'order b2c', 'test all', 'list', 'report', 'chains map', 'chains list', 'chains run', 'chains run-all', 'feedback', 'scrub-runs']) assert.ok(readme.includes(cmd), `README does not mention "${cmd}"`)
+  for (const cmd of ['ecocrew setup', 'ecocrew check', 'ecocrew check b2c', 'ecocrew order b2c', 'ecocrew test all', 'ecocrew test --id', 'ecocrew list', 'ecocrew list --map', 'ecocrew intake', 'ecocrew report', 'ecocrew feedback', 'ecocrew scrub-runs']) assert.ok(readme.includes(cmd), `README does not mention "${cmd}"`)
 })
 
 test('the README documents the safety options and the report features testers will meet', () => {
   for (const word of ['--allow-production-writes', '--url', '--api', '--with-phone', '--with-changes', 'known issue', 'Left behind', 'Needs a stronger model']) assert.ok(readme.includes(word), `README does not mention "${word}"`)
+})
+
+test('the tester-facing docs never send anyone to a removed command', () => {
+  const docs = ['README.md', 'skills/ecocrew-qa/SKILL.md', 'AGENTS.md', 'rules/AGENTS.md', 'docs/OVERVIEW.md', 'docs/TESTER_HANDOFF.md', 'docs/CHAINS.md', 'docs/FLOWS.md', 'docs/GOAL.md', 'docs/SYSTEM.md']
+  const old = /ecocrew(-qa)? (init|doctor|needs|preflight|run|chains)\b|ecocrew-qa\.mjs (init|doctor|needs|preflight|run|chains)\b/
+  for (const f of docs) {
+    const bad = readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').split('\n').filter((l) => old.test(l))
+    assert.deepEqual(bad, [], f)
+  }
 })
 
 test('the README no longer says the tool covers the B2C flow only', () => {
@@ -28,8 +37,8 @@ test('the chain catalogue lists every shipped chain by id', () => {
   assert.deepEqual(missing, [])
 })
 
-test('the skill points the agent at run-all and the hand-off line', () => {
-  assert.ok(skill.includes('run-all'))
+test('the skill points the agent at test all and the hand-off line', () => {
+  assert.ok(skill.includes('ecocrew test all'))
   assert.ok(skill.includes('Needs a stronger model'))
 })
 
@@ -39,8 +48,8 @@ test('the README explains how chains take city and group names from config (no s
 })
 
 test('the README and skill document the v0.2 features', () => {
-  for (const word of ['ECOCREW_QA_HOME', '--profile web', 'ecocrew needs', 'ecocrew bug', 'ecocrew discover', 'ecocrew diagnose', 'ecocrew screen', '--env', '--approve', '--file', 'NEEDS HUMAN', '--tag', 'coverage.md']) assert.ok(readme.includes(word), `README does not mention "${word}"`)
-  for (const word of ['NEEDS HUMAN', 'ecocrew bug', 'ecocrew needs', '--approve', 'never sends anything to Google']) assert.ok(skill.includes(word), `SKILL.md does not mention "${word}"`)
+  for (const word of ['ECOCREW_QA_HOME', '--profile web', 'ecocrew check', 'ecocrew bug', 'ecocrew discover', 'ecocrew diagnose', 'ecocrew screen', '--env', '--approve', '--file', 'NEEDS HUMAN', '--tag', 'coverage.md']) assert.ok(readme.includes(word), `README does not mention "${word}"`)
+  for (const word of ['NEEDS HUMAN', 'ecocrew bug', 'ecocrew check', '--approve', 'never sends anything to Google']) assert.ok(skill.includes(word), `SKILL.md does not mention "${word}"`)
 })
 
 test('plugin.json uses only the supported Antigravity fields', () => {

@@ -48,8 +48,8 @@ flowchart LR
 | Warehouses, Managers, Executives | Franchise admin | Pickup and Warehouse Apps | `city-setup`, `warehouse-stock` |
 | Groups, Slots | Franchise admin, Ops | User App serviceability | `city-setup` |
 | Rate card, Payment modes, NGOs | HQ, Finance | Pickup App, User App | `city-setup` |
-| Orders (B2C) | Ops | all apps | `b2c-order` (`run b2c`) |
-| B2B pickups | Ops | all apps | `b2b-order` (`run b2b`, plus list chains) |
+| Orders (B2C) | Ops | all apps | `b2c-order` (`order b2c`) |
+| B2B pickups | Ops | all apps | `b2b-order` (`order b2b`, plus list chains) |
 | Eco store | Ops | admin only | `ecostore` |
 | Stock, Inward, Outward, Fleet | Warehouse | Warehouse App | `warehouse-stock` |
 | Settlements | Finance | orders, executives, NGOs | `settlements` |

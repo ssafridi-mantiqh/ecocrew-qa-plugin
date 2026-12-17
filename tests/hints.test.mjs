@@ -22,7 +22,7 @@ test('an unknown step still gets the generic help', () => {
 
 test('help for a chain step tells the tester to run the chain again, not to resume an order run', () => {
   const lines = humanHelp('role-to-visible-modules:3', 'run-9')
-  assert.match(lines.at(-1), /ecocrew chains run --id role-to-visible-modules --yes/)
+  assert.match(lines.at(-1), /ecocrew test --id role-to-visible-modules --yes/)
   assert.ok(!lines.some((l) => /b2c --resume/.test(l)))
   assert.ok(!lines.some((l) => /how far the order got/.test(l)))
 })
