@@ -54,7 +54,7 @@ test('the README and skill document the v0.2 features', () => {
 
 test('plugin.json uses only the supported Antigravity fields', () => {
   const m = JSON.parse(readFileSync(new URL('../plugin.json', import.meta.url), 'utf8'))
-  const allowed = ['name', 'displayName', 'version', 'description', 'suggestedPrompts']
+  const allowed = ['name', 'displayName', 'version', 'description', 'suggestedPrompts', 'logo']
   assert.deepEqual(Object.keys(m).filter((k) => !allowed.includes(k)), [])
   assert.equal(m.name, 'ecocrew-qa')
   assert.ok(m.suggestedPrompts.length >= 2)

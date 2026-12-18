@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const TEXT = /\.(log|json|txt|yaml|yml|md)$/i
+const TEXT = /\.(log|json|txt|yaml|yml|md|html)$/i
 
 /** Replaces each secret (4+ characters) with [redacted] in every text file under `dir`. Returns how many files changed. */
 export function scrubDirectory(dir, secrets) {

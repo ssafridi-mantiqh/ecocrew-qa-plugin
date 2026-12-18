@@ -75,3 +75,22 @@ test('every removed command says what replaced it; other words are not removed',
   assert.equal(removedMessage('test'), null)
   assert.match(REMOVED_COMMANDS.preflight, /check b2c/)
 })
+
+test('a failed check prints a paste-ready .env snippet with only the missing core names, never a value', async () => {
+  const { missingCoreVars, envSnippet } = await import('../src/check.mjs')
+  const config = { env: { adminUrl: 'https://x.sandbox.in' }, personas: { superAdmin: { email: '' } } }
+  const missing = missingCoreVars(config, { ECOCREW_SUPERADMIN_PASSWORD: '' })
+  assert.deepEqual(missing, ['ECOCREW_SUPERADMIN_EMAIL', 'ECOCREW_SUPERADMIN_PASSWORD'])
+  assert.deepEqual(missingCoreVars({ env: { adminUrl: 'u' }, personas: { superAdmin: { email: 'e' } } }, { ECOCREW_SUPERADMIN_PASSWORD: 'secret-value' }), [])
+  assert.equal(envSnippet([]), null)
+  const bad = buildCheckReport({ scope: { kind: 'setup' }, profile: 'web', setup: [{ id: 'target', ok: false, message: 'No Super Admin email is set' }], env: { file: '/h/.env', set: [], notSet: [] }, missingCore: missing })
+  const text = formatCheck(bad)
+  assert.match(text, /Open \/h\/\.env/)
+  assert.match(text, /^ {4}ECOCREW_SUPERADMIN_EMAIL=you@example\.com$/m)
+  assert.match(text, /^ {4}ECOCREW_SUPERADMIN_PASSWORD=your-password$/m)
+  assert.doesNotMatch(text, /ECOCREW_ADMIN_URL=/)
+  assert.doesNotMatch(text, /sandbox/)
+  const good = buildCheckReport({ scope: { kind: 'setup' }, profile: 'web', setup: okSetup, missingCore: missing })
+  assert.deepEqual(good.missingCore, [], 'a ready check prints no snippet (a saved session can stand in for the password)')
+  assert.doesNotMatch(formatCheck(good), /paste these lines/)
+})

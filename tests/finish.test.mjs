@@ -38,3 +38,11 @@ test('finishRun skips network.json when recording is switched off', () => {
   finishRun({ ...a, log: () => {} })
   assert.ok(!existsSync(join(a.runDir, 'network.json')))
 })
+
+test('finishRun also writes report.html and prints its path', () => {
+  const a = setup()
+  const lines = []
+  finishRun({ ...a, log: (m) => lines.push(m) })
+  assert.ok(existsSync(join(a.runDir, 'report.html')))
+  assert.ok(lines.some((l) => l.includes(`HTML report: ${join(a.runDir, 'report.html')}`)))
+})

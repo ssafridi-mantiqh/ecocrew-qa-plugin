@@ -8,7 +8,7 @@ import { summarizeChainResults } from './chains/runall.mjs'
 
 const cell = (v) => String(v ?? '').replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ').trim()
 
-function scrubText(text, secrets) {
+export function scrubText(text, secrets = []) {
   let out = redact(text)
   for (const s of secrets.filter((x) => x && x.length >= 4)) out = out.split(s).join('[redacted]')
   return out

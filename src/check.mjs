@@ -21,6 +21,25 @@ export function envSummary(env = process.env, { file = null, profile = 'full' } 
   return { file, set: names.filter(isSet), notSet: names.filter((n) => !isSet(n) && (profile === 'full' || !PHONE_VARS.includes(n))) }
 }
 
+/** The three settings every run needs. Missing ones are shown as a .env snippet the tester can paste (names and placeholders only). */
+export const CORE_VARS = [
+  ['ECOCREW_ADMIN_URL', 'https://your-admin.example.com', (config) => config.env?.adminUrl],
+  ['ECOCREW_SUPERADMIN_EMAIL', 'you@example.com', (config) => config.personas?.superAdmin?.email],
+  ['ECOCREW_SUPERADMIN_PASSWORD', 'your-password', (_config, env) => env.ECOCREW_SUPERADMIN_PASSWORD]
+]
+
+/** Which of CORE_VARS are not set: the URL and email may come from --url or the config file, the password only from env. */
+export function missingCoreVars(config = {}, env = process.env) {
+  return CORE_VARS.filter(([, , read]) => String(read(config, env) ?? '').trim() === '').map(([name]) => name)
+}
+
+/** A paste-ready block for ~/.ecocrew-qa/.env with only the missing names. Placeholders, never a real value. */
+export function envSnippet(missing, file = '~/.ecocrew-qa/.env') {
+  if (!missing?.length) return null
+  const lines = CORE_VARS.filter(([name]) => missing.includes(name)).map(([name, example]) => `${name}=${example}`)
+  return [`Open ${file} in a text editor (create it if it is not there), paste these lines and replace the examples with your own:`, '', ...lines.map((l) => `    ${l}`), '', 'Save the file, then run ecocrew check again.'].join('\n')
+}
+
 /** What the tester named after `check`: nothing (setup only), an order flow, or checks (a module list, --id, --tag). */
 export function checkScope(argv, { isWebFlow, orderFlows }) {
   const first = argv[1] && !argv[1].startsWith('-') ? argv[1] : null
@@ -47,7 +66,7 @@ export function runCommandFor(scope, argv = []) {
  * B2C preflight result (or null when it was not run, with `preflightNote` saying why). Ready = no setup line failed, nothing blocked,
  * no blocking preflight finding. A skipped check (an optional login not configured) never stops a run, so it is not a problem.
  */
-export function buildCheckReport({ scope, profile, setup = [], env = null, gate = null, preflight = null, preflightNote = null, next = null }) {
+export function buildCheckReport({ scope, profile, setup = [], env = null, gate = null, preflight = null, preflightNote = null, next = null, missingCore = [], envPath = null }) {
   const problems = []
   for (const c of setup) if (!c.ok) problems.push(`${c.id}: ${c.message}${c.fix ? ` (fix: ${c.fix})` : ''}`)
   const checks = (gate ?? []).map((g) => ({ id: g.id, status: g.status, mutates: g.mutates, missing: g.missing.map((m) => ({ what: m.what, fix: m.fix })), ask: g.ask.map((a) => ({ what: a.what, fix: a.fix })) }))
@@ -68,6 +87,8 @@ export function buildCheckReport({ scope, profile, setup = [], env = null, gate 
     preflight: preflight ? { blocking: preflight.blocking ?? [], warnings: preflight.warnings ?? [], userApp: preflight.userApp ?? null } : null,
     preflightNote,
     problems,
+    missingCore: ok ? [] : missingCore,
+    envPath,
     next: ok ? next : null
   }
 }
@@ -98,6 +119,8 @@ export function formatCheck(r) {
     for (const w of r.preflight.warnings) out.push(`  ! ${w}`)
     if (!r.preflight.blocking.length && !r.preflight.warnings.length) out.push('  ✓ nothing open or missing')
   } else if (r.preflightNote) out.push('', `Before the order: ${r.preflightNote}`)
+  const snippet = envSnippet(r.missingCore, r.envPath ?? r.env?.file ?? undefined)
+  if (snippet) out.push('', snippet)
   out.push('', r.ok ? `Ready.${r.next ? ` Next: ${r.next}` : ''}` : `Not ready: ${r.problems.length} thing${r.problems.length === 1 ? '' : 's'} to fix (marked ✗ or blocked above).`)
   return out.join('\n')
 }
