@@ -14,9 +14,13 @@ npm link --silent || echo "npm link failed (permissions?). Run the tool with: no
 if command -v agy >/dev/null 2>&1; then
   agy plugin install "$ROOT"
 else
-  echo "The ecocrew command is ready, but the plugin is NOT registered in Antigravity: agy (its CLI) is not on your PATH."
-  echo "Put agy on your PATH (see Antigravity's plugin docs: https://antigravity.google/docs/plugins), then run:"
-  echo "  agy plugin install $ROOT"
-  exit 0
+  # No agy: copy the plugin in by hand. A symlink to the clone does not work: Antigravity blocks reads
+  # that resolve outside its plugins folder. Only git-tracked files, so sessions/, .env and runs/ stay out.
+  DEST="${HOME}/.gemini/config/plugins/ecocrew-qa"
+  rm -rf "$DEST"
+  mkdir -p "$DEST"
+  git -C "$ROOT" archive HEAD | tar -x -C "$DEST"
+  echo "agy is not on your PATH, so the plugin was copied to $DEST (committed files only)."
+  echo "After each git pull, run this script again to refresh that copy."
 fi
 echo "Done. Open Antigravity in any workspace and ask it to test your Web Admin URL, or click a suggested prompt on the plugin page."
