@@ -18,7 +18,7 @@ It tests the Ecocrew Web Admin, and optionally the User, Pickup and Warehouse ph
 ```bash
 git clone https://github.com/ssafridi-mantiqh/ecocrew-qa-plugin.git
 cd ecocrew-qa-plugin
-bash scripts/install-antigravity.sh     # npm install, npm link, agy plugin install
+bash scripts/install-antigravity.sh     # npm install, npm link, agy plugin install (or a copy into ~/.gemini/config/plugins when agy is missing)
 ```
 Keep that folder: the `ecocrew` command links to it. Then open Antigravity in any workspace. Click a suggested prompt on the plugin's page under **Customizations > Installed**, or ask it to test your Web Admin URL. The plugin's rules point it at the skill by themselves, so you don't need to tell it to read anything.
 
