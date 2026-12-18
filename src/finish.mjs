@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { collectNetwork } from './netrecorder.mjs'
 import { saveState } from './state.mjs'
 import { writeReport, runOutcome } from './report.mjs'
+import { writeHtmlReport } from './report-html.mjs'
 import { humanHelp } from './hints.mjs'
 import { gateHelp } from './human-gate.mjs'
 import { buildCoverage } from './coverage.mjs'
@@ -40,9 +41,10 @@ export function finishRun({ state, runDir, config, rt, secrets, log = console.lo
   saveState(state, runDir, secrets)
   if (state.chainMeta?.length) writeFileSync(join(runDir, 'coverage.md'), buildCoverage({ chains: state.chainMeta, results: summarizeChainResults(state.steps, state.chainsRun, state.skippedChains ?? []), skipped: state.skippedChains ?? [], modules: MODULES }))
   const path = writeReport(state, runDir, { secrets })
+  const html = writeHtmlReport(state, runDir, { secrets })
   const stuck = state.steps.find((s) => s.status === 'fail')
   for (const g of state.gates ?? []) log(`\nA person has to decide:\n${gateHelp(g).map((h) => `  - ${h}`).join('\n')}`)
   if (stuck) log(`\nStopped at "${stuck.title}". What to do:\n${humanHelp(stuck.id, state.runId).map((h) => `  - ${h}`).join('\n')}`)
-  log(`\nResult: ${runOutcome(state).title}\nReport: ${path}`)
+  log(`\nResult: ${runOutcome(state).title}\nReport: ${path}\nHTML report: ${html}`)
   return runOutcome(state).exitCode
 }

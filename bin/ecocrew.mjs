@@ -19,7 +19,7 @@ import { realExec } from '../src/adb.mjs'
 import { doctor } from '../src/doctor.mjs'
 import { openRuntime } from '../src/runtime.mjs'
 import { runPreflight } from '../src/preflight.mjs'
-import { envSummary, checkScope, runCommandFor, buildCheckReport, formatCheck, removedMessage } from '../src/check.mjs'
+import { envSummary, checkScope, runCommandFor, buildCheckReport, formatCheck, removedMessage, missingCoreVars } from '../src/check.mjs'
 import { runInterview, runWebInterview, saveConfig, parseSetupArgs, SETUP_FLAGS } from '../src/interview.mjs'
 import { createInterface } from 'node:readline/promises'
 import { join, dirname } from 'node:path'
@@ -330,6 +330,8 @@ async function main(argv) {
     if (!id) { console.error('No run yet. Start one with: ecocrew test all'); return 2 }
     const path = join(RUNS, id, 'report.md')
     console.log(`${readFileSync(path, 'utf8').split('\n')[0].replace(/^# /, '')}\nReport: ${path}`)
+    const html = join(RUNS, id, 'report.html')
+    if (existsSync(html)) console.log(`HTML report: ${html}`)
     return 0
   }
   if (cmd === 'diagnose') {
@@ -504,7 +506,7 @@ async function main(argv) {
     // the next command keeps the values the tester gave, so "Ready. Next:" can be pasted as it is
     const keep = argv.flatMap((a, i) => (['--set', '--inputs', '--url', '--env', '--city'].includes(a) && argv[i + 1] ? [a, argv[i + 1]] : []))
     const next = [runCommandFor(scope, argv), ...keep].join(' ')
-    const report = buildCheckReport({ scope, profile, setup, env: envSummary(process.env, { file: envFile, profile }), gate, preflight, preflightNote, next })
+    const report = buildCheckReport({ scope, profile, setup, env: envSummary(process.env, { file: envFile, profile }), gate, preflight, preflightNote, next, missingCore: missingCoreVars(config, process.env), envPath: home.envPath() })
     console.log(json ? JSON.stringify(report, null, 2) : formatCheck(report))
     return report.ok ? 0 : 1
   }
