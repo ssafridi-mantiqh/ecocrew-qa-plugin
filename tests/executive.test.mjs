@@ -200,7 +200,7 @@ test('judgeExecutiveRow: no problems when the list shows what was typed; each di
   assert.deepEqual(judgeExecutiveRow(ENTERED, null), ['The new executive is not in the list'])
   const bad = judgeExecutiveRow(ENTERED, { ...ROW, name: 'other', email: 'x@y.z', status: ' ' })
   assert.equal(bad.length, 3)
-  assert.match(bad.join(';'), /Name: entered "QA-x-Executive", the list shows "other"/)
+  assert.match(bad.join(';'), /Executive name: entered "QA-x-Executive", the list shows "other"/)
   assert.match(bad.join(';'), /Email: entered q@example.com, the list shows x@y\.z/)
   assert.match(bad.join(';'), /no status/)
 })

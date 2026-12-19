@@ -3,15 +3,17 @@ import { renderInventory } from './registry/inventory.mjs'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { redact } from './state.mjs'
+import { maskPersonal } from './mask.mjs'
 import { humanHelp } from './hints.mjs'
 import { summarizeChainResults } from './chains/runall.mjs'
 
 const cell = (v) => String(v ?? '').replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ').trim()
 
+/** Secrets out (exact values and token=...), then personal details masked (src/mask.mjs). */
 export function scrubText(text, secrets = []) {
   let out = redact(text)
   for (const s of secrets.filter((x) => x && x.length >= 4)) out = out.split(s).join('[redacted]')
-  return out
+  return maskPersonal(out)
 }
 
 const RESUMED = /^Skipped \(resumed from/

@@ -69,7 +69,7 @@ export async function warehouseManagers(s, area) {
 export function judgeManagerRow(entered, warehouse, row) {
   if (!row) return ['The new manager is not in the Manager tab']
   const problems = []
-  if (row.name !== entered.managerName) problems.push(`Name: entered "${entered.managerName}", the list shows "${row.name}"`)
+  if (row.name !== entered.managerName) problems.push(`Manager name: entered "${entered.managerName}", the list shows "${row.name}"`)
   if (row.mobile !== entered.mobile) problems.push(`Mobile: entered ${entered.mobile}, the list shows ${row.mobile}`)
   if (!String(row.warehouse).includes(warehouse)) problems.push(`Assigned warehouse: chose "${warehouse}", the list shows "${row.warehouse}"`)
   if (!String(row.status ?? '').trim()) problems.push('The list shows no status for the new manager')

@@ -163,7 +163,7 @@ export const b2cSteps = [
       setValue(ctx.state, 'city', ctx.config.city.name)
       return {
         label: r.warnings.length ? 'OBSERVED' : 'VERIFIED',
-        detail: [...r.warnings, `User App: ${r.userApp}`, `warehouse: ${wh.name}`, `executive: ${name}`].join('; ')
+        detail: [...r.warnings, `User App: ${r.userApp}`, `warehouse: ${wh.name}`, `executive "${name}"`].join('; ')
       }
     }
   },
@@ -202,7 +202,7 @@ export const b2cSteps = [
     async run(ctx) {
       await assignExecutive(ctx.sessions.superAdmin, { ...ids(ctx), name: ctx.state.values.executiveName })
       await expectStatusEverywhere(ctx, 'assign', STATUS.ASSIGNED, ongoing(ctx))
-      return { label: 'VERIFIED', detail: `${ctx.state.values.executiveName} assigned; every admin view shows "${STATUS.ASSIGNED}"` }
+      return { label: 'VERIFIED', detail: `executive "${ctx.state.values.executiveName}" assigned; every admin view shows "${STATUS.ASSIGNED}"` }
     }
   },
   {

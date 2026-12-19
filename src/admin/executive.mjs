@@ -122,7 +122,7 @@ export async function findExecutive(s, mobile) {
 export function judgeExecutiveRow(entered, row) {
   if (!row) return ['The new executive is not in the list']
   const problems = []
-  if (row.name !== entered.name) problems.push(`Name: entered "${entered.name}", the list shows "${row.name}"`)
+  if (row.name !== entered.name) problems.push(`Executive name: entered "${entered.name}", the list shows "${row.name}"`)
   if (row.mobile !== entered.mobile) problems.push(`Mobile: entered ${entered.mobile}, the list shows ${row.mobile}`)
   if (String(row.email).toLowerCase() !== String(entered.email).toLowerCase()) problems.push(`Email: entered ${entered.email}, the list shows ${row.email}`)
   if (!String(row.status ?? '').trim()) problems.push('The list shows no status for the new executive')

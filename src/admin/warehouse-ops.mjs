@@ -254,7 +254,7 @@ export function judgeVehicleDetail(row, detail) {
   if (assigned) {
     if (!norm(detail.executive) || !norm(row.executive).includes(norm(detail.executive))) problems.push(`${label}: list executive "${row.executive}", detail "${detail.executive}"`)
     if (detail.phone && !row.executive.includes(detail.phone)) problems.push(`${label}: list executive "${row.executive}", detail phone ${detail.phone}`)
-  } else if (detail.executive || detail.phone) problems.push(`${label}: list says unassigned, detail shows ${detail.executive} ${detail.phone}`)
+  } else if (detail.executive || detail.phone) problems.push(`${label}: list says unassigned, detail shows executive "${detail.executive ?? ''}" ${detail.phone ?? ''}`.trimEnd())
   return problems
 }
 
