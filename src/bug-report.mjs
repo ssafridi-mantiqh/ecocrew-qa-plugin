@@ -5,6 +5,7 @@
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { redact } from './state.mjs'
+import { maskPersonal } from './mask.mjs'
 
 export const BUG_COLUMNS = ['ID', 'Priority', 'Title', 'Module / App', 'Status', 'Steps to reproduce', 'Expected', 'Actual', 'Evidence (chain / where)', 'Notes']
 
@@ -16,7 +17,7 @@ export function suggestPriority(text) {
 }
 
 function clean(text, secrets) {
-  return secrets.filter((s) => s && s.length >= 4).reduce((t, s) => t.split(s).join('[redacted]'), redact(String(text ?? '')))
+  return maskPersonal(secrets.filter((s) => s && s.length >= 4).reduce((t, s) => t.split(s).join('[redacted]'), redact(String(text ?? ''))))
 }
 
 /** A chain step title without its ": expect empty" tail: the sheet reader needs the claim, not the operator. */

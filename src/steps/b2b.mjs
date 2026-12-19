@@ -69,7 +69,7 @@ export const b2bSteps = [
       setValue(ctx.state, 'b2bWeightKg', plan.weightKg)
       setValue(ctx.state, 'executiveName', await readExecutiveName(sup, ctx.config.executive.mobile))
       setValue(ctx.state, 'city', ctx.config.city.name)
-      return { label: 'VERIFIED', detail: `${exists ? `Reusing approved business "${plan.name}"` : `New business "${plan.name}" will be registered`}; executive: ${ctx.state.values.executiveName}; no open B2B order` }
+      return { label: 'VERIFIED', detail: `${exists ? `Reusing approved business "${plan.name}"` : `New business "${plan.name}" will be registered`}; executive "${ctx.state.values.executiveName}"; no open B2B order` }
     }
   },
   {

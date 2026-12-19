@@ -57,7 +57,7 @@ test('judgeManagerRow names every field that differs', () => {
   assert.deepEqual(judgeManagerRow(ENTERED, 'Beta Warehouse', row), [])
   assert.deepEqual(judgeManagerRow(ENTERED, 'Beta Warehouse', null), ['The new manager is not in the Manager tab'])
   const bad = judgeManagerRow(ENTERED, 'Alpha Warehouse', { ...row, name: 'x', mobile: '1', status: '' }).join(';')
-  assert.match(bad, /Name:.*Mobile:.*Assigned warehouse:.*no status/)
+  assert.match(bad, /Manager name:.*Mobile:.*Assigned warehouse:.*no status/)
 })
 
 test('judgeWarehouseShowsManager passes only when the warehouse row names the manager', () => {
